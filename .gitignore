@@ -1,0 +1,19 @@
+# Gradle
+.gradle/
+.kotlin/
+build/
+local.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Xcode（app/ios/project.yml から XcodeGen で作る）
+app/ios/*.xcodeproj/
+app/ios/build/
+xcuserdata/
+DerivedData/
+
+# Kotlin/Native
+*.klib.tmp
