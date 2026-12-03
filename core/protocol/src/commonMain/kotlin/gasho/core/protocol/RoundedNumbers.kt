@@ -1,6 +1,7 @@
 package gasho.core.protocol
 
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
@@ -53,3 +54,9 @@ private fun decodeRounded(decoder: Decoder): Long {
     }
     return rounded.toLong()
 }
+
+/** 四捨五入して読む整数（[RoundedIntSerializer]）。TypeScript の `number` のうち、数（pid、件数、番号、位置）に使う。 */
+typealias RoundedInt = @Serializable(with = RoundedIntSerializer::class) Int
+
+/** 四捨五入して読む整数（[RoundedLongSerializer]）。時刻（ms）・バイト数・トークン数に使う。 */
+typealias RoundedLong = @Serializable(with = RoundedLongSerializer::class) Long

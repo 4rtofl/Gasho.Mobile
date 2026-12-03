@@ -1,0 +1,182 @@
+package gasho.core.protocol
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+
+// ブラウザーが Gasho サーバーを通して working server に送る操作と、その答え。
+
+/** 入力と一緒に送るファイル（`InputFile`）。`data` は base64。 */
+@Serializable
+data class InputFile(
+    val name: String,
+    val data: String,
+)
+
+/** working server への操作（`SessionCommand`）。`ClientToHub.Command` で `requestId` と `machine` を付けて送る。 */
+@Serializable(with = SessionCommand.Serializer::class)
+sealed interface SessionCommand {
+    @Serializable
+    data class SessionLaunch(
+        val cwd: String,
+        val name: String? = null,
+        val trust: Boolean? = null,
+        val agent: AgentKind? = null,
+        val effort: EffortLevel? = null,
+        val model: SessionModel? = null,
+    ) : SessionCommand
+
+    @Serializable
+    data class FolderCreate(val parent: String, val name: String) : SessionCommand
+
+    @Serializable
+    data class RepoClone(val parent: String, val repo: String, val name: String? = null) : SessionCommand
+
+    @Serializable
+    data class RepoRegister(val path: String) : SessionCommand
+
+    @Serializable
+    data class RepoUnregister(val path: String) : SessionCommand
+
+    @Serializable
+    data class SessionInput(
+        val sessionId: String,
+        val text: String,
+        val model: SessionModel? = null,
+        val effort: EffortLevel? = null,
+        val ultracode: Boolean? = null,
+        val files: List<InputFile>? = null,
+        val via: String? = null,
+    ) : SessionCommand
+
+    @Serializable
+    data class SessionInterrupt(val sessionId: String) : SessionCommand
+
+    @Serializable
+    data class SessionStopTask(val sessionId: String, val taskId: String? = null) : SessionCommand
+
+    @Serializable
+    data class SessionRename(val sessionId: String, val name: String) : SessionCommand
+
+    @Serializable
+    data class SessionFork(val sessionId: String, val name: String? = null) : SessionCommand
+
+    @Serializable
+    data class SessionRemove(val sessionId: String, val via: String? = null) : SessionCommand
+
+    @Serializable
+    data class SessionHistory(val cwd: String, val subfolders: Boolean? = null) : SessionCommand
+
+    @Serializable
+    data class SessionSkills(val sessionId: String) : SessionCommand
+
+    @Serializable
+    data class SessionResume(val sessionId: String) : SessionCommand
+
+    @Serializable
+    data class SessionWake(val sessionId: String) : SessionCommand
+
+    @Serializable
+    data class SessionEnd(val sessionIds: List<String>) : SessionCommand
+
+    @Serializable
+    data class PermissionAnswer(
+        val sessionId: String,
+        val permissionId: String,
+        val decision: PermissionDecision,
+        val answers: List<QuestionAnswer>? = null,
+        val mode: PlanMode? = null,
+        val message: String? = null,
+    ) : SessionCommand
+
+    @Serializable
+    data class FileWrite(
+        val sessionId: String,
+        val path: String,
+        val content: String,
+        val baseHash: String? = null,
+        val create: Boolean? = null,
+    ) : SessionCommand
+
+    @Serializable
+    data class DaemonUpdate(val version: String) : SessionCommand
+
+    @Serializable
+    data class WorktreeRemove(
+        val path: String,
+        val branch: String? = null,
+        val force: Boolean? = null,
+        val pushed: List<String>? = null,
+        val via: String? = null,
+    ) : SessionCommand
+
+    object Serializer : TaggedUnionSerializer<SessionCommand>(
+        serialName = "gasho.SessionCommand",
+        cases = listOf(
+            tagged("session.launch", SessionLaunch.serializer()),
+            tagged("folder.create", FolderCreate.serializer()),
+            tagged("repo.clone", RepoClone.serializer()),
+            tagged("repo.register", RepoRegister.serializer()),
+            tagged("repo.unregister", RepoUnregister.serializer()),
+            tagged("session.input", SessionInput.serializer()),
+            tagged("session.interrupt", SessionInterrupt.serializer()),
+            tagged("session.stopTask", SessionStopTask.serializer()),
+            tagged("session.rename", SessionRename.serializer()),
+            tagged("session.fork", SessionFork.serializer()),
+            tagged("session.remove", SessionRemove.serializer()),
+            tagged("session.history", SessionHistory.serializer()),
+            tagged("session.skills", SessionSkills.serializer()),
+            tagged("session.resume", SessionResume.serializer()),
+            tagged("session.wake", SessionWake.serializer()),
+            tagged("session.end", SessionEnd.serializer()),
+            tagged("permission.answer", PermissionAnswer.serializer()),
+            tagged("file.write", FileWrite.serializer()),
+            tagged("daemon.update", DaemonUpdate.serializer()),
+            tagged("worktree.remove", WorktreeRemove.serializer()),
+        ),
+        unknown = { type, _ -> throw SerializationException("知らない working server への操作です: $type") },
+        unknownJson = { null },
+    )
+}
+
+/** `force` を付けずに worktree を消せなかった理由（`WorktreeChanges`）。 */
+@Serializable
+data class WorktreeChanges(
+    val uncommitted: RoundedInt,
+    val unpushed: RoundedInt,
+)
+
+/** 操作の答え（`CommandResult`）。 */
+@Serializable
+data class CommandResult(
+    val ok: Boolean,
+    val error: String? = null,
+    val sessionId: String? = null,
+    val queued: Boolean? = null,
+    val warning: String? = null,
+    val unapplied: List<SwitchField>? = null,
+    val path: String? = null,
+    val needsTrust: Boolean? = null,
+    val trustWarnings: List<String>? = null,
+    val written: FileStamp? = null,
+    val conflict: Boolean? = null,
+    val history: List<PastConversation>? = null,
+    val ended: List<String>? = null,
+    val changes: WorktreeChanges? = null,
+    val skills: List<SkillInfo>? = null,
+)
+
+/** セッションの Claude Code が `/` のあとに受け付けるスキルとコマンド（`SkillInfo`）。 */
+@Serializable
+data class SkillInfo(
+    val name: String,
+    val description: String? = null,
+)
+
+/** working server に残っていて、どの Claude Code も開いていない会話（`PastConversation`）。 */
+@Serializable
+data class PastConversation(
+    val sessionId: String,
+    val title: String? = null,
+    val cwd: String,
+    val lastActivityAt: RoundedLong,
+)

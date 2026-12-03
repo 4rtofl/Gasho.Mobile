@@ -1,0 +1,150 @@
+package gasho.core.protocol
+
+import kotlinx.serialization.Serializable
+
+// セッションと、その中のもの。元は Gasho.Web の packages/protocol/src/index.ts（core/protocol/reference/index.ts）。
+// 省けるフィールドは null を既定にし、「無い」を null、「空」を空のリストで読む（受ける側の決まり 2）。
+
+/** Claude Code が裏で動かしている作業（`BackgroundTask`）。 */
+@Serializable
+data class BackgroundTask(
+    val id: String,
+    val kind: BackgroundTaskKind,
+    val title: String,
+    val command: String? = null,
+    val startedAt: RoundedLong? = null,
+)
+
+@Serializable
+data class GitHubRepo(
+    val owner: String,
+    val name: String,
+    val url: String,
+)
+
+@Serializable
+data class PrLink(
+    val number: RoundedInt,
+    val url: String,
+    val repository: String,
+)
+
+/** フォルダーの中にある Git のリポジトリ（`SessionRepo`）。 */
+@Serializable
+data class SessionRepo(
+    val path: String,
+    val branch: String? = null,
+    val github: GitHubRepo? = null,
+)
+
+/** セッションのフォルダーがある worktree（`SessionWorktree`）。 */
+@Serializable
+data class SessionWorktree(
+    val path: String,
+    val repo: String,
+    val branch: String? = null,
+)
+
+/** working server に登録したリポジトリ（`RegisteredRepo`）。 */
+@Serializable
+data class RegisteredRepo(
+    val path: String,
+    val github: GitHubRepo? = null,
+    val worktrees: List<RepoWorktree>,
+    val error: String? = null,
+)
+
+@Serializable
+data class RepoWorktree(
+    val path: String,
+    val branch: String? = null,
+)
+
+/** `MachineInfo.folders` があるリポジトリ（`FolderRepo`）。 */
+@Serializable
+data class FolderRepo(
+    val path: String,
+    val worktreeCount: RoundedInt,
+)
+
+@Serializable
+data class SessionInfo(
+    val sessionId: String,
+    val agent: AgentKind? = null,
+    val pid: RoundedInt? = null,
+    val cwd: String,
+    val name: String? = null,
+    val title: String? = null,
+    val kind: String? = null,
+    val status: SessionStatus,
+    val waitingFor: String? = null,
+    val startedAt: RoundedLong? = null,
+    val bridgeSessionId: String? = null,
+    val rcMode: RcMode,
+    val gitBranch: String? = null,
+    val github: GitHubRepo? = null,
+    val prLinks: List<PrLink>,
+    val costUSD: Double? = null,
+    val lastActivityAt: RoundedLong? = null,
+    val managed: Boolean? = null,
+    val pendingInputs: RoundedInt? = null,
+    val previousSessionIds: List<String>? = null,
+    val repos: List<SessionRepo>? = null,
+    val worktree: SessionWorktree? = null,
+    val model: String? = null,
+    val effort: EffortLevel? = null,
+    val ultracode: Boolean? = null,
+    val tokens: TokenUsage? = null,
+    val tokenHours: List<TokenHour>? = null,
+    val context: ContextWindow? = null,
+    val limits: PlanLimits? = null,
+    val permissionRequests: List<PermissionRequestInfo>? = null,
+    val background: List<BackgroundTask>? = null,
+    val hibernation: Hibernation? = null,
+    val resumeError: String? = null,
+    val launchedBy: SessionParent? = null,
+)
+
+/** `gasho-daemon session launch` でセッションを始めたセッション（`SessionParent`）。 */
+@Serializable
+data class SessionParent(
+    val sessionId: String,
+    val cwd: String,
+)
+
+/** Claude Code がツールを使う前に求める権限の確認（`PermissionRequestInfo`）。 */
+@Serializable
+data class PermissionRequestInfo(
+    val id: String,
+    val toolName: String,
+    val input: String,
+    val summary: String? = null,
+    val at: RoundedLong,
+    val always: String? = null,
+    val questions: List<AskedQuestion>? = null,
+    val plan: String? = null,
+    val answerAsMessage: Boolean? = null,
+)
+
+/** AskUserQuestion の 1 つの問い（`AskedQuestion`）。 */
+@Serializable
+data class AskedQuestion(
+    val question: String,
+    val header: String? = null,
+    val options: List<AskedOption>,
+    val multiSelect: Boolean? = null,
+)
+
+@Serializable
+data class AskedOption(
+    val label: String,
+    val description: String? = null,
+    val preview: String? = null,
+)
+
+/** AskUserQuestion の 1 つの問いへの答え（`QuestionAnswer`）。`picked` は `options` の番号。 */
+@Serializable
+data class QuestionAnswer(
+    val picked: List<RoundedInt>,
+    val text: String? = null,
+)
