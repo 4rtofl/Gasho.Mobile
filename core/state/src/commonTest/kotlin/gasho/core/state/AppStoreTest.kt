@@ -1,5 +1,6 @@
 package gasho.core.state
 
+import gasho.core.client.GashoServer
 import gasho.core.client.MemoryRegistrationStore
 import gasho.core.client.Registration
 import gasho.core.client.SentResult
@@ -352,6 +353,32 @@ class AppStoreTest {
         assertEquals("# メモ", file?.text)
         assertEquals("h2", file?.hash)
         assertEquals(true, file?.writable)
+    }
+
+    @Test
+    fun 同じ_Gasho_サーバーに登録し直したら_読み込んだものを残してつなぎ直す() = runTest {
+        val store = synced()
+
+        assertNull(store.pair(hub.server, hub.pairingCode, "iPhone"))
+        assertFalse(store.state.value.connected)
+        assertEquals(listOf("mac"), store.state.value.machines.map { it.id })
+        assertFalse(hub.sockets.first().open)
+
+        runCurrent()
+        assertTrue(store.state.value.connected)
+        assertEquals(2, hub.sockets.size)
+    }
+
+    @Test
+    fun 別の_Gasho_サーバーに登録したら_前のものをすべて忘れる() = runTest {
+        val store = synced()
+        val other = GashoServer.parse("http://other.test:7740")!!
+
+        assertNull(store.pair(other, hub.pairingCode, "iPhone"))
+
+        assertEquals(AppState(auth = Auth.Checking, hub = other), store.state.value)
+        assertEquals(Registration(other, hub.cookie), registrations.read())
+        assertFalse(hub.sockets.first().open)
     }
 
     @Test

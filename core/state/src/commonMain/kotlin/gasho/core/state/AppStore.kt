@@ -141,7 +141,8 @@ class AppStore(
     private fun connect(registration: Registration) {
         connection?.stop()
         mutableState.update {
-            if (it.hub == registration.server) it.copy(auth = Auth.Checking) else AppState(auth = Auth.Checking, hub = registration.server)
+            // 同じ Gasho サーバーなら、読み込んだものを残す（つなぎ直したあとに頼み直す）。
+            if (it.hub == registration.server) it.copy(auth = Auth.Checking, connected = false) else AppState(auth = Auth.Checking, hub = registration.server)
         }
         val next = HubConnection(registration, transport, scope, Listener(), timing, decodeContext, clock)
         connection = next
