@@ -16,6 +16,9 @@ object GashoTheme {
     /** Tailwind の色（`red-400` など）。 */
     val tailwind: TailwindColors get() = TailwindColors
 
+    /** Web がグラフとメーターに 16 進で書いている色（`CHART_BLUE` など）。 */
+    val chart: ChartColors get() = ChartColors
+
     /** 端末の「動きを減らす」設定が入っているか（[platformReduceMotion]）。 */
     val reduceMotion: Boolean
         @Composable @ReadOnlyComposable get() = LocalReduceMotion.current

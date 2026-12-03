@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.icon.Lucide
@@ -37,14 +38,14 @@ private val DOT = 10.dp
 private val PingEasing = CubicBezierEasing(0f, 0f, 0.2f, 1f)
 
 /**
- * 状態の点（Web の `components/status-badge.tsx` の `StatusDot`）。直径 10dp の [color] の丸。[color] が null なら塗らない
- * （場所だけを取る）。
+ * 状態の点（Web の `components/status-badge.tsx` の `StatusDot`）。直径 [size]（既定は 10dp）の [color] の丸。[color] が null なら塗らない
+ * （場所だけを取る）。札の中の点（`Badge` の `dot`、6dp）も、これで描く。
  * [ping] なら、Claude が作業中か答えを待っているあいだ、点から広がる波紋を出す（`animate-ping opacity-60`）。
  * 「動きを減らす」設定のときは、波紋を止める（Web の `motion-reduce:animate-none`。止めた波紋は点と重なって見えない）。
  */
 @Composable
-fun StatusDot(color: Color?, ping: Boolean, modifier: Modifier = Modifier) {
-    Box(modifier.size(DOT)) {
+fun StatusDot(color: Color?, ping: Boolean, modifier: Modifier = Modifier, size: Dp = DOT) {
+    Box(modifier.size(size)) {
         if (color == null) return@Box
         if (ping && !GashoTheme.reduceMotion) {
             val transition = rememberInfiniteTransition(label = "ping")
@@ -64,7 +65,7 @@ fun StatusDot(color: Color?, ping: Boolean, modifier: Modifier = Modifier) {
             )
             Box(
                 Modifier
-                    .size(DOT)
+                    .size(size)
                     .graphicsLayer {
                         val p = progress.value
                         scaleX = 1f + p
@@ -74,7 +75,7 @@ fun StatusDot(color: Color?, ping: Boolean, modifier: Modifier = Modifier) {
                     .background(color, CircleShape),
             )
         }
-        Box(Modifier.size(DOT).background(color, CircleShape))
+        Box(Modifier.size(size).background(color, CircleShape))
     }
 }
 

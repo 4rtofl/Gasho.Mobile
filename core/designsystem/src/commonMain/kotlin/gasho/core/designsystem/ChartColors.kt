@@ -1,0 +1,21 @@
+package gasho.core.designsystem
+
+import androidx.compose.ui.graphics.Color
+
+/**
+ * Web がグラフとメーターに 16 進で書いている色。Tailwind 3 の色の値と同じで、Tailwind 4 の同じ名前の色（oklch）とは少し違うので、
+ * [TailwindColors] とは分けて、Web の値をそのまま写す。画面からは `GashoTheme.chart` で読む。
+ */
+object ChartColors {
+    /** `CHART_BLUE`（`components/ui/stat-card.tsx`）: 1 つの系列の線と棒、メモリの通常の段階。 */
+    val blue: Color = Color(0xFF3987E5)
+
+    /** `#f59e0b`: 作業中・確認待ちの割合、メモリの「注意」。 */
+    val amber: Color = Color(0xFFF59E0B)
+
+    /** `#10b981`: 待機中の割合。 */
+    val emerald: Color = Color(0xFF10B981)
+
+    /** `#ef4444`: メモリの「警告」。 */
+    val red: Color = Color(0xFFEF4444)
+}

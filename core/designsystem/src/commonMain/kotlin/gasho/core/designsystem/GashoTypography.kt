@@ -8,6 +8,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import gasho.core.designsystem.resources.Res
 import gasho.core.designsystem.resources.gen_interface_jp_medium
@@ -46,6 +47,12 @@ val TextStyle.semibold: TextStyle get() = copy(fontWeight = FontWeight.SemiBold)
 
 /** 行の高さを文字の大きさの 1.625 倍にする（`leading-relaxed`）。 */
 val TextStyle.relaxed: TextStyle get() = copy(lineHeight = fontSize * 1.625f)
+
+/** 数字の幅をそろえる（`tabular-nums`）。 */
+val TextStyle.tabularNums: TextStyle get() = copy(fontFeatureSettings = "tnum")
+
+/** 字の間を詰める（`tracking-tight`、-0.025em）。 */
+val TextStyle.tight: TextStyle get() = copy(letterSpacing = (-0.025).em)
 
 /** Gen Interface JP（`--font-sans` の最初の字体）。 */
 @Composable

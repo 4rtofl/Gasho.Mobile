@@ -7,10 +7,13 @@ import androidx.compose.ui.graphics.Color
  * 使う色だけを、初めて使う回に足す。画面からは `GashoTheme.tailwind` で読む。
  */
 object TailwindColors {
+    val neutral50: Color = oklch(0.985, 0.0, 0.0)
     val neutral100: Color = oklch(0.97, 0.0, 0.0)
+    val neutral200: Color = oklch(0.922, 0.0, 0.0)
     val neutral300: Color = oklch(0.87, 0.0, 0.0)
     val neutral400: Color = oklch(0.708, 0.0, 0.0)
     val neutral500: Color = oklch(0.556, 0.0, 0.0)
+    val neutral600: Color = oklch(0.439, 0.0, 0.0)
     val neutral700: Color = oklch(0.371, 0.0, 0.0)
     val neutral800: Color = oklch(0.269, 0.0, 0.0)
     val neutral900: Color = oklch(0.205, 0.0, 0.0)
@@ -21,8 +24,15 @@ object TailwindColors {
     val red600: Color = oklch(0.577, 0.245, 27.325)
     val amber100: Color = oklch(0.962, 0.059, 95.617)
     val amber200: Color = oklch(0.924, 0.12, 95.746)
+    val amber300: Color = oklch(0.879, 0.169, 91.605)
+    val amber400: Color = oklch(0.828, 0.189, 84.429)
     val amber500: Color = oklch(0.769, 0.188, 70.08)
+    val emerald400: Color = oklch(0.765, 0.177, 163.223)
     val emerald500: Color = oklch(0.696, 0.17, 162.48)
+    val violet200: Color = oklch(0.894, 0.057, 293.283)
+    val violet500: Color = oklch(0.606, 0.25, 292.717)
+    val rose400: Color = oklch(0.712, 0.194, 13.428)
+    val rose500: Color = oklch(0.645, 0.246, 16.439)
     val sky400: Color = oklch(0.746, 0.16, 232.661)
 
     val black: Color = Color.Black
