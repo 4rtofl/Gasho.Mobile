@@ -33,7 +33,11 @@ class KmpLibraryPlugin : Plugin<Project> {
             if (android) {
                 (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {
                     namespace = gashoPackage
-                    compileSdk = version("android-compileSdk").toInt()
+                    compileSdk {
+                        version = release(version("android-compileSdk").toInt()) {
+                            minorApiLevel = version("android-compileSdkMinor").toInt()
+                        }
+                    }
                     minSdk = version("android-minSdk").toInt()
                     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
                 }

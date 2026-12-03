@@ -7,7 +7,11 @@ plugins {
 
 android {
     namespace = "gasho.app.android"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         // 配り方を決めるときに見直す（docs/decisions.md）。

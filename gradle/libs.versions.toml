@@ -8,7 +8,9 @@ kotlinx-serialization = "1.13.0"
 kotlinx-coroutines = "1.11.0"
 roborazzi = "1.81.0"
 androidx-activity = "1.13.0"
+# Compose 1.13.0 の androidx の部品は 37.1 以上を求める。
 android-compileSdk = "37"
+android-compileSdkMinor = "2"
 android-targetSdk = "37"
 android-minSdk = "26"
 
