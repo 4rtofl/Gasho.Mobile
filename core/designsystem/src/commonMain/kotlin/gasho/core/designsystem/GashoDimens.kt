@@ -1,0 +1,45 @@
+package gasho.core.designsystem
+
+import androidx.compose.ui.unit.dp
+
+/**
+ * 間隔と大きさ。CSS の 1px を 1dp にする（Web の iPhone での 393px と、アプリの 393dp が同じ幅になる）。
+ * 名前は Tailwind の段（`p-4` → [s4] = 16dp）。
+ */
+object Space {
+    val s0_5 = 2.dp
+    val s1 = 4.dp
+    val s1_5 = 6.dp
+    val s2 = 8.dp
+    val s2_5 = 10.dp
+    val s3 = 12.dp
+    val s4 = 16.dp
+    val s5 = 20.dp
+    val s6 = 24.dp
+    val s8 = 32.dp
+    val s10 = 40.dp
+    val s12 = 48.dp
+}
+
+/** 角の丸み。`--radius`（0.625rem = 10dp）から作る段（plugin-sdk の `theme.css`）。 */
+object Radius {
+    val sm = 6.dp
+    val md = 8.dp
+    val lg = 10.dp
+    val xl = 14.dp
+    val xxl = 18.dp
+    val xxxl = 22.dp
+    val xxxxl = 26.dp
+}
+
+/** 決まった大きさ。 */
+object Size {
+    /** スマホの上のバー（`h-12`）。 */
+    val topBar = 48.dp
+
+    /** セッションのタブの行と下の欄（`h-9`）。 */
+    val tabRow = 36.dp
+
+    /** これより狭いとスマホの形にする（`lib/media.ts` の `(min-width: 768px)`）。 */
+    val desktopMinWidth = 768.dp
+}

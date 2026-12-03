@@ -20,3 +20,4 @@ rootProject.name = "gasho-mobile"
 include(":core:protocol")
 include(":core:client")
 include(":core:state")
+include(":core:designsystem")
