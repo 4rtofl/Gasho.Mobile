@@ -99,3 +99,9 @@ Gasho.Mobile を作るときに決めたことと、その理由。4rtofl/Gasho.
 | サイドバーの幅の変更、畳む | パソコンの幅だけのもの |
 | 「Gasho が新しいバージョンになりました」の帯（画面のビルドの比べ合わせ） | アプリは gasho-hub が配る画面を使わない |
 | プラグインのテーマ（P16）、プラグインの設定の部品 | プラグインを動かさないため。テーマは CSS の値なので、あとで読めるかを見る |
+
+## CI で部品を取る所
+
+**決めたこと**: CI では、Google が置いている Maven Central の写し（`maven-central.storage-download.googleapis.com/maven2/`）を Maven Central より先に見る。写しに無いものだけを Maven Central から取る。手元では Maven Central から直に取る。部品を取れなかったときは、間を空けて 6 回まで取り直す（`gradle.properties`）。
+
+**理由**: GitHub Actions の Ubuntu の runner に、Maven Central が 429（要求が多すぎる）を返し、新しく足した部品（`ktor-client-mock`）を 2 回続けて取れなかった。CI のキャッシュに無い部品を足すたびに起きる。写しの中身は Maven Central と同じ。

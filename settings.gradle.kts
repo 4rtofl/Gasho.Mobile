@@ -1,7 +1,10 @@
+// GitHub Actions の Ubuntu の runner には、Maven Central が 429（要求が多すぎる）を返すことがある。CI では、Google が置いている
+// Maven Central の写しを先に見て、無いものだけを Maven Central から取る（docs/decisions.md）。
 pluginManagement {
     includeBuild("build-logic")
     repositories {
         google()
+        if (providers.environmentVariable("CI").isPresent) maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenCentral()
         gradlePluginPortal()
     }
@@ -11,6 +14,7 @@ dependencyResolutionManagement {
     repositoriesMode = RepositoriesMode.PREFER_SETTINGS
     repositories {
         google()
+        if (providers.environmentVariable("CI").isPresent) maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenCentral()
     }
 }
