@@ -7,6 +7,8 @@ kotlin {
         commonMain.dependencies {
             api(project(":core:client"))
             api(libs.kotlinx.coroutines.core)
+            // 時刻の書き方（「昨日」は手元の暦の日付で数える）と、日本時間の日付。
+            api(libs.kotlinx.datetime)
             // 端末の設定（DevicePrefs）。端末ごとの置き場所は、アプリの入り口が渡す。
             api(libs.multiplatform.settings)
         }
