@@ -1,0 +1,163 @@
+# 設計
+
+Gasho.Mobile は、Gasho の Web の画面（4rtofl/Gasho.Web の `apps/web`）と同じ情報と操作を持つ、iOS・Android のアプリ。Kotlin Multiplatform と Compose Multiplatform で、画面も状態も共通のコードに書く。決めたことの理由は `docs/decisions.md`、画面の一覧と作る順番は `docs/screens.md`。
+
+## モジュール
+
+```
+core/protocol       型と JSON の読み書き
+core/client         gasho-hub との通信（REST・WebSocket・つなぎ直し・登録の保存）
+core/state          アプリの状態、画面に出す値の計算、画面の移り方、端末の設定の保存
+core/designsystem   色・文字・間隔・角の値と、共通の部品
+core/testing        偽の hub（FakeHub）と、テストの見本のデータ
+feature/<機能>       機能ごとの画面と、その画面に出す値の計算
+app/shared          アプリの枠（上のバー・ドロワー・画面の切り替え・ダイアログ）と、全体のつなぎ合わせ
+app/android         Android のアプリ
+app/ios             iOS のアプリ（Xcode のプロジェクトは XcodeGen の project.yml から作る）
+app/desktop         デスクトップ（JVM）で動かすための main。手元の確認と画面のテストに使い、配らない
+integration         公開済みの gasho-hub・gasho-daemon を相手にするテスト（手元だけ）
+build-logic         モジュールの共通の Gradle の設定（convention plugin）
+tools/web-shots     Web の見本を撮るスクリプト（Gasho.Web の clone で流す）
+```
+
+頼る向きは一方向にする。矢印の先に頼る。
+
+```
+feature/* ──▶ core/state ──▶ core/client ──▶ core/protocol
+    └──────▶ core/designsystem
+app/shared ──▶ feature/*, core/*
+core/testing ──▶ core/state, core/client, core/protocol（テストからだけ使う）
+```
+
+- `feature/*` どうしは頼り合わない。別の機能の画面へ移るときは、`core/state` の `Route` を `Navigator` に渡す。
+- 2 つ以上の機能で使う計算（worktree の並べ方、状態の点の色、セッションの名前、時刻や数の書き方）は `core/state` に置く。1 つの機能だけで使う計算（会話の発言のまとめ方、`/` の候補、ブランチのグラフの線の並べ方）は、その機能のモジュールに置く。
+- 2 つ以上の機能で使う部品（ボタン、カード、札、状態の点、ダイアログ、メニュー、Markdown）は `core/designsystem` に置く。
+- `core/designsystem` は `core/state` に頼らない。部品は値とラムダだけを受け取る。
+
+### 機能のモジュール
+
+| モジュール | 画面（Web のファイル） |
+|---|---|
+| `feature/pair` | 起動の表示と登録の画面（`App.tsx` の `Centered`、`views/pair.tsx`） |
+| `feature/sidebar` | ドロワー（`App.tsx` の sections、`components/ui/sidebar.tsx`）、worktree とリポジトリの行のメニュー |
+| `feature/home` | ホーム（`views/home.tsx`） |
+| `feature/session` | セッションの画面（`views/session.tsx` と、会話・確認カード・入力欄・下の欄の部品） |
+| `feature/worktree` | セッションの無い worktree の画面（`views/worktree.tsx`） |
+| `feature/launch` | 新しいセッション（`views/launch.tsx`） |
+| `feature/repos` | リポジトリの登録と clone（`components/repos-dialog.tsx`・`clone-repo-dialog.tsx`） |
+| `feature/files` | ファイルのパネル（`views/files.tsx`） |
+| `feature/graph` | ブランチのグラフのパネル（`views/graph.tsx`） |
+| `feature/devices` | 端末の画面（`views/devices.tsx`、更新の欄） |
+| `feature/settings` | 設定の画面（`views/settings.tsx`） |
+| `feature/plugins` | プラグインの画面（`views/plugins.tsx`） |
+
+どの機能のモジュールも、同じ 3 つに分ける。
+
+1. `<機能>UiState`: 画面に出す値だけを持つ data class。
+2. `<機能>UiState` を作る関数: `AppState`・端末の設定・今の時刻を受け取って `UiState` を返す、副作用の無い関数。画面なしでテストする。
+3. `<機能>Screen`: `UiState` と操作のラムダを受け取って描く composable。中に持つのは、開いているか・入力中の文字のような、その画面の中だけの状態に限る。
+
+## 層と状態の流れ
+
+```
+gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppStore.reduce() ──AppState──▶ UiState を作る関数 ──▶ Screen
+    ▲                         │                                                                          │
+    └──────ClientToHub────────┴──────────────── AppStore の操作（send・request） ◀───────── 操作のラムダ ◀─┘
+```
+
+- **`HubConnection`（`core/client`）**: `GET /api/me` で登録を確かめ、`/ws/client` につなぐ。届いたメッセージを `Flow<HubToClient>` で流し、`send(ClientToHub)` と、`requestId` で答えを待つ `request()` を持つ。Web の `lib/store.ts` と同じ決まりで動かす。
+  - つなぎ直しの待ち時間は 1 秒から倍にして最大 15 秒。つなぐのに 10 秒かかったらやめる。
+  - 前に出ているあいだは 25 秒ごとに `ping` を送り、8 秒答えが無ければ切ってつなぎ直す。
+  - アプリが前に出たときとネットワークが戻ったときは、待たずにつなぎ直す。
+  - 接続が切れたら、答えを待っている要求を「Gasho サーバーとの接続が切れたので、結果が分かりません。」で終える。
+  - 4401 で閉じたら、登録が取り消されたとして扱う。
+- **`AppStore`（`core/state`）**: `StateFlow<AppState>` を持つ。`AppState` は Web の `State`（`machines`・`notifications`・`transcripts`・`graphs`・`dirs`・`files` など）と同じ形にする。届いたメッセージは、副作用の無い `reduce(AppState, HubToClient): AppState` で次の状態にする（Web の `handle()` の写し）。会話のページ・ファイル・グラフを頼む操作と、つなぎ直したあとに頼み直す処理も、Web と同じにここに置く。
+- **端末の設定（`core/state`）**: Web が `localStorage` に置くもの（worktree の並び・絞り込み・会話の文字の大きさなど）は、同じキーの名前で端末の設定に置く（multiplatform-settings）。登録の Cookie の値は、ここに置かず `core/client` の安全な保存先に置く。
+- **つなぎ合わせ（`app/shared` の `AppGraph`）**: `HubConnection`・`AppStore`・`Navigator`・設定を、アプリを起動したときに 1 つずつ作って渡す。DI のライブラリは使わない。アプリの状態はプロセスに 1 つで、Android で Activity が作り直されても残る。プロセスが終わったら、つなぎ直して `snapshot` から読み直す。
+- **時刻**: 今の時刻は `Clock` で受け取り、テストでは止める。Web の `useNow` と同じく、30 秒ごとに描き直す。
+
+## テスト
+
+| 何を | どこで | どう |
+|---|---|---|
+| protocol の読み書きと、受ける側の決まり 3 つ | `core/protocol` の `commonTest` | JSON の文字列を読んで比べる。Mobile#2 の完了の条件のテスト（知らない `type`、省けるフィールドの空の配列、小数の整数）を含む |
+| `reduce()` と、画面に出す値の計算 | `core/state`・`feature/*` の `commonTest` | Web の `apps/web/test/*.test.ts` の例を写して、同じ答えになるかを見る |
+| 通信の決まり（つなぎ直し、`ping`、答えの待ち、4401） | `core/client` の `jvmTest` | Ktor の `MockEngine` と、テストの中で立てる WebSocket で、時刻を進めて見る |
+| 画面 | `feature/*` の `jvmTest` | Roborazzi で、393×852 の大きさに描いた画像を正しい画像と比べる |
+| gasho-hub と通して | `integration` の `jvmTest`（手元だけ） | 下を参照 |
+
+- **偽の hub（`core/testing` の `FakeHub`）**: `HubConnection` と同じ形を持ち、テストから `HubToClient` を流し、アプリが送った `ClientToHub` を読める。`AppStore` のテストと、画面を動かすテストで使う。CI で流す。
+- **見本のデータ（`core/testing` の `SampleWorld`）**: Web の見本を撮ったときと同じデータ（working server 2 台、作業中・確認待ち・質問・計画・休止・送信待ち・長い名前・オフラインのセッション、通知、メモリ、トークン）。画面のテストは、これを `AppState` にして描く。Web の見本と同じ状態を描けるので、並べて見比べられる。
+- **公開済みの gasho-hub を相手にするテスト（`integration`）**: Gasho.Web の E2E と同じく、npm の `@4rtofl/gasho-hub`・`@4rtofl/gasho-daemon`（GitHub Packages）を `integration/build/` に入れ、一時フォルダーと空いたポートで起動する。Gasho.Web の E2E の偽の gasho-daemon（`e2e/harness/fake-daemon.ts`）は、Kotlin に写して `integration` に置く（Gasho.Web の clone と Node のテストに頼らないため）。GitHub Packages を読むトークンが要るので、CI では流さず、手元で `-Pgasho.integration=true` を付けて流す。常用の Gasho（7740・7741）には触らない。
+
+## 画面の見比べ方
+
+1. Web の見本は、Gasho.Web の E2E の仕組みで、iPhone の幅（393×852、3 倍）で撮る。撮るスクリプトと撮り方は `tools/web-shots/`。画像は commit しない。
+2. アプリの画面は、デスクトップで同じ大きさ（393×852 dp、3 倍の 1179×2556 px）に、同じ見本のデータで描く。
+3. 2 つを横に並べた画像を作り、情報・配置・文言・色・状態の違いを見て直す。
+4. 直した画面の画像を、画面のテストの正しい画像にする（CI の Linux で描いたもの。`docs/decisions.md`）。
+
+## 色・文字・間隔
+
+値は `core/designsystem` の 1 か所（`GashoTheme`）に、Web の値から写す。画面は `GashoTheme` の値だけを使う。
+
+- **色**: Web の `apps/web/src/index.css` の `.dark` の値（Web は常に暗い色）を、`oklch(...)` のまま書き写し、sRGB に直す関数で `Color` にする。Web と並べて読み比べられるようにするため、数字を変えずに写す。画面で使う Tailwind の色（`amber-500/10`・`red-400`・`sky-400`・`emerald-500`・`neutral-*` など）も、Tailwind CSS 4 の `oklch` の値から同じように写す。
+- **文字**: 字体は Gen Interface JP（400・500・600）、等幅は端末の等幅の字体。大きさと行の高さは Tailwind の段（`text-xs` 12/16、`text-sm` 14/20、`text-base` 16/24、`text-lg` 18/28、`text-xl` 20/28）を `sp` で持つ。会話の文字の大きさ（設定の画面）は、Web の `--chat-scale` と同じく会話の部分だけに掛ける。
+- **間隔と大きさ**: CSS の 1px を 1dp にする（Web の iPhone での 393 px と、アプリの 393 dp が同じ幅になる）。間隔は Tailwind の 4dp の段（`p-4` → 16dp）、角の丸みは `--radius` 10dp から作る段（`sm` 6、`md` 8、`lg` 10、`xl` 14、`2xl` 18）。上のバー（48dp）・タブの行（36dp）のような決まった大きさも名前を付けて置く。
+- **守り方**: `feature/*` の中で `Color(` と書いたら CI で落とす。
+
+## 画面の移り方
+
+Web の `lib/route.ts` の `Route` を、同じ形の Kotlin の `Route`（`core/state`）にする。Web の URL（`#/s/…`）との行き来の関数（`parseHash`・`hrefOf`）も写し、同じテストを置く。「Web で開く」と、あとで通知から開くときに使う。
+
+| Web の URL | `Route` | アプリの画面 |
+|---|---|---|
+| `#/` | `Home` | ホーム |
+| `#/devices`・`#/devices/updates` | `Devices(section)` | 端末（`updates` は更新の欄までスクロール） |
+| `#/settings`・`#/settings/p/<plugin>` | `Settings(plugin)` | 設定 |
+| `#/plugins` | `Plugins` | プラグイン |
+| `#/p/<plugin>/<page>…` | `PluginPage(…)` | 「Web で開く」 |
+| `#/s/<machine>/<session>` | `Session(machine, sessionId)` | セッション |
+| `#/s/…/graph[/<repo>]` | `Session(…, panel = Graph(repo))` | ブランチのグラフ |
+| `#/s/…/files[/<folder>]` | `Session(…, panel = Files(path))` | ファイル（フォルダー） |
+| `#/s/…/file/<file>` | `Session(…, panel = File(path))` | ファイル |
+| `#/s/…/p/<plugin>/<id>?…` | `Session(…, panel = Plugin(…))` | 「Web で開く」 |
+| `#/w/<machine>/<folder>` | `Worktree(machine, path)` | worktree |
+| `#/w/…/p/<plugin>/<view>?…` | `Worktree(…, view)` | 「Web で開く」 |
+
+- 登録の前の表示（読み込み中・つながらない・登録の画面）は `Route` にせず、`AppState.auth` で切り替える（Web の `App.tsx` と同じ）。
+- ドロワー・新しいセッション・リポジトリの登録・clone・確認のダイアログは、`Route` にせず `app/shared` の状態で開く（Web と同じ）。
+- `Navigator` は `Route` の履歴を持つ。`go(route)` は積み、`go(route, replace = true)` は置き換え、`back()` は戻す。Web の `go`・`backTo` と同じ所で同じものを使う（パネルを閉じる、タブを切り替えるときは置き換え）。Android の戻るボタンは `back()`。ホームで戻るとアプリを閉じる。
+- スマホの幅なので、パネルは Web のスマホと同じく、セッションの画面の代わりに出す。
+- `/clear` でセッションの id が変わったら、Web と同じく新しい id の `Route` に置き換える。
+
+## 版
+
+2026-12-04 の安定版を使う。新しい安定版が出たら上げる。
+
+| もの | 版 | 選んだ理由 |
+|---|---|---|
+| Kotlin | 2.5.0 | 今の安定版。Compose のコンパイラーも Kotlin に入っている |
+| Compose Multiplatform | 1.13.0 | 今の安定版。Kotlin 2.2.20 以降で動く。iOS・Android・デスクトップで同じ画面のコードを動かせる |
+| Android Gradle Plugin | 9.5.3 | 今の安定版。Kotlin Multiplatform のモジュールに Android の target を足す `com.android.kotlin.multiplatform.library` を使う |
+| Gradle | 9.9.3 | 今の安定版。wrapper で固定する |
+| Ktor | 3.6.2 | HTTP と WebSocket を共通のコードで書ける。Android・デスクトップは OkHttp、iOS は Darwin の engine |
+| kotlinx.serialization | 1.13.0 | protocol の JSON の読み書き |
+| kotlinx.coroutines | 1.11.0 | 通信と状態の流れ |
+| kotlinx-datetime | 0.8.0 | 日本時間の日付（トークンの日の区切り） |
+| multiplatform-settings | 1.3.0 | 端末の設定（Web の `localStorage` の代わり） |
+| JetBrains markdown | 0.7.18 | Markdown を GFM で読む。描くのは `core/designsystem` で Web と同じ見た目に書く |
+| Coil | 3.6.3 | `/media/…` の画像を読む。Ktor の client を渡せるので、Cookie を付けて読める |
+| Roborazzi | 1.81.0 | デスクトップで描いた画面の画像を、正しい画像と比べる |
+| JDK | 21 | 手元にある版。CI も同じにする |
+
+- 対応する OS: Android 8.0（API 26）以上、iOS 16 以上。iOS の target は `iosArm64` と `iosSimulatorArm64`。
+- Material 3 の部品は、見た目が Web と違うので使わない。`foundation` の上に、Web と同じ見た目の部品を `core/designsystem` に作る。
+
+## 手元と CI
+
+- **手元**: JDK 21 だけがあり、Xcode と Android SDK は無い。デスクトップで動かして確かめる（`./gradlew :app:desktop:run`、`jvmTest`）。Android SDK が見つからないときは、Android の target とモジュールを外して設定する（`build-logic` が SDK の有無を見る）。iOS の target は手元ではビルドしない。
+- **CI**（`.github/workflows/ci.yml`、PR と main への push）:
+  - ubuntu: `jvmTest`（protocol・状態・画面の計算・通信）、画面のテスト（正しい画像と比べる。違えば描いた画像を artifact に上げる）、`feature/*` の `Color(` の検査、Android のアプリのビルド（`:app:android:assembleDebug`）。
+  - macos: `iosSimulatorArm64Test`（共通のテストを iOS でも流す）、iOS の framework のビルド、XcodeGen で作った Xcode のプロジェクトを `xcodebuild` で iPhone のシミュレーター向けにビルドする（署名しない）。
+- **正しい画像の更新**: 画面を変えたら、CI が上げた描いた画像を `gh run download` で取って commit する。
