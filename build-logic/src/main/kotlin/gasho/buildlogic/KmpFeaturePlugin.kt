@@ -6,7 +6,7 @@ import org.gradle.kotlin.dsl.configure
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 /**
- * 機能のモジュール（feature の下）。状態と、色・文字・部品の値に頼り、画面のテスト（Roborazzi）を持つ。
+ * 機能のモジュール（feature の下）。状態と、色・文字・部品の値と、状態を描く共通の部品（core/ui）に頼り、画面のテスト（Roborazzi）を持つ。
  * 画面のテストの画像は、モジュールの screenshots/ に置く（正しい画像は CI の Linux で描いたもの）。
  */
 class KmpFeaturePlugin : Plugin<Project> {
@@ -18,6 +18,7 @@ class KmpFeaturePlugin : Plugin<Project> {
             sourceSets.getByName("commonMain").dependencies {
                 implementation(project(":core:state"))
                 implementation(project(":core:designsystem"))
+                implementation(project(":core:ui"))
             }
             // 画面に出す値の計算のテスト（commonTest）も、見本のデータ（SampleWorld）を使う。
             sourceSets.getByName("commonTest").dependencies {

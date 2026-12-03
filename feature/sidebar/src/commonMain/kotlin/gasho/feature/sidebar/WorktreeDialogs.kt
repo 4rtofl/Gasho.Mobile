@@ -53,6 +53,7 @@ import gasho.core.designsystem.component.TextField
 import gasho.core.designsystem.component.tappable
 import gasho.core.state.worktree.MAX_SESSION_NAME
 import gasho.core.state.worktree.StatusDotLook
+import gasho.core.ui.StatusDotView
 import gasho.core.state.worktree.WorktreeSessions
 import gasho.core.state.worktree.sessionDotStatus
 import gasho.core.state.worktree.sessionLabel
@@ -243,7 +244,7 @@ fun RemoveDialog(ui: RemoveDialogUiState, onRemove: suspend (deleteBranch: Boole
                         horizontalArrangement = Arrangement.spacedBy(Space.s2),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Dot(s.dot)
+                        StatusDotView(s.dot)
                         Text(s.label, style = GashoTheme.type.sm, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }

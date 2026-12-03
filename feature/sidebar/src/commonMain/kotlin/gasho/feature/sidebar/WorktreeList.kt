@@ -26,7 +26,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,12 +37,9 @@ import gasho.core.designsystem.Space
 import gasho.core.designsystem.component.Icon
 import gasho.core.designsystem.component.ReorderScope
 import gasho.core.designsystem.component.ReorderableColumn
-import gasho.core.designsystem.component.StatusDot
-import gasho.core.designsystem.component.UnreadBell
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.icon.Lucide
-import gasho.core.state.worktree.DotColor
-import gasho.core.state.worktree.StatusDotLook
+import gasho.core.ui.StatusDotView
 
 /**
  * worktree の一覧（`px-2 pt-0.5 pb-2 space-y-0.5`）。一番上の段の行は、右のつまみで並べ替えられる（入れ子の子は親と一緒に動く）。
@@ -155,7 +151,7 @@ private fun RowWithFold(
             description = row.description,
             badge = row.badge,
             active = activeId == row.id,
-            icon = { Dot(row.dot) },
+            icon = { StatusDotView(row.dot) },
             onClick = { actions.onOpen(row.open) },
             onLongClick = { at -> openMenu(row, at) },
             actions = moveActions,
@@ -187,26 +183,5 @@ private fun RowWithFold(
                 )
             }
         }
-    }
-}
-
-/** 行の点（Web の `StatusDot`）。 */
-@Composable
-internal fun Dot(look: StatusDotLook) {
-    when (look) {
-        StatusDotLook.Bell -> UnreadBell()
-        is StatusDotLook.Circle -> StatusDot(look.color?.let { dotColor(it) }, look.ping)
-    }
-}
-
-/** 点の色の名前（`core/state`）を、同じ名前の Tailwind の色にする。 */
-@Composable
-private fun dotColor(color: DotColor): Color {
-    val tw = GashoTheme.tailwind
-    return when (color) {
-        DotColor.Amber500 -> tw.amber500
-        DotColor.Emerald500 -> tw.emerald500
-        DotColor.Neutral500 -> tw.neutral500
-        DotColor.Neutral700 -> tw.neutral700
     }
 }
