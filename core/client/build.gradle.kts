@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.gasho.kmp.library)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -8,6 +9,10 @@ kotlin {
             api(project(":core:protocol"))
             api(libs.ktor.client.core)
             implementation(libs.kotlinx.coroutines.core)
+        }
+        commonTest.dependencies {
+            implementation(libs.ktor.client.mock)
+            implementation(libs.kotlinx.coroutines.test)
         }
         jvmMain.dependencies {
             implementation(libs.ktor.client.okhttp)
@@ -18,7 +23,10 @@ kotlin {
             dependencies { implementation(libs.ktor.client.okhttp) }
         }
         matching { it.name == "iosMain" }.configureEach {
-            dependencies { implementation(libs.ktor.client.darwin) }
+            dependencies {
+                implementation(libs.ktor.client.darwin)
+                implementation(libs.multiplatform.settings)
+            }
         }
     }
 }
