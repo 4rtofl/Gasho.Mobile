@@ -127,6 +127,12 @@ class AppStore(
         mutableState.value = AppState(auth = Auth.Unregistered, hub = mutableState.value.hub)
     }
 
+    /**
+     * つなぐのをやめて、登録の画面を出す（つながらないときの「接続先を変える」）。置いた登録は残すので、
+     * 別の Gasho サーバーに登録しなければ、[start] で前の Gasho サーバーにつなぎ直せる。
+     */
+    fun changeServer() = becomeUnregistered()
+
     /** アプリが前に出たか、裏に回ったか。前に出たら、待たずにつなぎ直す。 */
     fun setVisible(visible: Boolean) {
         this.visible = visible

@@ -370,6 +370,26 @@ class AppStoreTest {
     }
 
     @Test
+    fun 接続先を変えると_試し直すのをやめて登録の画面を出し_start_で前の_Gasho_サーバーにつなぎ直せる() = runTest {
+        hub.reachable = false
+        val store = started()
+        assertEquals(Auth.Unreachable, store.state.value.auth)
+
+        store.changeServer()
+        assertEquals(AppState(auth = Auth.Unregistered, hub = hub.server), store.state.value)
+        val calls = hub.calls.size
+        wait(30.seconds)
+        assertEquals(calls, hub.calls.size)
+        assertEquals(Registration(hub.server, hub.cookie), registrations.read())
+
+        hub.reachable = true
+        store.start()
+        runCurrent()
+        assertEquals(Auth.Registered, store.state.value.auth)
+        assertTrue(store.state.value.connected)
+    }
+
+    @Test
     fun 別の_Gasho_サーバーに登録したら_前のものをすべて忘れる() = runTest {
         val store = synced()
         val other = GashoServer.parse("http://other.test:7740")!!
