@@ -1,0 +1,15 @@
+# 回 3: アプリの画面のテストの画像（app/shared/screenshots/）と、並べる Web の見本（.reference/web/）。
+# 最初の snapshot の前・セッションが無い・セッションと通知が多いときは Web の見本が無いので、近い画面と並べる。
+home 11-home
+home_scroll_1 11-home-scroll-1
+home_scroll_2 11-home-scroll-2
+home_scroll_3 11-home-scroll-3
+home_scroll_4 11-home-scroll-4
+home_empty 10-home-empty
+home_notifications 13-home-notifications
+home_before_snapshot 10-home-empty
+home_no_sessions 10-home-empty
+home_more 11-home
+home_more_scroll 11-home-scroll-1
+home_more_sessions 11-home-scroll-2
+home_reconnecting 32-home-reconnecting

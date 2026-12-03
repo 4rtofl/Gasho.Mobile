@@ -31,6 +31,11 @@ import gasho.core.state.AppState
 import gasho.core.state.route.Route
 import gasho.core.state.worktree.WorktreeSessions
 import gasho.core.state.worktree.sessionLabel
+import gasho.core.ui.LocalTimeZone
+import gasho.core.ui.rememberNow
+import gasho.feature.home.HomeActions
+import gasho.feature.home.HomeScreen
+import gasho.feature.home.homeUiState
 import gasho.feature.sidebar.NameDialog
 import gasho.feature.sidebar.RemoveDialog
 import gasho.feature.sidebar.SidebarActions
@@ -98,7 +103,12 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
                 drawerOpen = true
             },
         )
-        Box(Modifier.fillMaxWidth().weight(1f)) { PendingScreen(route, state) }
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            when (route) {
+                Route.Home -> Home(graph, state)
+                else -> PendingScreen(route, state)
+            }
+        }
     }
 
     Drawer(open = drawerOpen, onClose = ::closeDrawer) {
@@ -179,6 +189,25 @@ private fun topBarTitle(state: AppState, route: Route): TopBarTitle {
     if (route.panel != null) return TopBarTitle.Panel
     val session = state.machines.firstOrNull { it.id == route.machine }?.sessions?.firstOrNull { it.sessionId == route.sessionId }
     return if (session?.managed == true) TopBarTitle.Session(sessionLabel(session)) else TopBarTitle.Brand
+}
+
+/** ホーム。時刻で変わる表示（「3 分前」）は、30 秒ごとに描き直す。 */
+@Composable
+private fun Home(graph: AppGraph, state: AppState) {
+    val now = rememberNow()
+    val zone = LocalTimeZone.current
+    val ui = remember(state, now, zone) { homeUiState(state, now, zone) }
+    HomeScreen(
+        ui = ui,
+        actions = remember(graph) {
+            HomeActions(
+                onOpen = graph.navigator::go,
+                // 起動のフォーム（`LaunchPanel`）は回 8 で作る（docs/screens.md）。
+                onLaunch = {},
+                onMarkRead = { id -> graph.store.markRead(listOf(id)) },
+            )
+        },
+    )
 }
 
 /** まだ作っていない画面は、その回まで画面の名前だけを出す（docs/screens.md の回 2）。 */

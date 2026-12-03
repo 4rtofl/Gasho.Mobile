@@ -11,19 +11,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
-import gasho.app.testGraph
 import gasho.core.state.AppState
 import gasho.core.state.route.DevicesSection
 import gasho.core.state.route.Route
 import gasho.core.testing.SampleWorld
-import gasho.core.testing.capturePhoneScreen
 import gasho.core.testing.startedFrom
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
 
-/** Web の見本を撮った時刻（world.ts の `NOW`）。 */
-private const val NOW = 1_796_353_200_000L
+private const val NOW = SHOT_NOW
 
 /**
  * 回 2 の状態を、Web の見本と同じ大きさで描く（docs/screens.md の「2. アプリの枠、ドロワー、行のメニュー」）。
@@ -81,10 +76,8 @@ class FrameScreenshotTest {
         onNodeWithContentDescription("の下を畳む", substring = true).performClick()
     }
 
-    private fun frame(name: String, state: AppState, start: Route = Route.Home, before: ComposeUiTest.() -> Unit = {}) {
-        val graph = testGraph(CoroutineScope(Dispatchers.Unconfined), start = start)
-        capturePhoneScreen(name, before) { AppFrame(graph, state) }
-    }
+    private fun frame(name: String, state: AppState, start: Route = Route.Home, before: ComposeUiTest.() -> Unit = {}) =
+        captureFrame(name, state, start, before)
 }
 
 @OptIn(ExperimentalTestApi::class)

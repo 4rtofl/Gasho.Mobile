@@ -11,7 +11,9 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":core:designsystem"))
             implementation(project(":core:state"))
+            implementation(project(":core:ui"))
             implementation(project(":feature:pair"))
+            implementation(project(":feature:home"))
             implementation(project(":feature:sidebar"))
             implementation(libs.lifecycle.runtime.compose)
             implementation(libs.navigationevent.compose)
