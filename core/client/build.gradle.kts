@@ -12,11 +12,13 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.ktor.client.okhttp)
         }
-        findByName("androidMain")?.dependencies {
-            implementation(libs.ktor.client.okhttp)
+        // androidMain と iosMain は、その target を作るときだけある（build-logic の GashoPlatforms）。
+        // build script を読む時点ではまだ無いので、できたときに足す。
+        matching { it.name == "androidMain" }.configureEach {
+            dependencies { implementation(libs.ktor.client.okhttp) }
         }
-        findByName("iosMain")?.dependencies {
-            implementation(libs.ktor.client.darwin)
+        matching { it.name == "iosMain" }.configureEach {
+            dependencies { implementation(libs.ktor.client.darwin) }
         }
     }
 }
