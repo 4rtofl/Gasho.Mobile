@@ -12,7 +12,8 @@ on:
         default: false
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # 画像を描き直す run（workflow_dispatch）と、push の run が互いを止めないように分ける。
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
