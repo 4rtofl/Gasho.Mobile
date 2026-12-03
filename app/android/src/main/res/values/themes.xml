@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 画面が出る前の地の色。Web の theme-color（#0a0a0a）と同じ。 -->
+    <color name="gasho_background">#FF0A0A0A</color>
+
+    <style name="Theme.Gasho" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/gasho_background</item>
+    </style>
+</resources>
