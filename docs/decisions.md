@@ -9,7 +9,7 @@ Gasho.Mobile を作るときに決めたことと、その理由。4rtofl/Gasho.
 - 登録は `POST /api/pair` に `kind: "browser"` で送る。gasho-hub は、ブラウザーと同じ Cookie `gasho_device=<deviceId>.<token>` を `Set-Cookie` で返すので、アプリはその値を取り出して、端末の安全な保存先（iOS は Keychain、Android は Keystore の鍵で暗号化した値）に置く。
 - そのあとの `/api/*`・`/ws/client`・`/media/*` には、`Cookie: gasho_device=<値>` を付ける。`Origin` は付けない（gasho-hub は、`Origin` があるときだけホストと同じかを確かめる。`apps/hub/src/server.ts` の `checkSameOrigin`）。状態を変える `/api/*` は `content-type: application/json` で送る。
 - サーバーの URL は、登録の画面で入れてもらう（Web は配られた場所に話しかけるので、この欄が無い）。
-- gasho-hub が `/ws/client` をコード 4401 で閉じたら、Web と同じく登録が取り消されたとみなし、保存した値を消して登録の画面に戻る。
+- gasho-hub が `/ws/client` をコード 4401 で閉じたら、Web と同じく登録が取り消されたとみなし、登録の画面に戻る。保存した値は残し、登録の画面の Gasho サーバーの URL の欄に入れておく（取り消された Cookie は gasho-hub が受け付けないので、次に起動したときも `/api/me` が 401 になり、登録の画面を出す）。
 
 **理由**: gasho-hub を変えずに、今の gasho-hub 0.28.1 につなげる。Web と同じ登録なので、「端末」の画面で名前の変更・取り消しができる。アプリは端末の一覧で「ブラウザ」と出るが、gasho-hub に新しい種類を足すには gasho-hub の変更が要るので、今はこのままにする。
 
@@ -36,6 +36,18 @@ Gasho.Mobile を作るときに決めたことと、その理由。4rtofl/Gasho.
 **決めたこと**: 登録（つなぐ Gasho サーバーの URL と、Cookie `gasho_device` の値）を、iOS は Keychain（multiplatform-settings の `KeychainSettings`）、Android は Android Keystore の AES の鍵で暗号化して SharedPreferences、デスクトップは `~/.gasho-mobile/registration.json`（持ち主だけが読める）に置く。読めない値（鍵が消えたなど）は、登録が無いものとして読み、登録の画面を出す。
 
 **理由**: iOS の Keychain を Kotlin/Native から直接呼ぶより、使われているライブラリの方が誤りが少ない（`KeychainSettings` は実験的な API の印が付いているので、版を上げるときに確かめる）。Android の `EncryptedSharedPreferences`（androidx.security:security-crypto）は非推奨になったので、Keystore の鍵で暗号化する。デスクトップは手元で確かめるためだけに使い、配らない。
+
+## Android の端末の保存先のテスト
+
+**決めたこと**: Android Keystore の鍵で暗号化して置いた登録を、作り直した保存先から読めるかを、Robolectric で JVM の上で確かめる（`core/client` の `androidHostTest`）。Robolectric には Android Keystore が無いので、テストのあいだだけ、同じ名前（`AndroidKeyStore`）の JCA の provider（`FakeAndroidKeyStore`）を足す。暗号化・SharedPreferences への書き込み・読み直し・鍵が消えたときは、アプリと同じコードが動く。CI の Android のジョブで流し、Robolectric が実行時に取る Android の部品（約 250MB）は CI でキャッシュする。iOS の Keychain は、`core/client` の `iosTest` で、CI の iOS のシミュレーターで本物の Keychain を相手に確かめる。
+
+**理由**: 本物の Android Keystore で流すには Android のエミュレーターを CI で起動することになり、起動と準備だけで数分かかる。Robolectric なら Android のジョブに 1 分ほど足すだけで済む。鍵が端末の外に出ないことと、Keystore の実際の動きは、エミュレーターか実機でしか確かめられないので、配り方を決めるときに実機で確かめる。
+
+## 絵
+
+**決めたこと**: Web と同じ lucide の絵を、Web の `lucide-react` と同じ版（1.72.0）の `lucide-static` の `icon-nodes.json` から、`tools/lucide/generate.py` で Compose の `ImageVector` の Kotlin にする（`core/designsystem` の `Lucide.kt`）。使う絵の名前は `tools/lucide/icons.txt` に書き、使う絵だけを入れる。ライセンスの文（ISC。Feather から来た絵は MIT）を `composeResources/files/licenses/lucide_isc.txt` に入れる。
+
+**理由**: 手で写すと線を写し間違える。使わない絵（2000 個ほど）を入れるとアプリが大きくなる。ISC と MIT は、著作権の表示とライセンスの文を添えれば、配ることを許す。
 
 ## 通知（Mobile#1）
 
