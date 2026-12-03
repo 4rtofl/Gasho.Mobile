@@ -39,7 +39,7 @@ Gasho.Mobile を作るときに決めたことと、その理由。4rtofl/Gasho.
 
 ## Android の端末の保存先のテスト
 
-**決めたこと**: Android Keystore の鍵で暗号化して置いた登録を、作り直した保存先から読めるかを、Robolectric で JVM の上で確かめる（`core/client` の `androidHostTest`）。Robolectric には Android Keystore が無いので、テストのあいだだけ、同じ名前（`AndroidKeyStore`）の JCA の provider（`FakeAndroidKeyStore`）を足す。暗号化・SharedPreferences への書き込み・読み直し・鍵が消えたときは、アプリと同じコードが動く。CI の Android のジョブで流し、Robolectric が実行時に取る Android の部品（約 250MB）は CI でキャッシュする。iOS の Keychain は、`core/client` の `iosTest` で、CI の iOS のシミュレーターで本物の Keychain を相手に確かめる。
+**決めたこと**: Android Keystore の鍵で暗号化して置いた登録を、作り直した保存先から読めるかを、Robolectric で JVM の上で確かめる（`core/client` の `androidHostTest`）。Robolectric には Android Keystore が無いので、テストのあいだだけ、同じ名前（`AndroidKeyStore`）の JCA の provider（`FakeAndroidKeyStore`）を足す。暗号化・SharedPreferences への書き込み・読み直し・鍵が消えたときは、アプリと同じコードが動く。CI の Android のジョブで流し、Robolectric が実行時に取る Android の部品（約 250MB）は CI でキャッシュする。iOS の Keychain は、`core/client` の `iosTest` で、CI の iOS のシミュレーターで本物の Keychain を相手に確かめる。Kotlin/Native は既定ではシミュレーターを起動せずにテストを流し、そのときは Keychain が無い（-25291 で失敗する）ので、このテストだけシミュレーターを起動してから流し、テストの実行ファイルに Keychain を使う権限（entitlements）を埋める（build-logic の `gashoIosKeychainTest`。multiplatform-settings の作者のテストと同じやり方）。
 
 **理由**: 本物の Android Keystore で流すには Android のエミュレーターを CI で起動することになり、起動と準備だけで数分かかる。Robolectric なら Android のジョブに 1 分ほど足すだけで済む。鍵が端末の外に出ないことと、Keystore の実際の動きは、エミュレーターか実機でしか確かめられないので、配り方を決めるときに実機で確かめる。
 

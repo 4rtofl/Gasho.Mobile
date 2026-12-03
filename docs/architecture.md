@@ -95,7 +95,7 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
 | 画面 | `feature/*` の `jvmTest` | Roborazzi で、393×852 の大きさに描いた画像を正しい画像と比べる |
 | 画面の操作 | `feature/*`・`app/shared` の `jvmTest` | Compose の UI テストで、押す・打つ・送ると何が起きるかを見る。`app/shared` は `FakeHub` を相手にアプリ全体を動かす |
 | 共通の部品 | `core/designsystem` の `jvmTest` | 押せる範囲の広がりなど、見た目に出ない決まりを Compose の UI テストで見る |
-| 端末の保存先 | `core/client` の `androidHostTest`・`iosTest` | 置いた登録を、作り直した保存先から読めるか。Android は Robolectric（CI の Android のジョブ）、iOS は CI のシミュレーターの Keychain。理由は `docs/decisions.md` |
+| 端末の保存先 | `core/client` の `androidHostTest`・`iosTest` | 置いた登録を、作り直した保存先から読めるか。Android は Robolectric（CI の Android のジョブ）、iOS は CI のシミュレーターの Keychain（起動したシミュレーターで流す）。理由は `docs/decisions.md` |
 | gasho-hub と通して | `integration` の `test`（手元だけ） | 下を参照 |
 
 - **偽の hub（`core/testing` の `FakeHub`）**: Web の `apps/web/test/hub.ts` と同じく、`GET /api/me` と `/ws/client` の相手をする。`HubConnection` と `AppStore` は本物が動く。テストから `HubToClient` を流し、アプリが送った `ClientToHub` を読み、接続を切ったり開き直したりできる。`AppStore` のテストと、画面を動かすテストで使う。CI で流す。`core/testing` の共通のコードは Compose に頼らない（`core/state` の iOS のテストに Compose を入れないため）。画面のテストの道具はデスクトップ（`jvmMain`）だけに置く。

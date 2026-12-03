@@ -54,8 +54,8 @@ class KmpLibraryPlugin : Plugin<Project> {
             }
         }
 
-        // iOS のテストを流すシミュレーター。CI の macos-26 にある機種を既定にし、-Pgasho.ios.simulator で変えられる。
-        val simulator = providers.gradleProperty("gasho.ios.simulator").orElse("iPhone 17")
+        // iOS のテストを流すシミュレーター（GashoPlatforms.iosSimulator）。
+        val simulator = GashoPlatforms.iosSimulator(this)
         tasks.withType(KotlinNativeSimulatorTest::class.java).configureEach {
             device.set(simulator)
         }

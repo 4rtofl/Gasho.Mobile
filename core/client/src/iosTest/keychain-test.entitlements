@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- iOS のシミュレーターのテストの実行ファイルに埋める、Keychain を使う権限（build-logic の gashoIosKeychainTest）。
+     シミュレーターは署名を確かめないので、チームの ID は仮の値でよい。 -->
+<plist version="1.0">
+<dict>
+	<key>application-identifier</key>
+	<string>GASHOTEST0.io.github.fourrtofl.gasho.test</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>GASHOTEST0.io.github.fourrtofl.gasho.test</string>
+	</array>
+</dict>
+</plist>

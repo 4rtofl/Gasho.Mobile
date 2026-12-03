@@ -1,6 +1,7 @@
 package gasho.buildlogic
 
 import org.gradle.api.Project
+import org.gradle.api.provider.Provider
 import java.util.Properties
 
 /**
@@ -27,6 +28,10 @@ object GashoPlatforms {
             isIgnoreExitValue = true
         }.result.get().exitValue == 0
     }
+
+    /** iOS のテストを流すシミュレーターの機種。CI の macos-26 にある機種を既定にし、`-Pgasho.ios.simulator` で変えられる。 */
+    fun iosSimulator(project: Project): Provider<String> =
+        project.providers.gradleProperty("gasho.ios.simulator").orElse("iPhone 17")
 
     private fun Project.cached(name: String, detect: () -> Boolean): Boolean {
         providers.gradleProperty(name).orNull?.let { return it.toBoolean() }

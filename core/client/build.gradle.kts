@@ -1,4 +1,5 @@
 import gasho.buildlogic.gashoAndroidHostTest
+import gasho.buildlogic.gashoIosKeychainTest
 
 plugins {
     alias(libs.plugins.gasho.kmp.library)
@@ -7,6 +8,8 @@ plugins {
 
 // Android Keystore に置いた登録を読み直すテスト（src/androidHostTest、Robolectric）。
 gashoAndroidHostTest()
+// iOS の Keychain に置いた登録を読み直すテスト（src/iosTest）。起動したシミュレーターで、Keychain を使う権限を埋めて流す。
+gashoIosKeychainTest("src/iosTest/keychain-test.entitlements")
 
 kotlin {
     sourceSets {
