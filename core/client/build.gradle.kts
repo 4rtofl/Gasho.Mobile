@@ -12,6 +12,8 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.ktor.client.mock)
+            implementation(libs.ktor.server.cio)
+            implementation(libs.ktor.server.websockets)
             implementation(libs.kotlinx.coroutines.test)
         }
         jvmMain.dependencies {
