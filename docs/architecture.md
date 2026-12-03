@@ -78,8 +78,9 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
   - 4401 で閉じたら、登録が取り消されたとして扱う。
 - **`AppStore`（`core/state`）**: `StateFlow<AppState>` を持つ。`AppState` は Web の `State`（`machines`・`notifications`・`transcripts`・`graphs`・`dirs`・`files` など）と同じ形にする。届いたメッセージは、副作用の無い `reduce(AppState, HubToClient, 今の時刻): AppState` で次の状態にする（Web の `handle()` の写し）。会話のページ・ファイル・グラフを頼む操作と、つなぎ直したあとに頼み直す処理も、Web と同じにここに置く。
 - **端末の設定（`core/state`）**: Web が `localStorage` に置くもの（worktree の並び・絞り込み・会話の文字の大きさなど）は、同じキーの名前で端末の設定に置く（multiplatform-settings）。登録（つなぐ Gasho サーバーの URL と Cookie の値）は、ここに置かず `core/client` の `RegistrationStore` に置く（保存先は `docs/decisions.md`）。
-- **つなぎ合わせ（`app/shared` の `AppGraph`）**: `HubConnection`・`AppStore`・`Navigator`・設定を、アプリを起動したときに 1 つずつ作って渡す。DI のライブラリは使わない。アプリの状態はプロセスに 1 つで、Android で Activity が作り直されても残る。プロセスが終わったら、つなぎ直して `snapshot` から読み直す。
-  - 端末ごとの入り口が `AppGraph` を作る。Android は `Application`（`GashoApplication`）、iOS は `MainViewController`、デスクトップは `main`。登録の保存先（`RegistrationStore`）とネットワークの見張り（`NetworkWatcher`。Android は `ConnectivityManager`、iOS は `nw_path_monitor`）を端末ごとに渡す。
+- **つなぎ合わせ（`app/shared` の `AppGraph`）**: `AppStore`・`Navigator`・端末の設定（`WorktreeListPrefs` など）と、保存しない画面の状態（worktree ごとに最後に開いたセッション、画面の上のお知らせ）を、アプリを起動したときに 1 つずつ作って持つ。DI のライブラリは使わない。アプリの状態はプロセスに 1 つで、Android で Activity が作り直されても残る。プロセスが終わったら、つなぎ直して `snapshot` から読み直す。
+  - 端末ごとの入り口が `startApp` で `AppGraph` を作る。Android は `Application`（`GashoApplication`）、iOS は `MainViewController`、デスクトップは `main`。登録の保存先（`RegistrationStore`）、端末の設定の置き場所（Android は SharedPreferences の `gasho`、iOS は `NSUserDefaults` の standard、デスクトップは Java の Preferences の `gasho-mobile`）、ネットワークの見張り（`NetworkWatcher`。Android は `ConnectivityManager`、iOS は `nw_path_monitor`）を端末ごとに渡す。テストは、偽の hub の上の `AppStore` とメモリーの設定で `AppGraph` を作る。
+  - アプリの枠（`app/shared` の `frame/`）: 登録したあとの画面（`AppFrame`）に、画面の上のお知らせ（`NoticeBanner`）、上のバー（`TopBar`）、今の画面、ドロワー（`Drawer` の中に `feature/sidebar` の `SidebarScreen`）、worktree の名前の変更・削除のダイアログを置く。
   - `AppStore` は画面の thread（`Dispatchers.Main`）で動かし、届いた JSON は `Dispatchers.Default` で読む。
   - アプリが前に出たときと裏に回ったときは、Compose の `LifecycleStartEffect` で `AppStore.setVisible` を呼ぶ。ネットワークが戻ったら `AppStore.retryNow` を呼ぶ（Web の `visibilitychange`・`online`）。
 - **時刻**: 今の時刻は `Clock` で受け取り、テストでは止める。Web の `useNow` と同じく、30 秒ごとに描き直す。
@@ -92,9 +93,9 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
 | protocol の型のずれ | `core/protocol` の `jvmTest` | 写した元の `index.ts` を `core/protocol/reference/` に置き、`HubToClient`・`ClientToHub` からたどれる型の `type` の値・文字列の値・フィールドの名前と省けるかを、Kotlin の型と比べる |
 | `reduce()` と、画面に出す値の計算 | `core/state`・`feature/*` の `commonTest` | Web の `apps/web/test/*.test.ts` の例を写して、同じ答えになるかを見る |
 | 通信の決まり（つなぎ直し、`ping`、答えの待ち、4401） | `core/state` の `commonTest` | `FakeHub` の `/api/…` と偽の WebSocket を相手に、時刻を進めて見る。iOS でも流す。`GashoApi` は `core/client` の `commonTest` で、Ktor の `MockEngine` を相手に見る |
-| 画面 | `feature/*` の `jvmTest` | Roborazzi で、393×852 の大きさに描いた画像を正しい画像と比べる |
+| 画面 | `feature/*`・`app/shared` の `jvmTest` | Roborazzi で、393×852 の大きさに描いた画像を正しい画像と比べる。`app/shared` はアプリの枠（ドロワー・メニュー・ダイアログを開いた画面） |
 | 画面の操作 | `feature/*`・`app/shared` の `jvmTest` | Compose の UI テストで、押す・打つ・送ると何が起きるかを見る。`app/shared` は `FakeHub` を相手にアプリ全体を動かす |
-| 共通の部品 | `core/designsystem` の `jvmTest` | 押せる範囲の広がりなど、見た目に出ない決まりを Compose の UI テストで見る |
+| 共通の部品 | `core/designsystem` の `jvmTest` | 押せる範囲の広がり、並べ替えの入れ替わり方など、見た目に出ない決まりを Compose の UI テストで見る |
 | 端末の保存先 | `core/client` の `androidHostTest`・`iosTest` | 置いた登録を、作り直した保存先から読めるか。Android は Robolectric（CI の Android のジョブ）、iOS は CI のシミュレーターの Keychain（起動したシミュレーターで流す）。理由は `docs/decisions.md` |
 | gasho-hub と通して | `integration` の `test`（手元だけ） | 下を参照 |
 
@@ -124,7 +125,16 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
 `core/designsystem` の `component` に、Web と同じ見た目の部品を、初めて使う回に作る。
 
 - **押せるもの**: `Modifier.tappable` で押せるようにする。見た目の大きさは変えずに、押せる範囲だけを iOS は 44pt、Android は 48dp まで広げる（Compose の `TouchBoundsExpansion`）。読み上げではボタンとして読み、中の文字をまとめて読む。
-- **ボタン**: `Button`（`kind` で `BUTTON_PRIMARY`・`BUTTON_SECONDARY` の見た目）。
+- **長押し**: `Modifier.tappable(onLongClick = …)`。OS の長押しの時間で、押した所（画面の根からの座標）を渡し、端末を短く震わせる。読み上げでは長押しの操作として読む。
+- **ボタン**: `Button`（`kind` で `BUTTON_PRIMARY`・`BUTTON_SECONDARY`・`BUTTON_DANGER` の見た目）。絵だけのボタンは `IconButton`（`aria-label` を読み上げの名前にする）。
+- **重ねて描くもの**: アプリの根に `LayerHost` を 1 つ置き、メニュー・ダイアログ・ドロワーは `Layer` で、その一番上に描く（理由は `docs/decisions.md`）。重ねたものの下は読み上げから外し、ダイアログの下はぼかす（`backdrop-blur-[2px]`）。
+- **メニュー**: `Menu`（長押しした所に出す `MenuAnchor.At`、ボタンの下に出す `MenuAnchor.Below`）と、中に並べる `MenuLabel`・`MenuItem`・`MenuCheckboxItem`・`MenuSeparator`・`MenuNote`（Web の `MENU`・`MENU_ITEM`・`MENU_LABEL`・`MENU_SEPARATOR`）。外を押すか戻る操作で閉じる。
+- **ダイアログ**: `Dialog` と、下のボタンの並び `DialogButtons`（Web の `DIALOG_OVERLAY`・`DIALOG_PANEL`）。答えを待っている間は閉じない。
+- **戻る操作で閉じる**: `CloseOnBack`。開いているドロワー・ダイアログ・メニューが、画面を戻る前に戻る操作を受けて閉じる。
+- **状態の点**: `StatusDot`（波紋の付く点）と、読んでいない通知のベル `UnreadBell`（Web の `components/status-badge.tsx`）。点の色を決める計算は `core/state` に置く。
+- **チェック**: `Checkbox`（Web の `DrawCheckbox`）。
+- **並べ替え**: `ReorderableColumn`（Web の `lib/sortable.ts` の `useSortable` の `mode: "list"`）。つまみ（`dragHandle`）を押して動かすと、行が指の下についていき、ほかの行がよける。入れ替わる位置・間隔・一覧の端での自動スクロール・離したあとの読み上げは Web と同じ値にする。読み上げでは、行の「上に移す」「下に移す」の操作（`moveActions`）で動かす。動かしているあいだは、行を組み立てる順を変えずに、置く場所だけを変える（子の並びの中で部品が移ると、指の操作が取り消されるため）。
+- **動きを減らす設定**: `GashoTheme.reduceMotion`。部品は、これが true のとき、Web が `prefers-reduced-motion` で止める動きを止める。画面のテストは、Web の見本（動きを止めて撮った）と同じにするため true で描く。
 - **入力欄**: `TextField`（`TextFieldState` で持つ。Web の `<label>` の文を読み上げの名前にする）。
 - **絵**: `Icon` に `Lucide` の絵を渡す（`docs/decisions.md` の「絵」）。
 - **箇条書き**: `BulletItem`（`list-disc` の点の大きさと位置は、Web の見本を測った値）。
@@ -150,7 +160,7 @@ Web の `lib/route.ts` の `Route` を、同じ形の Kotlin の `Route`（`core
 
 - 登録の前の表示（読み込み中・つながらない・登録の画面）は `Route` にせず、`AppState.auth` で切り替える（Web の `App.tsx` と同じ）。
 - ドロワー・新しいセッション・リポジトリの登録・clone・確認のダイアログは、`Route` にせず `app/shared` の状態で開く（Web と同じ）。
-- `Navigator` は `Route` の履歴を持つ。`go(route)` は積み、`go(route, replace = true)` は置き換え、`back()` は戻す。Web の `go`・`backTo` と同じ所で同じものを使う（パネルを閉じる、タブを切り替えるときは置き換え）。Android の戻るボタンは `back()`。ホームで戻るとアプリを閉じる。
+- `Navigator` は `Route` の履歴を持つ。`go(route)` は積み、`go(route, replace = true)` は置き換え、`back()` は戻す。Web の `go`・`backTo` と同じ所で同じものを使う（パネルを閉じる、タブを切り替えるときは置き換え）。置き換えた画面が 1 つ前と同じなら、重ねずにそこへ戻る。Android の戻るボタンは `back()`。ホームで戻るとアプリを閉じる。
 - スマホの幅なので、パネルは Web のスマホと同じく、セッションの画面の代わりに出す。
 - `/clear` でセッションの id が変わったら、Web と同じく新しい id の `Route` に置き換える。
 
