@@ -9,7 +9,7 @@ core/protocol       型と JSON の読み書き
 core/client         gasho-hub との通信（REST・WebSocket・つなぎ直し・登録の保存）
 core/state          アプリの状態、画面に出す値の計算、画面の移り方、端末の設定の保存
 core/designsystem   色・文字・間隔・角の値と、共通の部品
-core/testing        画面のテストの道具、偽の hub（FakeHub）、テストの見本のデータ
+core/testing        偽の hub（FakeHub）、テストの見本のデータ、画面のテストの道具（デスクトップだけ）
 feature/<機能>       機能ごとの画面と、その画面に出す値の計算
 app/shared          アプリの枠（上のバー・ドロワー・画面の切り替え・ダイアログ）と、全体のつなぎ合わせ
 app/android         Android のアプリ
@@ -20,7 +20,7 @@ build-logic         モジュールの共通の Gradle の設定（convention pl
 tools/web-shots     Web の見本を撮るスクリプト（Gasho.Web の clone で流す）
 ```
 
-モジュールは、中身を書く回に作る。空のモジュールを先に並べない。段 3 で `core/*`・`app/*`・`build-logic` と、回 1 の `feature/pair` を作った（`core/testing` には、まず画面のテストの道具を置き、`FakeHub` は段 4 で足す）。`integration` は gasho-hub と通すテストを書く段 4 で、ほかの `feature/*` は `docs/screens.md` のその回で作る。
+モジュールは、中身を書く回に作る。空のモジュールを先に並べない。段 3 で `core/*`・`app/*`・`build-logic` と、回 1 の `feature/pair` を作った（`core/testing` には、まず画面のテストの道具を置いた）。段 4 で `core/testing` に `FakeHub` を足し、`integration` を作った。ほかの `feature/*` は `docs/screens.md` のその回で作る。
 
 頼る向きは一方向にする。矢印の先に頼る。
 
@@ -67,14 +67,14 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
     └──────ClientToHub────────┴──────────────── AppStore の操作（send・request） ◀───────── 操作のラムダ ◀─┘
 ```
 
-- **`HubConnection`（`core/client`）**: `GET /api/me` で登録を確かめ、`/ws/client` につなぐ。届いたメッセージを `Flow<HubToClient>` で流し、`send(ClientToHub)` と、`requestId` で答えを待つ `request()` を持つ。Web の `lib/store.ts` と同じ決まりで動かす。
+- **`HubConnection`（`core/client`）**: `GET /api/me` で登録を確かめ、`/ws/client` につなぐ。届いたメッセージを `Flow<HubToClient>` で流し、`send(ClientToHub)` と、`requestId` で答えを待つ `request()` を持つ。Web の `lib/store.ts` と同じ決まりで動かす。WebSocket は `HubSocket`（開く・送る・届く・閉じた理由）の形で受け取る。アプリでは Ktor の WebSocket を、テストでは `FakeHub` の偽の WebSocket を渡す。
   - つなぎ直しの待ち時間は 1 秒から倍にして最大 15 秒。つなぐのに 10 秒かかったらやめる。
   - 前に出ているあいだは 25 秒ごとに `ping` を送り、8 秒答えが無ければ切ってつなぎ直す。
   - アプリが前に出たときとネットワークが戻ったときは、待たずにつなぎ直す。
   - 接続が切れたら、答えを待っている要求を「Gasho サーバーとの接続が切れたので、結果が分かりません。」で終える。
   - 4401 で閉じたら、登録が取り消されたとして扱う。
 - **`AppStore`（`core/state`）**: `StateFlow<AppState>` を持つ。`AppState` は Web の `State`（`machines`・`notifications`・`transcripts`・`graphs`・`dirs`・`files` など）と同じ形にする。届いたメッセージは、副作用の無い `reduce(AppState, HubToClient): AppState` で次の状態にする（Web の `handle()` の写し）。会話のページ・ファイル・グラフを頼む操作と、つなぎ直したあとに頼み直す処理も、Web と同じにここに置く。
-- **端末の設定（`core/state`）**: Web が `localStorage` に置くもの（worktree の並び・絞り込み・会話の文字の大きさなど）は、同じキーの名前で端末の設定に置く（multiplatform-settings）。登録の Cookie の値は、ここに置かず `core/client` の安全な保存先に置く。
+- **端末の設定（`core/state`）**: Web が `localStorage` に置くもの（worktree の並び・絞り込み・会話の文字の大きさなど）は、同じキーの名前で端末の設定に置く（multiplatform-settings）。登録の Cookie の値は、ここに置かず `core/client` の `DeviceTokenStore` に置く（保存先は `docs/decisions.md`）。
 - **つなぎ合わせ（`app/shared` の `AppGraph`）**: `HubConnection`・`AppStore`・`Navigator`・設定を、アプリを起動したときに 1 つずつ作って渡す。DI のライブラリは使わない。アプリの状態はプロセスに 1 つで、Android で Activity が作り直されても残る。プロセスが終わったら、つなぎ直して `snapshot` から読み直す。
 - **時刻**: 今の時刻は `Clock` で受け取り、テストでは止める。Web の `useNow` と同じく、30 秒ごとに描き直す。
 
@@ -83,12 +83,13 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
 | 何を | どこで | どう |
 |---|---|---|
 | protocol の読み書きと、受ける側の決まり 3 つ | `core/protocol` の `commonTest` | JSON の文字列を読んで比べる。Mobile#2 の完了の条件のテスト（知らない `type`、省けるフィールドの空の配列、小数の整数）を含む |
+| protocol の型のずれ | `core/protocol` の `jvmTest` | 写した元の `index.ts` を `core/protocol/reference/` に置き、`HubToClient`・`ClientToHub` からたどれる型の `type` の値・文字列の値・フィールドの名前と省けるかを、Kotlin の型と比べる |
 | `reduce()` と、画面に出す値の計算 | `core/state`・`feature/*` の `commonTest` | Web の `apps/web/test/*.test.ts` の例を写して、同じ答えになるかを見る |
-| 通信の決まり（つなぎ直し、`ping`、答えの待ち、4401） | `core/client` の `jvmTest` | Ktor の `MockEngine` と、テストの中で立てる WebSocket で、時刻を進めて見る |
+| 通信の決まり（つなぎ直し、`ping`、答えの待ち、4401） | `core/state` の `commonTest` | `FakeHub` の偽の WebSocket と、Ktor の `MockEngine`（`/api/*`）で、時刻を進めて見る。iOS でも流す |
 | 画面 | `feature/*` の `jvmTest` | Roborazzi で、393×852 の大きさに描いた画像を正しい画像と比べる |
 | gasho-hub と通して | `integration` の `jvmTest`（手元だけ） | 下を参照 |
 
-- **偽の hub（`core/testing` の `FakeHub`）**: `HubConnection` と同じ形を持ち、テストから `HubToClient` を流し、アプリが送った `ClientToHub` を読める。`AppStore` のテストと、画面を動かすテストで使う。CI で流す。
+- **偽の hub（`core/testing` の `FakeHub`）**: Web の `apps/web/test/hub.ts` と同じく、`GET /api/me` と `/ws/client` の相手をする。`HubConnection` と `AppStore` は本物が動く。テストから `HubToClient` を流し、アプリが送った `ClientToHub` を読み、接続を切ったり開き直したりできる。`AppStore` のテストと、画面を動かすテストで使う。CI で流す。`core/testing` の共通のコードは Compose に頼らない（`core/state` の iOS のテストに Compose を入れないため）。画面のテストの道具はデスクトップ（`jvmMain`）だけに置く。
 - **見本のデータ（`core/testing` の `SampleWorld`）**: Web の見本を撮ったときと同じデータ（working server 2 台、作業中・確認待ち・質問・計画・休止・送信待ち・長い名前・オフラインのセッション、通知、メモリ、トークン）。画面のテストは、これを `AppState` にして描く。Web の見本と同じ状態を描けるので、並べて見比べられる。
 - **公開済みの gasho-hub を相手にするテスト（`integration`）**: Gasho.Web の E2E と同じく、npm の `@4rtofl/gasho-hub`・`@4rtofl/gasho-daemon`（GitHub Packages）を `integration/build/` に入れ、一時フォルダーと空いたポートで起動する。最初は、本物の gasho-hub と gasho-daemon を起動し、登録してから `snapshot` が届くまでを見る 1 本だけにする。Gasho.Web の E2E の偽の gasho-daemon（`e2e/harness/fake-daemon.ts`）が要る場面が出たら、そのときに Kotlin に写す。GitHub Packages を読むトークンが要るので、CI では流さず（CI は `FakeHub` で確かめる）、手元で `-Pgasho.integration=true` を付けて流す。常用の Gasho（7740・7741）には触らない。
 
@@ -147,9 +148,11 @@ Web の `lib/route.ts` の `Route` を、同じ形の Kotlin の `Route`（`core
 | kotlinx.serialization | 1.13.0 | protocol の JSON の読み書き |
 | kotlinx.coroutines | 1.11.0 | 通信と状態の流れ |
 | kotlinx-datetime | 0.8.0 | 日本時間の日付（トークンの日の区切り） |
-| multiplatform-settings | 1.3.0 | 端末の設定（Web の `localStorage` の代わり） |
+| multiplatform-settings | 1.3.0 | 端末の設定（Web の `localStorage` の代わり）。iOS では、登録の値を `KeychainSettings` で Keychain に置く |
+| lifecycle-runtime-compose（JetBrains） | 2.11.0 | アプリが前に出たときと裏に回ったときを知る（つなぎ直しと `presence`）。Compose 1.13.0 と同じ系統 |
 | JetBrains markdown | 0.7.18 | Markdown を GFM で読む。描くのは `core/designsystem` で Web と同じ見た目に書く |
 | Coil | 3.6.3 | `/media/…` の画像を読む。Ktor の client を渡せるので、Cookie を付けて読める |
+| ktor-client-mock | 3.6.2 | `/api/*` のテストで、HTTP の答えを作る |
 | Roborazzi | 1.81.0 | デスクトップで描いた画面の画像を、正しい画像と比べる |
 | JDK | 21 | 手元にある版。CI も同じにする |
 

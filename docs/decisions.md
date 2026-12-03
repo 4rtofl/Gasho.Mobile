@@ -23,7 +23,19 @@ Gasho.Mobile を作るときに決めたことと、その理由。4rtofl/Gasho.
 2. **省けるフィールドの「無い」と「空」を分ける**: 省けるフィールドは `null` を既定にした nullable で持ち、「無い」は `null`、「空の配列」は `emptyList()` で読む。書くときは `null` を書かない（`explicitNulls = false`）。
 3. **`Int` は有限の小数を四捨五入して読む**: 整数のフィールドには、小数を `floor(x + 0.5)` で丸めて読み、整数で書く serializer を付ける。時刻（ms）は `Long`。
 
-**理由**: Gasho.Hub#1 の作り方はまだ決まっていない。手で書いても、受ける側の決まりはテストで守れる。
+**写す範囲**: `HubToClient`・`ClientToHub` と、そこからたどれる型をすべて写す（アプリが今使わないものも）。`/api/*` で使う `DeviceInfo`・`PairRequest`・`PairResponse`・`PairingCode` も写す。`DaemonToHub`・`HubToDaemon`（gasho-daemon と gasho-hub の間）と、`ToHost`・`FromHost`（プラグインの daemon の部分と gasho-daemon の間）は、`/ws/client` を流れないので写さない。
+
+**ずれを見つけるテスト**: 写した元の `index.ts` を、元の Gasho.Web の SHA と一緒に `core/protocol/reference/` に置く。`core/protocol` の `jvmTest` は、この `index.ts` の `HubToClient`・`ClientToHub` からたどれる型について、`type` の値、文字列の値の型（`SessionStatus` など）の値、フィールドの名前と省けるかを読み、Kotlin の型と同じかを見る。たどれない型で `type`・`t` の値を持つものは、上の 4 つだけであることも見る。元の protocol が変わったら、参照用のファイルを差し替えてテストを流すと、足りない型・値・フィールドが分かる。
+
+**数の型**: TypeScript の `number` を、時刻（ms）・バイト数・トークン数は `Long`、そのほかの数（pid、件数、番号、位置）は `Int`、整数と書かれていない割合（`UsageWindow.percent` など）と費用（`costUSD`）は `Double` で読む。`Long` と `Int` は決まり 3 の丸めで読む。
+
+**理由**: Gasho.Hub#1 の作り方はまだ決まっていない。手で書いても、受ける側の決まりと元とのずれはテストで守れる。
+
+## 登録の値の保存先
+
+**決めたこと**: Cookie `gasho_device` の値を、iOS は Keychain（multiplatform-settings の `KeychainSettings`）、Android は Android Keystore の AES の鍵で暗号化して SharedPreferences、デスクトップは `~/.gasho-mobile/device`（持ち主だけが読める）に置く。
+
+**理由**: iOS の Keychain を Kotlin/Native から直接呼ぶより、使われているライブラリの方が誤りが少ない（`KeychainSettings` は実験的な API の印が付いているので、版を上げるときに確かめる）。Android の `EncryptedSharedPreferences`（androidx.security:security-crypto）は非推奨になったので、Keystore の鍵で暗号化する。デスクトップは手元で確かめるためだけに使い、配らない。
 
 ## 通知（Mobile#1）
 
