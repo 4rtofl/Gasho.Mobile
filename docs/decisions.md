@@ -51,9 +51,11 @@ Gasho.Mobile を作るときに決めたことと、その理由。4rtofl/Gasho.
 
 ## 字体
 
-**決めたこと**: Web と同じ Gen Interface JP（SIL OFL 1.1）の 400・500・600 をアプリに入れ、全部の target で使う。
+**決めたこと**: Web と同じ Gen Interface JP の Regular（400）・Medium（500）・SemiBold（600）の TTF を、GitHub の yamatoiizuka/gen-interface-jp の v0.8.1 のリリースから変えずに取り、アプリに入れて全部の target で使う。ライセンスの文（`OFL.txt`）を字体と同じ所に入れる。
 
 **理由**: Web と同じ見た目になる。手元（macOS）と CI（Linux）で、画面のテストの画像の字が同じ形になる。
+
+**ライセンス**: 字体は SIL Open Font License 1.1（リポジトリの `LICENSE` の Exceptions と、リリースの `OFL.txt` で確かめた）。OFL 1.1 は、ソフトウェアと一緒に配ることを許し（条件 2）、そのとき著作権の表示とライセンスの文を添えることを求める。字体だけを売ることは禁じる（条件 1）。字体は変えずに使うので、予約された字体の名前（Noto Sans JP の元の 'Source'）の決まり（条件 3）には当たらない。Web が使う npm の `gen-interface-jp` は 0.8.0 で、v0.8.1 は同じ系統の新しい版。3 つの TTF で約 18MB、アプリの大きさがその分増える。
 
 ## 画面のテストの画像
 
