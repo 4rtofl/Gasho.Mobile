@@ -1,7 +1,37 @@
 package gasho.app
 
 import androidx.compose.ui.window.ComposeUIViewController
+import gasho.core.client.KeychainRegistrationStore
+import platform.Network.nw_path_get_status
+import platform.Network.nw_path_monitor_create
+import platform.Network.nw_path_monitor_set_queue
+import platform.Network.nw_path_monitor_set_update_handler
+import platform.Network.nw_path_monitor_start
+import platform.Network.nw_path_monitor_t
+import platform.Network.nw_path_status_satisfied
 import platform.UIKit.UIViewController
+import platform.darwin.dispatch_get_main_queue
+
+/** iOS のアプリの部品。登録は Keychain に置く。 */
+private val graph: AppGraph by lazy { AppGraph(KeychainRegistrationStore(), IosNetworkWatcher()) }
 
 /** iOS のアプリ（app/ios の Swift）が出す画面。 */
-fun MainViewController(): UIViewController = ComposeUIViewController { GashoApp() }
+fun MainViewController(): UIViewController = ComposeUIViewController { GashoApp(graph) }
+
+/** ネットワークにつながっていない状態から、つながった状態に戻ったら知らせる（Network の `nw_path_monitor`）。 */
+private class IosNetworkWatcher : NetworkWatcher {
+    private var monitor: nw_path_monitor_t = null
+
+    override fun start(onRestored: () -> Unit) {
+        val monitor = nw_path_monitor_create()
+        var satisfied: Boolean? = null
+        nw_path_monitor_set_update_handler(monitor) { path ->
+            val now = nw_path_get_status(path) == nw_path_status_satisfied
+            if (now && satisfied == false) onRestored()
+            satisfied = now
+        }
+        nw_path_monitor_set_queue(monitor, dispatch_get_main_queue())
+        nw_path_monitor_start(monitor)
+        this.monitor = monitor
+    }
+}

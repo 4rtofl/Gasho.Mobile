@@ -16,6 +16,6 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        setContent { GashoApp() }
+        setContent { GashoApp((application as GashoApplication).graph) }
     }
 }
