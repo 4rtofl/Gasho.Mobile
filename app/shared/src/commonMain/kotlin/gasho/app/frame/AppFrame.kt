@@ -1,0 +1,201 @@
+package gasho.app.frame
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import gasho.app.AppGraph
+import gasho.core.designsystem.GashoTheme
+import gasho.core.designsystem.Space
+import gasho.core.designsystem.component.Text
+import gasho.core.state.AppState
+import gasho.core.state.route.Route
+import gasho.core.state.worktree.WorktreeSessions
+import gasho.core.state.worktree.sessionLabel
+import gasho.feature.sidebar.NameDialog
+import gasho.feature.sidebar.RemoveDialog
+import gasho.feature.sidebar.SidebarActions
+import gasho.feature.sidebar.SidebarScreen
+import gasho.feature.sidebar.findWorktree
+import gasho.feature.sidebar.nameDialogUiState
+import gasho.feature.sidebar.orderAfterDrag
+import gasho.feature.sidebar.removeDialogUiState
+import gasho.feature.sidebar.removeWorktree
+import gasho.feature.sidebar.shownOrder
+import gasho.feature.sidebar.sidebarUiState
+import gasho.feature.sidebar.worktreeIdsByLastUse
+
+/** worktree の行のメニューで選んだもの（Web の `WorktreeActionRequest`）。[worktree] は選んだときの形。 */
+private sealed interface WorktreeAction {
+    val worktree: WorktreeSessions
+
+    data class Rename(override val worktree: WorktreeSessions) : WorktreeAction
+
+    data class Remove(override val worktree: WorktreeSessions) : WorktreeAction
+}
+
+/**
+ * 登録したあとの画面の枠（Web の `App.tsx` の登録後の部分）。上から、お知らせの帯、上のバー、今の画面を並べ、ドロワーと
+ * 行のメニューのダイアログを重ねる。戻る操作は、開いているドロワー・ダイアログ・メニューを先に閉じ、無ければ前の画面に戻る。
+ */
+@Composable
+internal fun AppFrame(graph: AppGraph, state: AppState) {
+    val navigator = graph.navigator
+    val history by navigator.history.collectAsState()
+    val route = history.last()
+    val saved by graph.worktreeList.saved.collectAsState()
+    val lastOpened by graph.lastOpened.collectAsState()
+    val notice by graph.notice.collectAsState()
+    var drawerOpen by rememberSaveable { mutableStateOf(false) }
+    // ドロワーを開いているあいだの worktree の並び（Claude が動くと最後に使った順が変わり、押そうとした行が動くので止める。Gasho#109）。
+    var held by remember { mutableStateOf<List<String>?>(null) }
+    var action by remember { mutableStateOf<WorktreeAction?>(null) }
+
+    // セッションのある worktree と、worktree を始めたフォルダーを覚える（セッションが無くなっても、一覧に残す）。
+    LaunchedEffect(state.machines) { graph.worktreeList.rememberFrom(state.machines) }
+
+    fun closeDrawer() {
+        drawerOpen = false
+        held = null
+    }
+
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = history.size > 1,
+        onBackCompleted = { navigator.back() },
+    )
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+    ) {
+        notice?.let { NoticeBanner(it, onClose = { graph.notice.value = null }) }
+        TopBar(
+            title = topBarTitle(state, route),
+            connected = state.connected,
+            onOpenDrawer = {
+                held = shownOrder(state, saved, null)
+                drawerOpen = true
+            },
+        )
+        Box(Modifier.fillMaxWidth().weight(1f)) { PendingScreen(route, state) }
+    }
+
+    Drawer(open = drawerOpen, onClose = ::closeDrawer) {
+        val ui = sidebarUiState(state, saved, route, held, lastOpened)
+        val prefs = graph.worktreeList
+        SidebarScreen(
+            ui = ui,
+            actions = SidebarActions(
+                onOpen = { to ->
+                    closeDrawer()
+                    navigator.go(to)
+                },
+                onReorder = { ids -> prefs.setOrder(orderAfterDrag(state, saved, held, ids)) },
+                onRestoreOrder = {
+                    prefs.setOrder(null)
+                    // 開いているあいだも、最後に使った順を出す。
+                    held = held?.let { worktreeIdsByLastUse(state, saved) }
+                },
+                onFold = prefs::foldParent,
+                onPickRepos = prefs::setRepoKeys,
+                onNest = prefs::setNested,
+                // リポジトリの登録・解除と clone のダイアログは、回 9 で作る（docs/screens.md）。
+                onRegisterRepos = {},
+                onCloneRepo = {},
+                onRename = { id -> findWorktree(state, saved, id)?.let { action = WorktreeAction.Rename(it) } },
+                onRemove = { id -> findWorktree(state, saved, id)?.let { action = WorktreeAction.Remove(it) } },
+            ),
+        )
+    }
+
+    // 選び直したら、新しいダイアログにする。
+    action?.let { a ->
+        key(a) { WorktreeActionDialog(graph, a, onClose = { action = null }) }
+    }
+}
+
+@Composable
+private fun WorktreeActionDialog(graph: AppGraph, action: WorktreeAction, onClose: () -> Unit) {
+    val w = action.worktree
+    when (action) {
+        is WorktreeAction.Rename -> NameDialog(
+            ui = remember { nameDialogUiState(w) },
+            onSave = { name ->
+                val r = graph.store.setWorktreeName(w.machine.id, w.path, name)
+                if (r.ok) null else r.error ?: "名前を変えられませんでした。"
+            },
+            onClose = onClose,
+        )
+        is WorktreeAction.Remove -> {
+            // セッションは、ダイアログを開いたときの一覧（Web と同じく、今の状態から読む）。
+            val ui = remember {
+                val live = graph.store.state.value.machines.firstOrNull { it.id == w.machine.id }
+                removeDialogUiState(if (live != null) w.copy(machine = live) else w)
+            }
+            RemoveDialog(
+                ui = ui,
+                onRemove = { deleteBranch, force ->
+                    removeWorktree(
+                        store = graph.store,
+                        prefs = graph.worktreeList,
+                        navigator = graph.navigator,
+                        machine = w.machine.id,
+                        path = w.path,
+                        branch = w.branch?.takeIf { deleteBranch },
+                        force = force,
+                        showNotice = { graph.notice.value = it },
+                    )
+                },
+                onClose = onClose,
+            )
+        }
+    }
+}
+
+/** 上のバーの真ん中: パネルならその見出し、Gasho が出すセッションならその名前、ほかはロゴ（Web の `<header>`）。 */
+private fun topBarTitle(state: AppState, route: Route): TopBarTitle {
+    if (route !is Route.Session) return TopBarTitle.Brand
+    if (route.panel != null) return TopBarTitle.Panel
+    val session = state.machines.firstOrNull { it.id == route.machine }?.sessions?.firstOrNull { it.sessionId == route.sessionId }
+    return if (session?.managed == true) TopBarTitle.Session(sessionLabel(session)) else TopBarTitle.Brand
+}
+
+/** まだ作っていない画面は、その回まで画面の名前だけを出す（docs/screens.md の回 2）。 */
+@Composable
+private fun PendingScreen(route: Route, state: AppState) {
+    val name = when (route) {
+        Route.Home -> "ホーム"
+        is Route.Devices -> "端末"
+        Route.Plugins -> "プラグイン"
+        is Route.Settings -> "設定"
+        is Route.PluginPage -> "プラグインのページ"
+        is Route.Session -> state.machines.firstOrNull { it.id == route.machine }
+            ?.sessions?.firstOrNull { it.sessionId == route.sessionId }
+            ?.let(::sessionLabel) ?: "セッション"
+        is Route.Worktree -> "worktree"
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(name, style = GashoTheme.type.sm, color = GashoTheme.colors.mutedForeground, modifier = Modifier.windowInsetsPadding(WindowInsets(Space.s4)))
+    }
+}

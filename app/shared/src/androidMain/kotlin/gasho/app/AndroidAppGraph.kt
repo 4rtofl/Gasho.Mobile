@@ -1,5 +1,6 @@
 package gasho.app
 
+import com.russhwolf.settings.SharedPreferencesSettings
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -7,9 +8,12 @@ import android.os.Handler
 import android.os.Looper
 import gasho.core.client.KeystoreRegistrationStore
 
-/** Android のアプリの部品。登録は Android Keystore の鍵で暗号化して置く。 */
-fun androidAppGraph(context: Context): AppGraph =
-    AppGraph(KeystoreRegistrationStore(context.applicationContext), AndroidNetworkWatcher(context.applicationContext))
+/** Android のアプリの部品。登録は Android Keystore の鍵で暗号化して置き、端末の設定は SharedPreferences に置く。 */
+fun androidAppGraph(context: Context): AppGraph {
+    val app = context.applicationContext
+    val settings = SharedPreferencesSettings(app.getSharedPreferences("gasho", Context.MODE_PRIVATE))
+    return startApp(KeystoreRegistrationStore(app), settings, AndroidNetworkWatcher(app))
+}
 
 /**
  * 端末の既定のネットワークが、見張り始めたときと違うものになったら知らせる（つながっていない状態から戻ったときと、

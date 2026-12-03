@@ -4,6 +4,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -40,7 +41,7 @@ class GashoAppTest {
         val store = AppStore(registrations, hub, scope)
         try {
             runComposeUiTest {
-                setContent { GashoApp(store) }
+                setContent { GashoApp(testGraph(scope, hub, store = store)) }
                 runOnUiThread { store.start() }
                 test(store)
             }
@@ -62,11 +63,13 @@ class GashoAppTest {
             onNodeWithContentDescription("登録コード").performTextInput(hub.pairingCode.lowercase())
             onNodeWithText("登録する").performClick()
 
-            waitForText("として登録しました。")
+            // 登録すると、アプリの枠（上のバー）を出す。
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("サイドバーを開く")).fetchSemanticsNodes().isNotEmpty() }
             assertEquals(Registration(hub.server, hub.cookie), runBlocking { registrations.read() })
             waitUntil(timeoutMillis = 5_000) { runOnUiThread { hub.socket != null } }
             runOnUiThread { hub.say(snapshot(machine("mac"))) }
-            waitForText("working server 1 台につながっています。")
+            waitUntil(timeoutMillis = 5_000) { runOnUiThread { store.state.value.synced } }
+            assertEquals(listOf("mac"), store.state.value.machines.map { it.id })
             assertEquals(Auth.Registered, store.state.value.auth)
         }
     }

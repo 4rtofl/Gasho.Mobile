@@ -1,30 +1,48 @@
 package gasho.app
 
+import com.russhwolf.settings.Settings
 import gasho.core.client.KtorHubTransport
 import gasho.core.client.RegistrationStore
 import gasho.core.client.gashoHttpClient
 import gasho.core.state.AppStore
+import gasho.core.state.prefs.DevicePrefs
+import gasho.core.state.prefs.WorktreeListPrefs
+import gasho.core.state.route.Navigator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * アプリの部品を、プロセスに 1 つずつ作って渡す（docs/architecture.md の「つなぎ合わせ」）。端末ごとの入り口
- * （Android の `GashoApplication`・iOS の `MainViewController`・デスクトップの `main`）が、起動したときに 1 回作る。
- * Android で Activity が作り直されても、状態はここに残る。
+ * アプリの部品を、プロセスに 1 つずつ持つ（docs/architecture.md の「つなぎ合わせ」）。端末ごとの入り口
+ * （Android の `GashoApplication`・iOS の `MainViewController`・デスクトップの `main`）が、起動したときに [startApp] で 1 回作る。
+ * Android で Activity が作り直されても、状態と開いている画面はここに残る。テストは、偽の hub の上の [store] を渡して作る。
  */
-class AppGraph(registrations: RegistrationStore, network: NetworkWatcher? = null) {
-    private val http = gashoHttpClient()
+class AppGraph(
+    val store: AppStore,
+    val navigator: Navigator,
+    /** ドロワーの worktree の一覧のために端末に置く値。 */
+    val worktreeList: WorktreeListPrefs,
+) {
+    /** worktree ごとに最後に開いたセッション（`rememberOpened`。Web と同じく保存しない）。セッションの画面（回 5）が書く。 */
+    val lastOpened = MutableStateFlow<Map<String, String>>(emptyMap())
 
-    /** 画面の thread で動かす（`AppStore` は 1 本の thread で動かす）。届いた JSON は裏の thread で読む。 */
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** 画面の上のお知らせ（Web の `lib/notice.ts`）。閉じるまで出し、新しいものは前のものを置き換える。 */
+    val notice = MutableStateFlow<String?>(null)
+}
 
-    val store = AppStore(registrations, KtorHubTransport(http), scope, decodeContext = Dispatchers.Default)
-
-    init {
-        store.start()
-        network?.start { store.retryNow() }
-    }
+/**
+ * アプリの部品を作って動かし始める。登録は [registrations] に、端末の設定は [settings] に置く。
+ * [network] があれば、ネットワークが戻ったときにすぐつなぎ直す。
+ */
+fun startApp(registrations: RegistrationStore, settings: Settings, network: NetworkWatcher? = null): AppGraph {
+    // 画面の thread で動かす（`AppStore` は 1 本の thread で動かす）。届いた JSON は裏の thread で読む。
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val store = AppStore(registrations, KtorHubTransport(gashoHttpClient()), scope, decodeContext = Dispatchers.Default)
+    val graph = AppGraph(store, Navigator(), WorktreeListPrefs(DevicePrefs(settings)))
+    store.start()
+    network?.start { store.retryNow() }
+    return graph
 }
 
 /** ネットワークが戻ったら、画面の thread で知らせる（Web の `online`）。 */

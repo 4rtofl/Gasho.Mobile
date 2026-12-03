@@ -1,0 +1,13 @@
+# 回 2: アプリの画面のテストの画像（app/shared/screenshots/）と、並べる Web の見本（.reference/web/）。
+# 名前の変更・削除のダイアログと入れ子は Web の見本が無いので、近い画面（行のメニュー・ドロワー）と並べる。
+drawer 12-drawer
+drawer_bottom 12-drawer-bottom
+drawer_empty 12-drawer-empty
+home_reconnecting 32-home-reconnecting
+repo_filter 52-repo-filter
+worktree_menu 55-worktree-menu
+drawer_update_badge 64-drawer-update-badge
+worktree_rename 55-worktree-menu
+worktree_remove 55-worktree-menu
+drawer_nested 12-drawer
+drawer_nested_folded 12-drawer

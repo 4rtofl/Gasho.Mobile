@@ -2,6 +2,8 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 plugins {
     alias(libs.plugins.gasho.kmp.compose)
+    // アプリの枠（frame/）の画面のテスト。画像は screenshots/ に置く。
+    alias(libs.plugins.roborazzi)
 }
 
 kotlin {
@@ -10,6 +12,7 @@ kotlin {
             implementation(project(":core:designsystem"))
             implementation(project(":core:state"))
             implementation(project(":feature:pair"))
+            implementation(project(":feature:sidebar"))
             implementation(libs.lifecycle.runtime.compose)
             implementation(libs.navigationevent.compose)
         }
