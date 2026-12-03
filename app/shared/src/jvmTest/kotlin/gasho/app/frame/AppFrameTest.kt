@@ -39,10 +39,37 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private const val NOW = 1_796_353_200_000L
+internal const val FRAME_NOW = 1_796_353_200_000L
+private const val NOW = FRAME_NOW
 
 /** worktree のフォルダー（見本の gasho-app の issue-38 の worktree）。 */
 private const val SORT_ORDER_PATH = "${SampleWorld.REPO}-issue-38"
+
+/**
+ * 登録してある状態からアプリを動かし、[hub] が見本の一覧（SampleWorld。ubuntu-gpu はオフライン）を送ったあとに [test] を流す。
+ * 戻る操作は [back] から送る。
+ */
+@OptIn(ExperimentalTestApi::class)
+internal fun runFrame(hub: FakeHub, back: BackInput, start: Route = Route.Home, test: ComposeUiTest.(AppGraph) -> Unit) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val store = AppStore(MemoryRegistrationStore(Registration(hub.server, hub.cookie)), hub, scope)
+    val graph = testGraph(scope, hub, start = start, store = store)
+    try {
+        runComposeUiTest {
+            setContent {
+                back.Attach()
+                GashoApp(graph)
+            }
+            runOnUiThread { store.start() }
+            waitUntil(timeoutMillis = 5_000) { runOnUiThread { hub.socket != null } }
+            runOnUiThread { hub.say(SampleWorld.snapshot(NOW, offline = true)) }
+            waitUntil(timeoutMillis = 5_000) { runOnUiThread { store.state.value.synced } }
+            test(graph)
+        }
+    } finally {
+        scope.cancel()
+    }
+}
 
 /**
  * アプリの枠（上のバー・ドロワー・行のメニュー・名前の変更と削除）を、偽の hub（FakeHub）を相手に動かす。
@@ -53,26 +80,7 @@ class AppFrameTest {
     private val hub = FakeHub()
     private val back = BackInput()
 
-    private fun withFrame(start: Route = Route.Home, test: ComposeUiTest.(AppGraph) -> Unit) {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-        val store = AppStore(MemoryRegistrationStore(Registration(hub.server, hub.cookie)), hub, scope)
-        val graph = testGraph(scope, hub, start = start, store = store)
-        try {
-            runComposeUiTest {
-                setContent {
-                    back.Attach()
-                    GashoApp(graph)
-                }
-                runOnUiThread { store.start() }
-                waitUntil(timeoutMillis = 5_000) { runOnUiThread { hub.socket != null } }
-                runOnUiThread { hub.say(SampleWorld.snapshot(NOW, offline = true)) }
-                waitUntil(timeoutMillis = 5_000) { runOnUiThread { store.state.value.synced } }
-                test(graph)
-            }
-        } finally {
-            scope.cancel()
-        }
-    }
+    private fun withFrame(start: Route = Route.Home, test: ComposeUiTest.(AppGraph) -> Unit) = runFrame(hub, back, start, test)
 
     private fun ComposeUiTest.shows(text: String): Boolean = onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
