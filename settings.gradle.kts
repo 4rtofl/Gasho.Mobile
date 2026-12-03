@@ -18,3 +18,4 @@ dependencyResolutionManagement {
 rootProject.name = "gasho-mobile"
 
 include(":core:protocol")
+include(":core:client")
