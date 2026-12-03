@@ -1,18 +1,32 @@
 # アプリで使う lucide の絵（Web と同じ名前）。足したら python3 -I tools/lucide/generate.py を流す。
-# Web の名前が lucide-react の別名のときは、元の名前を書く（Home → house、Trash2 → trash）。
+# Web の名前が lucide-react の別名のときは、元の名前を書く（Home → house、Trash2 → trash、AlertCircle → circle-exclamation-point、CheckCircle2 → circle-check）。
 # `名前@太さ` は、Web が strokeWidth を変えて使う絵（Lucide.<名前>Stroke<太さ> になる）。
+bell
 bell@2.5
 book-open
 chevron-right
+circle-check
+circle-exclamation-point
 folder-git-2
+grip-horizontal
 grip-vertical
+hand
 house
+info
 key-round
+layers
 list-filter
 list-restart
+memory-stick
+moon
 panel-left
 pencil
+plus
 puzzle
+rocket
+send
+server
 settings
 trash
 x
+zap
