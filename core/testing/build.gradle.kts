@@ -15,7 +15,11 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":core:client"))
+            // 見本のデータ（SampleWorld）は、アプリの状態（AppState）で渡す。
+            api(project(":core:state"))
             api(libs.kotlinx.coroutines.core)
+            // 端末の設定をテストの中に置く（MapSettings）。
+            api(libs.multiplatform.settings.test)
         }
         jvmMain.dependencies {
             api(project(":core:designsystem"))
@@ -24,6 +28,7 @@ kotlin {
             implementation(libs.compose.ui)
             api(libs.compose.ui.test)
             api(libs.roborazzi.compose.desktop)
+            implementation(libs.navigationevent.compose)
         }
     }
 }
