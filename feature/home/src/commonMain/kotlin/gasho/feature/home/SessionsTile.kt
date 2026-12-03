@@ -1,7 +1,6 @@
 package gasho.feature.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +40,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.ring
@@ -266,6 +266,8 @@ private fun NoSessions(onLaunch: () -> Unit) {
             .fillMaxSize()
             .heightIn(min = 160.dp)
             .dashedBorder(border, Radius.xl)
+            // 点線の枠の 1dp の内側から `p-6`（`cssBorder` と同じ）。
+            .padding(1.dp)
             .padding(Space.s6),
         verticalArrangement = Arrangement.spacedBy(Space.s3, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -304,7 +306,7 @@ internal fun HomeButton(text: String, icon: androidx.compose.ui.graphics.vector.
     val look = if (primary) {
         Modifier.background(colors.primary, shape)
     } else {
-        Modifier.border(1.dp, colors.border, shape)
+        Modifier.cssBorder(colors.border, shape)
     }
     val color = if (primary) colors.primaryForeground else GashoTheme.tailwind.neutral300
     Row(

@@ -1,7 +1,6 @@
 package gasho.core.designsystem.component
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
@@ -26,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
@@ -69,7 +69,7 @@ fun TextField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(colors.background, shape)
-                    .border(1.dp, if (focused) colors.borderHover else colors.border, shape)
+                    .cssBorder(if (focused) colors.borderHover else colors.border, shape)
                     .padding(horizontal = Space.s3, vertical = Space.s2),
                 contentAlignment = Alignment.CenterStart,
             ) {

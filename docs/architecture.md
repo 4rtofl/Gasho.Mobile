@@ -121,6 +121,7 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
 - **色**: Web の `apps/web/src/index.css` の `.dark` の値（Web は常に暗い色）を、`oklch(...)` のまま書き写し、sRGB に直す関数で `Color` にする。Web と並べて読み比べられるようにするため、数字を変えずに写す。画面で使う Tailwind の色（`amber-500/10`・`red-400`・`sky-400`・`emerald-500`・`neutral-*` など）も、Tailwind CSS 4 の `oklch` の値から同じように写す。
 - **文字**: 字体は Gen Interface JP（400・500・600）、等幅は端末の等幅の字体。大きさと行の高さは Tailwind の段（`text-xs` 12/16、`text-sm` 14/20、`text-base` 16/24、`text-lg` 18/28、`text-xl` 20/28）を `sp` で持つ。会話の文字の大きさ（設定の画面）は、Web の `--chat-scale` と同じく会話の部分だけに掛ける。
 - **間隔と大きさ**: CSS の 1px を 1dp にする（Web の iPhone での 393 px と、アプリの 393 dp が同じ幅になる）。間隔は Tailwind の 4dp の段（`p-4` → 16dp）、角の丸みは `--radius` 10dp から作る段（`sm` 6、`md` 8、`lg` 10、`xl` 14、`2xl` 18）。上のバー（48dp）・タブの行（36dp）のような決まった大きさも名前を付けて置く。
+- **枠**: CSS の `border` は中身を枠の幅だけ内側へ寄せ、Compose の `border` は内側に重ねて描くだけなので、枠と余白を一緒に使う所は `cssBorder`（枠の幅の余白を足す）にする。Tailwind の `ring-1` は面の外側に描くので `ring` にする。
 - **守り方**: `feature/*` の中で `Color(` と書いたら CI で落とす。
 - **Tailwind の色**: 画面で使う Tailwind の色（`red-400` など）は `TailwindColors` に置き、`GashoTheme.tailwind` で読む。
 

@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -40,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
@@ -123,8 +123,8 @@ internal fun NotificationStack(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Radius.xl))
-                    .border(1.dp, GashoTheme.tailwind.neutral800, RoundedCornerShape(Radius.xl))
                     .background(GashoTheme.colors.surface)
+                    .cssBorder(GashoTheme.tailwind.neutral800, RoundedCornerShape(Radius.xl))
                     .padding(Space.s6),
                 style = GashoTheme.type.xs,
                 color = GashoTheme.tailwind.neutral500,
@@ -229,8 +229,8 @@ private fun Card(s: Shown, exiting: Boolean, onDismiss: () -> Unit, onSelect: ()
         modifier
             .fillMaxWidth()
             .clip(shape)
-            .border(1.dp, tw.neutral800, shape)
             .background(GashoTheme.colors.surface)
+            .cssBorder(tw.neutral800, shape)
             .draggable(
                 state = rememberDraggableState { delta ->
                     if (exiting) return@rememberDraggableState

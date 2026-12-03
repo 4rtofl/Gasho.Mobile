@@ -1,11 +1,14 @@
 package gasho.core.designsystem
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -25,3 +28,9 @@ fun Modifier.ring(color: Color, radius: Dp, width: Dp = 1.dp): Modifier = drawBe
         style = Stroke(w),
     )
 }
+
+/**
+ * CSS の `border` と同じ枠。Compose の `border` は面の内側に重ねて描くだけで中身を寄せないので、枠の幅 [width] の分だけ
+ * 中身を内側へ寄せる（CSS では、余白（padding）は枠の内側から取る）。この後に付けた余白は、枠の内側から数える。
+ */
+fun Modifier.cssBorder(color: Color, shape: Shape, width: Dp = 1.dp): Modifier = border(width, color, shape).padding(width)

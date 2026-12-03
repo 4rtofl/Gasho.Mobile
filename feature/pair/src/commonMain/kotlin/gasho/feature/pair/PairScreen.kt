@@ -1,7 +1,6 @@
 package gasho.feature.pair
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -42,6 +41,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import gasho.core.client.GashoServer
+import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
@@ -135,7 +135,7 @@ internal fun PairContent(
                     .widthIn(max = 384.dp)
                     .fillMaxWidth()
                     .background(colors.surface.copy(alpha = 0.6f), shape)
-                    .border(1.dp, colors.border, shape)
+                    .cssBorder(colors.border, shape)
                     .padding(Space.s6),
                 verticalArrangement = Arrangement.spacedBy(Space.s5),
             ) {

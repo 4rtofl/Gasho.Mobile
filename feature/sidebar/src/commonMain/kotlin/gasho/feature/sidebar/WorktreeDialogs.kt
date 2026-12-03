@@ -1,6 +1,5 @@
 package gasho.feature.sidebar
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -40,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
@@ -233,7 +233,7 @@ fun RemoveDialog(ui: RemoveDialogUiState, onRemove: suspend (deleteBranch: Boole
                     .padding(top = Space.s3)
                     .fillMaxWidth()
                     .heightIn(max = 192.dp)
-                    .border(1.dp, GashoTheme.colors.border, RoundedCornerShape(Radius.lg))
+                    .cssBorder(GashoTheme.colors.border, RoundedCornerShape(Radius.lg))
                     .verticalScroll(rememberScrollState())
                     .padding(Space.s1),
                 verticalArrangement = Arrangement.spacedBy(Space.s0_5),
@@ -310,7 +310,7 @@ private fun Fields(ui: RemoveDialogUiState, modifier: Modifier) {
     Row(
         modifier
             .fillMaxWidth()
-            .border(1.dp, GashoTheme.colors.border, RoundedCornerShape(Radius.lg))
+            .cssBorder(GashoTheme.colors.border, RoundedCornerShape(Radius.lg))
             .padding(horizontal = Space.s3, vertical = Space.s2),
         horizontalArrangement = Arrangement.spacedBy(Space.s3),
     ) {

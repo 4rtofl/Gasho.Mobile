@@ -1,7 +1,6 @@
 package gasho.core.designsystem.component
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -12,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Size
@@ -46,7 +46,7 @@ fun Button(
     val shape = RoundedCornerShape(Radius.lg)
     val look = when (kind) {
         ButtonKind.Primary -> Modifier.background(colors.primary, shape)
-        ButtonKind.Secondary -> Modifier.border(1.dp, colors.border, shape)
+        ButtonKind.Secondary -> Modifier.cssBorder(colors.border, shape)
         ButtonKind.Danger -> Modifier.background(GashoTheme.tailwind.red600, shape)
     }
     Box(
