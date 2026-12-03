@@ -25,6 +25,7 @@ include(":core:testing")
 include(":feature:pair")
 include(":app:shared")
 include(":app:desktop")
+include(":integration")
 
 // Android のアプリは、Android の SDK があるときだけ作る（手元の mac には SDK を入れない）。
 // 判定は build-logic の GashoPlatforms.android と同じにする。

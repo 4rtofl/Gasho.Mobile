@@ -88,11 +88,11 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
 | `reduce()` と、画面に出す値の計算 | `core/state`・`feature/*` の `commonTest` | Web の `apps/web/test/*.test.ts` の例を写して、同じ答えになるかを見る |
 | 通信の決まり（つなぎ直し、`ping`、答えの待ち、4401） | `core/state` の `commonTest` | `FakeHub` の `/api/…` と偽の WebSocket を相手に、時刻を進めて見る。iOS でも流す。`GashoApi` は `core/client` の `commonTest` で、Ktor の `MockEngine` を相手に見る |
 | 画面 | `feature/*` の `jvmTest` | Roborazzi で、393×852 の大きさに描いた画像を正しい画像と比べる |
-| gasho-hub と通して | `integration` の `jvmTest`（手元だけ） | 下を参照 |
+| gasho-hub と通して | `integration` の `test`（手元だけ） | 下を参照 |
 
 - **偽の hub（`core/testing` の `FakeHub`）**: Web の `apps/web/test/hub.ts` と同じく、`GET /api/me` と `/ws/client` の相手をする。`HubConnection` と `AppStore` は本物が動く。テストから `HubToClient` を流し、アプリが送った `ClientToHub` を読み、接続を切ったり開き直したりできる。`AppStore` のテストと、画面を動かすテストで使う。CI で流す。`core/testing` の共通のコードは Compose に頼らない（`core/state` の iOS のテストに Compose を入れないため）。画面のテストの道具はデスクトップ（`jvmMain`）だけに置く。
 - **見本のデータ（`core/testing` の `SampleWorld`）**: Web の見本を撮ったときと同じデータ（working server 2 台、作業中・確認待ち・質問・計画・休止・送信待ち・長い名前・オフラインのセッション、通知、メモリ、トークン）。画面のテストは、これを `AppState` にして描く。Web の見本と同じ状態を描けるので、並べて見比べられる。
-- **公開済みの gasho-hub を相手にするテスト（`integration`）**: Gasho.Web の E2E と同じく、npm の `@4rtofl/gasho-hub`・`@4rtofl/gasho-daemon`（GitHub Packages）を `integration/build/` に入れ、一時フォルダーと空いたポートで起動する。最初は、本物の gasho-hub と gasho-daemon を起動し、登録してから `snapshot` が届くまでを見る 1 本だけにする。Gasho.Web の E2E の偽の gasho-daemon（`e2e/harness/fake-daemon.ts`）が要る場面が出たら、そのときに Kotlin に写す。GitHub Packages を読むトークンが要るので、CI では流さず（CI は `FakeHub` で確かめる）、手元で `-Pgasho.integration=true` を付けて流す。常用の Gasho（7740・7741）には触らない。
+- **公開済みの gasho-hub を相手にするテスト（`integration`）**: Gasho.Web の E2E と同じく、npm の `@4rtofl/gasho-hub`・`@4rtofl/gasho-daemon`（GitHub Packages）を `integration/build/` に入れ、一時フォルダーと空いたポートで起動する。最初は、本物の gasho-hub と gasho-daemon を起動し、登録してから `snapshot` が届くまでを見る 1 本だけにする。Gasho.Web の E2E の偽の gasho-daemon（`e2e/harness/fake-daemon.ts`）が要る場面が出たら、そのときに Kotlin に写す。GitHub Packages を読むトークンが要るので、CI では流さず（CI は `FakeHub` で確かめる）、手元で `./gradlew :integration:test -Pgasho.integration=true` で流す（`installGasho` が `~/.npmrc` の設定で npm から入れる。版は Gasho.Web の E2E の `PINNED_VERSIONS` と同じ）。`integration` は、デスクトップだけで動くので、Kotlin Multiplatform にせず `kotlin.jvm` で作る。HOME・XDG のフォルダーとポートはテストのものにし、シェルの `GASHO_*`・`CLAUDE*` を渡さないので、常用の Gasho（7740・7741）と Claude Code には触らない。gh・npm・claude は、要る呼び出しにだけ答える偽物（シェルのスクリプト）にする。
 
 ## 画面の見比べ方
 
