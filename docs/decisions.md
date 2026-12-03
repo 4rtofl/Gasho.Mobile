@@ -1,0 +1,81 @@
+# 決めたこと
+
+Gasho.Mobile を作るときに決めたことと、その理由。4rtofl/Gasho.Mobile#1 の「決めること」は、Org の合意の前の仮の決定として書く（2026-12-04）。合意で変わったら、ここを直す。
+
+## Gasho サーバーへのつなぎ方（Mobile#1）
+
+**決めたこと**: Web の画面と同じく、gasho-hub の `POST /api/pair`・`/api/*`・`/ws/client` を使う。gasho-daemon には直接つながない。
+
+- 登録は `POST /api/pair` に `kind: "browser"` で送る。gasho-hub は、ブラウザーと同じ Cookie `gasho_device=<deviceId>.<token>` を `Set-Cookie` で返すので、アプリはその値を取り出して、端末の安全な保存先（iOS は Keychain、Android は Keystore の鍵で暗号化した値）に置く。
+- そのあとの `/api/*`・`/ws/client`・`/media/*` には、`Cookie: gasho_device=<値>` を付ける。`Origin` は付けない（gasho-hub は、`Origin` があるときだけホストと同じかを確かめる。`apps/hub/src/server.ts` の `checkSameOrigin`）。状態を変える `/api/*` は `content-type: application/json` で送る。
+- サーバーの URL は、登録の画面で入れてもらう（Web は配られた場所に話しかけるので、この欄が無い）。
+- gasho-hub が `/ws/client` をコード 4401 で閉じたら、Web と同じく登録が取り消されたとみなし、保存した値を消して登録の画面に戻る。
+
+**理由**: gasho-hub を変えずに、今の gasho-hub 0.28.1 につなげる。Web と同じ登録なので、「端末」の画面で名前の変更・取り消しができる。アプリは端末の一覧で「ブラウザ」と出るが、gasho-hub に新しい種類を足すには gasho-hub の変更が要るので、今はこのままにする。
+
+**気を付けること**: 多くの人は Tailscale の IP（`100.x`）に `http://` でつなぐ。iOS の App Transport Security と Android の平文の通信の禁止を、アプリの設定で外す（iOS は `NSAllowsArbitraryLoads`、Android は `usesCleartextTraffic`）。ストアで配るときに見直す。
+
+## protocol の型（Mobile#2）
+
+**決めたこと**: Gasho.Web の `packages/protocol/src/index.ts`（Gasho の `packages/protocol` の写し）から、Kotlin の型を手で書く（`core/protocol`、kotlinx.serialization）。4rtofl/Gasho.Hub#1 で JSON Schema から作る形が決まったら、作った型に置き換える。受ける側の決まり 3 つは、次の形で守り、テストを置く。
+
+1. **知らない `type` と、知らない文字列の値で落とさない**: メッセージは `type` で分ける sealed interface にし、知らない `type` は `Unknown(type, JSON そのもの)` で受ける。文字列の値の型（`SessionStatus` など）は、知っている値の定数と、知らない値をそのまま持つ形にする。
+2. **省けるフィールドの「無い」と「空」を分ける**: 省けるフィールドは `null` を既定にした nullable で持ち、「無い」は `null`、「空の配列」は `emptyList()` で読む。書くときは `null` を書かない（`explicitNulls = false`）。
+3. **`Int` は有限の小数を四捨五入して読む**: 整数のフィールドには、小数を `floor(x + 0.5)` で丸めて読み、整数で書く serializer を付ける。時刻（ms）は `Long`。
+
+**理由**: Gasho.Hub#1 の作り方はまだ決まっていない。手で書いても、受ける側の決まりはテストで守れる。
+
+## 通知（Mobile#1）
+
+**決めたこと**: 今は作らない。`presence`（画面が見えているか）は、Web と同じく、アプリが前に出たときと裏に回ったときに送る。
+
+**理由**: APNs・FCM を使うには gasho-hub の変更が要る。`presence` は、この端末への Web Push を止める合図で、アプリには Web Push の購読が無いので、送っても送らなくても動きは変わらない。Web と同じにしておく。
+
+## 配り方・ruleset・CODEOWNERS・ラベル・Chusai（Mobile#1）
+
+**決めたこと**: 今はしない。アプリはストア・TestFlight に出さない。
+
+**理由**: Org の合意が要る。
+
+## プラグイン
+
+**決めたこと**: プラグインの Web の部品（JavaScript）は、アプリでは動かさない。プラグインのページ・パネル・worktree の画面へのリンクは、「Web で開く」で端末のブラウザーに `<サーバーの URL>/#/p/…` を開く。プラグインの画面（入れたもの・カタログ・追加・更新・有効と無効・削除）は、gasho-hub への操作だけなので作る。
+
+**理由**: アプリの中で JavaScript と React の部品を動かす仕組みは大きい。「Web で開く」なら、Web と同じものに行ける。
+
+## 画面の文言
+
+**決めたこと**: Web の文言をそのまま使う。変えるのは、ブラウザーを指す所だけ（登録の画面の「このブラウザを登録する」→「この端末を登録する」など）。変えた所は `docs/screens.md` に書く。
+
+**理由**: Web とアプリを行き来する人が、同じ言葉で探せる。
+
+## 字体
+
+**決めたこと**: Web と同じ Gen Interface JP（SIL OFL 1.1）の 400・500・600 をアプリに入れ、全部の target で使う。
+
+**理由**: Web と同じ見た目になる。手元（macOS）と CI（Linux）で、画面のテストの画像の字が同じ形になる。
+
+## 画面のテストの画像
+
+**決めたこと**: 画面のテストの正しい画像は、CI の Linux で描いたものにする。手元では、Web の見本と並べる画像を作って見比べ、正しい画像との比べ合わせは CI で行う。
+
+**理由**: 字の縁の描き方が macOS と Linux で違い、手元で描いた画像は CI と画素で一致しない。
+
+## Web の動きが意図どおりか分からない所
+
+**決めたこと**: Web の今の動きに合わせる。`docs/screens.md` にも書く。
+
+- Gasho サーバーとの接続が切れている間も、入力欄は押せる。送ると「Gasho サーバーにつながっていません。」で失敗する。
+- 再開中（`hibernation: "resuming"`）のセッションでも、サイドバーの worktree の行の点は作業中の色にならない。
+
+**理由**: Web と違う動きにすると、どちらが正しいかを二か所で決め直すことになる。直すなら Web と一緒に直す。
+
+## Web にあってアプリで作らないもの
+
+| もの | 理由 |
+|---|---|
+| ⌘K のコマンドパレット、キーボードのショートカット | Web でもスマホの幅では出ない |
+| Shift での複数選択（worktree をまとめて名前の変更・削除） | Web でもスマホでは使えない |
+| サイドバーの幅の変更、畳む | パソコンの幅だけのもの |
+| 「Gasho が新しいバージョンになりました」の帯（画面のビルドの比べ合わせ） | アプリは gasho-hub が配る画面を使わない |
+| プラグインのテーマ（P16）、プラグインの設定の部品 | プラグインを動かさないため。テーマは CSS の値なので、あとで読めるかを見る |
