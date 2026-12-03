@@ -20,6 +20,8 @@ build-logic         モジュールの共通の Gradle の設定（convention pl
 tools/web-shots     Web の見本を撮るスクリプト（Gasho.Web の clone で流す）
 ```
 
+モジュールは、中身を書く回に作る。空のモジュールを先に並べない。段 3 で `core/protocol`・`core/client`・`core/state`・`core/designsystem`・`app/*`・`build-logic` と、回 1 の `feature/pair` を作る。`core/testing` は `FakeHub` を書く段 4 で、`integration` は gasho-hub と通すテストを書く段 4 で、ほかの `feature/*` は `docs/screens.md` のその回で作る。
+
 頼る向きは一方向にする。矢印の先に頼る。
 
 ```
@@ -88,7 +90,7 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
 
 - **偽の hub（`core/testing` の `FakeHub`）**: `HubConnection` と同じ形を持ち、テストから `HubToClient` を流し、アプリが送った `ClientToHub` を読める。`AppStore` のテストと、画面を動かすテストで使う。CI で流す。
 - **見本のデータ（`core/testing` の `SampleWorld`）**: Web の見本を撮ったときと同じデータ（working server 2 台、作業中・確認待ち・質問・計画・休止・送信待ち・長い名前・オフラインのセッション、通知、メモリ、トークン）。画面のテストは、これを `AppState` にして描く。Web の見本と同じ状態を描けるので、並べて見比べられる。
-- **公開済みの gasho-hub を相手にするテスト（`integration`）**: Gasho.Web の E2E と同じく、npm の `@4rtofl/gasho-hub`・`@4rtofl/gasho-daemon`（GitHub Packages）を `integration/build/` に入れ、一時フォルダーと空いたポートで起動する。Gasho.Web の E2E の偽の gasho-daemon（`e2e/harness/fake-daemon.ts`）は、Kotlin に写して `integration` に置く（Gasho.Web の clone と Node のテストに頼らないため）。GitHub Packages を読むトークンが要るので、CI では流さず、手元で `-Pgasho.integration=true` を付けて流す。常用の Gasho（7740・7741）には触らない。
+- **公開済みの gasho-hub を相手にするテスト（`integration`）**: Gasho.Web の E2E と同じく、npm の `@4rtofl/gasho-hub`・`@4rtofl/gasho-daemon`（GitHub Packages）を `integration/build/` に入れ、一時フォルダーと空いたポートで起動する。最初は、本物の gasho-hub と gasho-daemon を起動し、登録してから `snapshot` が届くまでを見る 1 本だけにする。Gasho.Web の E2E の偽の gasho-daemon（`e2e/harness/fake-daemon.ts`）が要る場面が出たら、そのときに Kotlin に写す。GitHub Packages を読むトークンが要るので、CI では流さず（CI は `FakeHub` で確かめる）、手元で `-Pgasho.integration=true` を付けて流す。常用の Gasho（7740・7741）には触らない。
 
 ## 画面の見比べ方
 
@@ -161,3 +163,4 @@ Web の `lib/route.ts` の `Route` を、同じ形の Kotlin の `Route`（`core
   - ubuntu: `jvmTest`（protocol・状態・画面の計算・通信）、画面のテスト（正しい画像と比べる。違えば描いた画像を artifact に上げる）、`feature/*` の `Color(` の検査、Android のアプリのビルド（`:app:android:assembleDebug`）。
   - macos: `iosSimulatorArm64Test`（共通のテストを iOS でも流す）、iOS の framework のビルド、XcodeGen で作った Xcode のプロジェクトを `xcodebuild` で iPhone のシミュレーター向けにビルドする（署名しない）。
 - **正しい画像の更新**: 画面を変えたら、CI が上げた描いた画像を `gh run download` で取って commit する。
+- **ビルドの時間**: Kotlin Multiplatform は、モジュールごとに target の数だけコンパイルする。Gradle の configuration cache と build cache を有効にし、CI は `gradle/actions/setup-gradle` で Gradle のキャッシュを、macos では `~/.konan`（Kotlin/Native の道具）もキャッシュする。CI の 1 回が 20 分を超えたら、iOS のジョブを main への push のときだけにするなどで縮め、`docs/decisions.md` に書く。
