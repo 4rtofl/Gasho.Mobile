@@ -91,8 +91,18 @@ def fetch_nodes(work: Path) -> dict:
         return json.load(data)
 
 
+def entry(line: str) -> tuple[str, float | None]:
+    """icons.txt の 1 行: `bell`（太さ 2）か `bell@2.5`（Web が strokeWidth を変えて使う絵）。"""
+    name, _, width = line.partition("@")
+    return name, (float(width) if width else None)
+
+
+def prop(name: str, width: float | None) -> str:
+    return pascal(name) if width is None else f"{pascal(name)}Stroke{fmt(width).replace('.', '_')}"
+
+
 def main() -> None:
-    names = [line.strip() for line in NAMES.read_text().splitlines() if line.strip() and not line.startswith("#")]
+    entries = sorted({entry(line.strip()) for line in NAMES.read_text().splitlines() if line.strip() and not line.startswith("#")}, key=lambda e: (e[0], e[1] or 0))
     with tempfile.TemporaryDirectory() as tmp:
         nodes = fetch_nodes(Path(tmp))
     lines = [
@@ -107,12 +117,13 @@ def main() -> None:
         " */",
         "object Lucide {",
     ]
-    for name in sorted(set(names)):
+    for name, width in entries:
         if name not in nodes:
             raise SystemExit(f"lucide {VERSION} に {name} がありません")
-        lines.append(f"    /** `{name}` */")
-        lines.append(f"    val {pascal(name)}: ImageVector by lazy {{")
-        lines.append(f'        lucide("{pascal(name)}") {{')
+        lines.append(f"    /** `{name}`" + ("" if width is None else f"（線の太さ {fmt(width)}）") + " */")
+        lines.append(f"    val {prop(name, width)}: ImageVector by lazy {{")
+        stroke = "" if width is None else f", strokeWidth = {fmt(width)}f"
+        lines.append(f'        lucide("{prop(name, width)}"{stroke}) {{')
         for kind, attrs in nodes[name]:
             filled = ", filled = true" if attrs.get("fill") == "currentColor" else ""
             lines.append(f'            path("{to_path(kind, attrs)}"{filled})')
@@ -124,7 +135,7 @@ def main() -> None:
     lines.append("}")
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(lines) + "\n")
-    print(f"{OUT.relative_to(ROOT)} に {len(set(names))} 個の絵を書きました", file=sys.stderr)
+    print(f"{OUT.relative_to(ROOT)} に {len(entries)} 個の絵を書きました", file=sys.stderr)
 
 
 if __name__ == "__main__":

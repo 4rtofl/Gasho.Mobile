@@ -1,2 +1,18 @@
-# アプリで使う lucide の絵の名前（lucide の名前）。足したら generate.py を流す。
+# アプリで使う lucide の絵（Web と同じ名前）。足したら python3 -I tools/lucide/generate.py を流す。
+# Web の名前が lucide-react の別名のときは、元の名前を書く（Home → house、Trash2 → trash）。
+# `名前@太さ` は、Web が strokeWidth を変えて使う絵（Lucide.<名前>Stroke<太さ> になる）。
+bell@2.5
+book-open
+chevron-right
+folder-git-2
+grip-vertical
+house
 key-round
+list-filter
+list-restart
+panel-left
+pencil
+puzzle
+settings
+trash
+x
