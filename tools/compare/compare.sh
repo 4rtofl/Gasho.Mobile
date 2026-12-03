@@ -10,6 +10,6 @@ out="$root/.reference/compare/round-$round"
 mkdir -p "$out"
 grep -v '^#' "$root/tools/compare/round-$round.txt" | while read -r app web; do
   [ -n "$app" ] || continue
-  java "$root/tools/compare/SideBySide.java" "$shots/$app.png" "$root/.reference/web/$web.png" "$out/$app.png"
+  java -Djava.awt.headless=true "$root/tools/compare/SideBySide.java" "$shots/$app.png" "$root/.reference/web/$web.png" "$out/$app.png"
 done
 echo "$out"
