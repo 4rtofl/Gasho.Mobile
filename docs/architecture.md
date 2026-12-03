@@ -153,7 +153,7 @@ Web の `lib/route.ts` の `Route` を、同じ形の Kotlin の `Route`（`core
 | Roborazzi | 1.81.0 | デスクトップで描いた画面の画像を、正しい画像と比べる |
 | JDK | 21 | 手元にある版。CI も同じにする |
 
-- 対応する OS: Android 8.0（API 26）以上、iOS 16 以上。Android は compileSdk・targetSdk とも 37（Android 17）。iOS の target は `iosArm64` と `iosSimulatorArm64`。
+- 対応する OS: Android 8.0（API 26）以上、iOS 16 以上。Android は compileSdk 37.2・targetSdk 37（Android 17）。compileSdk の小さい版は、Compose 1.13.0 の androidx の部品が 37.1 以上を求めるため。iOS のシミュレーター向けは arm64 だけを作る。iOS の target は `iosArm64` と `iosSimulatorArm64`。
 - パッケージは `gasho.<モジュールの path>`（`:core:state` は `gasho.core.state`）。アプリの識別子は `docs/decisions.md`。
 - Material 3 の部品は、見た目が Web と違うので使わない。`foundation` の上に、Web と同じ見た目の部品を `core/designsystem` に作る。
 
