@@ -67,14 +67,15 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
     └──────ClientToHub────────┴──────────────── AppStore の操作（send・request） ◀───────── 操作のラムダ ◀─┘
 ```
 
-- **`HubConnection`（`core/client`）**: `GET /api/me` で登録を確かめ、`/ws/client` につなぐ。届いたメッセージを `Flow<HubToClient>` で流し、`send(ClientToHub)` と、`requestId` で答えを待つ `request()` を持つ。Web の `lib/store.ts` と同じ決まりで動かす。WebSocket は `HubSocket`（開く・送る・届く・閉じた理由）の形で受け取る。アプリでは Ktor の WebSocket を、テストでは `FakeHub` の偽の WebSocket を渡す。
+- **`HubConnection`（`core/client`）**: `GET /api/me` で登録を確かめ、`/ws/client` につなぐ。登録を確かめた結果・つながったか・開いたこと・届いたメッセージ・4401 を、起きた順に `HubListener` に渡す。`send(ClientToHub)` と、`requestId` で答えを待つ `request()` を持つ。Web の `lib/store.ts` と同じ決まりで動かす。`Flow` で流さずに `HubListener` を呼ぶのは、開いた直後の頼み直しを、次に届くメッセージより先に済ませるため（Web の `onopen` と同じ順）。
+  - Gasho サーバーとは `HubTransport` で話す。`HubTransport` は `/api/…`（`HubApi`）と、`/ws/client` を開く `open()` を持ち、開いた WebSocket を `HubSocket`（送る・届く・閉じた番号）の形で返す。アプリでは Ktor の `KtorHubTransport` を、テストでは `FakeHub` を渡す。
   - つなぎ直しの待ち時間は 1 秒から倍にして最大 15 秒。つなぐのに 10 秒かかったらやめる。
   - 前に出ているあいだは 25 秒ごとに `ping` を送り、8 秒答えが無ければ切ってつなぎ直す。
   - アプリが前に出たときとネットワークが戻ったときは、待たずにつなぎ直す。
   - 接続が切れたら、答えを待っている要求を「Gasho サーバーとの接続が切れたので、結果が分かりません。」で終える。
   - 4401 で閉じたら、登録が取り消されたとして扱う。
-- **`AppStore`（`core/state`）**: `StateFlow<AppState>` を持つ。`AppState` は Web の `State`（`machines`・`notifications`・`transcripts`・`graphs`・`dirs`・`files` など）と同じ形にする。届いたメッセージは、副作用の無い `reduce(AppState, HubToClient): AppState` で次の状態にする（Web の `handle()` の写し）。会話のページ・ファイル・グラフを頼む操作と、つなぎ直したあとに頼み直す処理も、Web と同じにここに置く。
-- **端末の設定（`core/state`）**: Web が `localStorage` に置くもの（worktree の並び・絞り込み・会話の文字の大きさなど）は、同じキーの名前で端末の設定に置く（multiplatform-settings）。登録の Cookie の値は、ここに置かず `core/client` の `DeviceTokenStore` に置く（保存先は `docs/decisions.md`）。
+- **`AppStore`（`core/state`）**: `StateFlow<AppState>` を持つ。`AppState` は Web の `State`（`machines`・`notifications`・`transcripts`・`graphs`・`dirs`・`files` など）と同じ形にする。届いたメッセージは、副作用の無い `reduce(AppState, HubToClient, 今の時刻): AppState` で次の状態にする（Web の `handle()` の写し）。会話のページ・ファイル・グラフを頼む操作と、つなぎ直したあとに頼み直す処理も、Web と同じにここに置く。
+- **端末の設定（`core/state`）**: Web が `localStorage` に置くもの（worktree の並び・絞り込み・会話の文字の大きさなど）は、同じキーの名前で端末の設定に置く（multiplatform-settings）。登録（つなぐ Gasho サーバーの URL と Cookie の値）は、ここに置かず `core/client` の `RegistrationStore` に置く（保存先は `docs/decisions.md`）。
 - **つなぎ合わせ（`app/shared` の `AppGraph`）**: `HubConnection`・`AppStore`・`Navigator`・設定を、アプリを起動したときに 1 つずつ作って渡す。DI のライブラリは使わない。アプリの状態はプロセスに 1 つで、Android で Activity が作り直されても残る。プロセスが終わったら、つなぎ直して `snapshot` から読み直す。
 - **時刻**: 今の時刻は `Clock` で受け取り、テストでは止める。Web の `useNow` と同じく、30 秒ごとに描き直す。
 
@@ -85,7 +86,7 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
 | protocol の読み書きと、受ける側の決まり 3 つ | `core/protocol` の `commonTest` | JSON の文字列を読んで比べる。Mobile#2 の完了の条件のテスト（知らない `type`、省けるフィールドの空の配列、小数の整数）を含む |
 | protocol の型のずれ | `core/protocol` の `jvmTest` | 写した元の `index.ts` を `core/protocol/reference/` に置き、`HubToClient`・`ClientToHub` からたどれる型の `type` の値・文字列の値・フィールドの名前と省けるかを、Kotlin の型と比べる |
 | `reduce()` と、画面に出す値の計算 | `core/state`・`feature/*` の `commonTest` | Web の `apps/web/test/*.test.ts` の例を写して、同じ答えになるかを見る |
-| 通信の決まり（つなぎ直し、`ping`、答えの待ち、4401） | `core/state` の `commonTest` | `FakeHub` の偽の WebSocket と、Ktor の `MockEngine`（`/api/*`）で、時刻を進めて見る。iOS でも流す |
+| 通信の決まり（つなぎ直し、`ping`、答えの待ち、4401） | `core/state` の `commonTest` | `FakeHub` の `/api/…` と偽の WebSocket を相手に、時刻を進めて見る。iOS でも流す。`GashoApi` は `core/client` の `commonTest` で、Ktor の `MockEngine` を相手に見る |
 | 画面 | `feature/*` の `jvmTest` | Roborazzi で、393×852 の大きさに描いた画像を正しい画像と比べる |
 | gasho-hub と通して | `integration` の `jvmTest`（手元だけ） | 下を参照 |
 

@@ -33,7 +33,7 @@ Gasho.Mobile を作るときに決めたことと、その理由。4rtofl/Gasho.
 
 ## 登録の値の保存先
 
-**決めたこと**: Cookie `gasho_device` の値を、iOS は Keychain（multiplatform-settings の `KeychainSettings`）、Android は Android Keystore の AES の鍵で暗号化して SharedPreferences、デスクトップは `~/.gasho-mobile/device`（持ち主だけが読める）に置く。
+**決めたこと**: 登録（つなぐ Gasho サーバーの URL と、Cookie `gasho_device` の値）を、iOS は Keychain（multiplatform-settings の `KeychainSettings`）、Android は Android Keystore の AES の鍵で暗号化して SharedPreferences、デスクトップは `~/.gasho-mobile/registration.json`（持ち主だけが読める）に置く。読めない値（鍵が消えたなど）は、登録が無いものとして読み、登録の画面を出す。
 
 **理由**: iOS の Keychain を Kotlin/Native から直接呼ぶより、使われているライブラリの方が誤りが少ない（`KeychainSettings` は実験的な API の印が付いているので、版を上げるときに確かめる）。Android の `EncryptedSharedPreferences`（androidx.security:security-crypto）は非推奨になったので、Keystore の鍵で暗号化する。デスクトップは手元で確かめるためだけに使い、配らない。
 
