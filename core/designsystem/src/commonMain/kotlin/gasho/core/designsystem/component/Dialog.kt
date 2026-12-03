@@ -1,0 +1,127 @@
+package gasho.core.designsystem.component
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import gasho.core.designsystem.GashoTheme
+import gasho.core.designsystem.Radius
+import gasho.core.designsystem.Space
+import gasho.core.designsystem.semibold
+
+/**
+ * ダイアログ（Web の `components/dialog-styles.ts` の `DIALOG_OVERLAY`・`DIALOG_PANEL`）。画面を暗くしてぼかし
+ * （`bg-black/50 backdrop-blur-[2px]`）、真ん中に `rounded-2xl border bg-surface p-5` の枠を出し、[title] を
+ * `text-base font-semibold tracking-tight` で書く。枠の幅は 448dp か、画面の幅から 32dp を引いた幅の狭い方。
+ * 画面より高くなるとき（キーボードが出たときなど）は、枠の中をスクロールする。キーボードの分は上げる。
+ *
+ * [canDismiss] のあいだ、戻る操作と（[dismissOnOutside] なら）枠の外を押すことで [onDismissRequest] を呼ぶ。
+ * 答えを待っているあいだは false にする（Web は、待っているあいだダイアログを閉じない）。確かめるダイアログ
+ * （Web の AlertDialog）は、外を押しても閉じない。
+ */
+@Composable
+fun Dialog(
+    title: String,
+    onDismissRequest: () -> Unit,
+    canDismiss: Boolean = true,
+    dismissOnOutside: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val appear = remember { Animatable(0f) }
+    Layer(blurBelow = { appear.value }) {
+        CloseOnBack(enabled = canDismiss, onClose = onDismissRequest)
+        LaunchedEffect(Unit) { appear.animateTo(1f, tween(150)) }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = appear.value }
+                .background(Color.Black.copy(alpha = 0.5f))
+                .pointerInput(canDismiss, dismissOnOutside) {
+                    detectTapGestures { if (canDismiss && dismissOnOutside) onDismissRequest() }
+                }
+                .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.ime))
+                .padding(Space.s4),
+            contentAlignment = Alignment.Center,
+        ) {
+            val shape = RoundedCornerShape(Radius.xxl)
+            Column(
+                Modifier
+                    .graphicsLayer {
+                        // `zoom-in-95`
+                        val scale = 0.95f + 0.05f * appear.value
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .widthIn(max = 448.dp)
+                    .fillMaxWidth()
+                    .shadow(24.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                    .background(GashoTheme.colors.surface, shape)
+                    .border(1.dp, GashoTheme.colors.border, shape)
+                    // 枠の中を押しても閉じない。
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .verticalScroll(rememberScrollState())
+                    .padding(Space.s5)
+                    .semantics { paneTitle = title },
+            ) {
+                Text(
+                    title,
+                    style = GashoTheme.type.base.semibold.copy(letterSpacing = (-0.025).em),
+                    modifier = Modifier.semantics { heading() },
+                )
+                content()
+            }
+        }
+    }
+}
+
+/**
+ * ダイアログの下のボタンの並び（`mt-5 flex justify-end gap-2`）。[leading] は左に寄せて置く（Web の `mr-auto`。
+ * 「名前を消す」など）。
+ */
+@Composable
+fun DialogButtons(leading: (@Composable RowScope.() -> Unit)? = null, content: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = Space.s5),
+        horizontalArrangement = Arrangement.spacedBy(Space.s2, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leading != null) {
+            leading()
+            Box(Modifier.weight(1f))
+        }
+        content()
+    }
+}

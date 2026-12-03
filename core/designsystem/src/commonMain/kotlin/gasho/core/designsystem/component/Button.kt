@@ -18,13 +18,16 @@ import gasho.core.designsystem.Size
 import gasho.core.designsystem.Space
 import gasho.core.designsystem.medium
 
-/** ボタンの見た目（Web の `components/dialog-styles.ts` の `BUTTON_PRIMARY`・`BUTTON_SECONDARY`）。 */
+/** ボタンの見た目（Web の `components/dialog-styles.ts` の `BUTTON_PRIMARY`・`BUTTON_SECONDARY`・`BUTTON_DANGER`）。 */
 enum class ButtonKind {
     /** `bg-primary text-primary-foreground`。 */
     Primary,
 
     /** `border border-border text-foreground`。 */
     Secondary,
+
+    /** `bg-red-600 text-white`。消すなど、元に戻せない操作。 */
+    Danger,
 }
 
 /**
@@ -44,6 +47,7 @@ fun Button(
     val look = when (kind) {
         ButtonKind.Primary -> Modifier.background(colors.primary, shape)
         ButtonKind.Secondary -> Modifier.border(1.dp, colors.border, shape)
+        ButtonKind.Danger -> Modifier.background(GashoTheme.tailwind.red600, shape)
     }
     Box(
         modifier = modifier
@@ -57,7 +61,11 @@ fun Button(
         Text(
             text = text,
             style = GashoTheme.type.sm.medium,
-            color = if (kind == ButtonKind.Primary) colors.primaryForeground else colors.foreground,
+            color = when (kind) {
+                ButtonKind.Primary -> colors.primaryForeground
+                ButtonKind.Secondary -> colors.foreground
+                ButtonKind.Danger -> GashoTheme.tailwind.white
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

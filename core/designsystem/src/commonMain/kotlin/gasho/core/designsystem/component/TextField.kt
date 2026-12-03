@@ -19,6 +19,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -32,6 +34,7 @@ import gasho.core.designsystem.Space
  * 1 行の入力欄（Web の `rounded-lg border border-border bg-background px-3 py-2 outline-none focus:border-border-hover`）。
  * 空のあいだは [placeholder] を、文字の色の半分の濃さで出す（Tailwind の `::placeholder` の既定）。
  * [label] は読み上げの名前（Web で入力欄を包む `<label>` の文）。打った文字は [inputTransformation] で変えられる。
+ * [placeholderColor] で薄い字の色を変えられる。押せないとき（[enabled] が false）は、欄を 60% の濃さにする（`disabled:opacity-60`）。
  */
 @Composable
 fun TextField(
@@ -43,6 +46,8 @@ fun TextField(
     inputTransformation: InputTransformation? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     onKeyboardAction: KeyboardActionHandler? = null,
+    placeholderColor: Color = GashoTheme.colors.foreground.copy(alpha = 0.5f),
+    enabled: Boolean = true,
 ) {
     val colors = GashoTheme.colors
     val interaction = remember { MutableInteractionSource() }
@@ -50,7 +55,8 @@ fun TextField(
     val shape = RoundedCornerShape(Radius.lg)
     BasicTextField(
         state = state,
-        modifier = if (label != null) modifier.semantics { contentDescription = label } else modifier,
+        modifier = (if (label != null) modifier.semantics { contentDescription = label } else modifier).alpha(if (enabled) 1f else 0.6f),
+        enabled = enabled,
         inputTransformation = inputTransformation,
         textStyle = style.copy(color = colors.foreground),
         keyboardOptions = keyboardOptions,
@@ -68,7 +74,7 @@ fun TextField(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (state.text.isEmpty() && placeholder != null) {
-                    Text(placeholder, style = style, color = colors.foreground.copy(alpha = 0.5f), maxLines = 1)
+                    Text(placeholder, style = style, color = placeholderColor, maxLines = 1)
                 }
                 field()
             }

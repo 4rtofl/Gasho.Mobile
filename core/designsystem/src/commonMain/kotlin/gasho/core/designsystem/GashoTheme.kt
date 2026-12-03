@@ -15,16 +15,24 @@ object GashoTheme {
 
     /** Tailwind の色（`red-400` など）。 */
     val tailwind: TailwindColors get() = TailwindColors
+
+    /** 端末の「動きを減らす」設定が入っているか（[platformReduceMotion]）。 */
+    val reduceMotion: Boolean
+        @Composable @ReadOnlyComposable get() = LocalReduceMotion.current
 }
 
-/** アプリ全体を包む。Web と同じく、常に暗い色にする。 */
+/**
+ * アプリ全体を包む。Web と同じく、常に暗い色にする。
+ * [reduceMotion] は端末の「動きを減らす」設定。画面のテストは、Web の見本（動きを止めて撮った）と同じにするため true で描く。
+ */
 @Composable
-fun GashoTheme(content: @Composable () -> Unit) {
+fun GashoTheme(reduceMotion: Boolean = platformReduceMotion(), content: @Composable () -> Unit) {
     val sans = genInterfaceJp()
     val typography = remember(sans) { GashoTypography(sans) }
     CompositionLocalProvider(
         LocalGashoColors provides DarkColors,
         LocalGashoTypography provides typography,
+        LocalReduceMotion provides reduceMotion,
         content = content,
     )
 }
