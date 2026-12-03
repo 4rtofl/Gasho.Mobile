@@ -44,6 +44,8 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
         OTHER_LDFLAGS: -framework GashoShared
+        # Kotlin の framework は iosArm64 と iosSimulatorArm64 だけを作る（Intel の Mac のシミュレーターは扱わない）。
+        EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
     preBuildScripts:
       - name: Kotlin の framework を作る
         basedOnDependencyAnalysis: false
