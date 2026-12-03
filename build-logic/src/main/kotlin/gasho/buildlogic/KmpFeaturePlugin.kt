@@ -19,7 +19,8 @@ class KmpFeaturePlugin : Plugin<Project> {
                 implementation(project(":core:state"))
                 implementation(project(":core:designsystem"))
             }
-            sourceSets.getByName("jvmTest").dependencies {
+            // 画面に出す値の計算のテスト（commonTest）も、見本のデータ（SampleWorld）を使う。
+            sourceSets.getByName("commonTest").dependencies {
                 implementation(project(":core:testing"))
             }
         }
