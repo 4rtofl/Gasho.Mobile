@@ -9,6 +9,7 @@ core/protocol       型と JSON の読み書き
 core/client         gasho-hub との通信（REST・WebSocket・つなぎ直し・登録の保存）
 core/state          アプリの状態、画面に出す値の計算、画面の移り方、端末の設定の保存
 core/designsystem   色・文字・間隔・角の値と、共通の部品
+core/ui             core/state の値を受けて描く、2 つ以上の機能で使う部品（状態の点・状態の札・今の時刻）
 core/testing        偽の hub（FakeHub）、テストの見本のデータ、画面のテストの道具（デスクトップだけ）
 feature/<機能>       機能ごとの画面と、その画面に出す値の計算
 app/shared          アプリの枠（上のバー・ドロワー・画面の切り替え・ダイアログ）と、全体のつなぎ合わせ
@@ -22,12 +23,14 @@ tools/compare       アプリの画面の画像と Web の見本を横に並べ�
 tools/lucide        Web と同じ lucide の絵を Kotlin にするスクリプト
 ```
 
-モジュールは、中身を書く回に作る。空のモジュールを先に並べない。段 3 で `core/*`・`app/*`・`build-logic` と、回 1 の `feature/pair` を作った（`core/testing` には、まず画面のテストの道具を置いた）。段 4 で `core/testing` に `FakeHub` を足し、`integration` を作った。ほかの `feature/*` は `docs/screens.md` のその回で作る。
+モジュールは、中身を書く回に作る。空のモジュールを先に並べない。段 3 で `core/*`・`app/*`・`build-logic` と、回 1 の `feature/pair` を作った（`core/testing` には、まず画面のテストの道具を置いた）。段 4 で `core/testing` に `FakeHub` を足し、`integration` を作った。回 3 で、ホームとドロワーが同じ状態の点を描くので `core/ui` を作った。ほかの `feature/*` は `docs/screens.md` のその回で作る。
 
 頼る向きは一方向にする。矢印の先に頼る。
 
 ```
-feature/* ──▶ core/state ──▶ core/client ──▶ core/protocol
+feature/* ──▶ core/ui ──▶ core/state ──▶ core/client ──▶ core/protocol
+    │             └──────▶ core/designsystem
+    ├──────▶ core/state
     └──────▶ core/designsystem
 app/shared ──▶ feature/*, core/*
 core/testing ──▶ core/state, core/client, core/protocol, core/designsystem（テストからだけ使う）
@@ -37,6 +40,7 @@ core/testing ──▶ core/state, core/client, core/protocol, core/designsystem
 - 2 つ以上の機能で使う計算（worktree の並べ方、状態の点の色、セッションの名前、時刻や数の書き方）は `core/state` に置く。1 つの機能だけで使う計算（会話の発言のまとめ方、`/` の候補、ブランチのグラフの線の並べ方）は、その機能のモジュールに置く。
 - 2 つ以上の機能で使う部品（ボタン、カード、札、状態の点、ダイアログ、メニュー、Markdown）は `core/designsystem` に置く。
 - `core/designsystem` は `core/state` に頼らない。部品は値とラムダだけを受け取る。
+- `core/state` の値（状態の点の見え方、セッションの状態、メモリの段階）を `core/designsystem` の色と部品にして描く部品は、2 つ以上の機能で使うなら `core/ui` に置く（Now in Android の `core:ui` と同じ役）。今の時刻（`LocalClock`・`LocalTimeZone` と、30 秒ごとに描き直す `rememberNow`）もここに置く。
 
 ### 機能のモジュール
 
