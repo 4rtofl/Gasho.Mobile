@@ -34,6 +34,8 @@ targets:
         # 多くの人は Tailscale の IP に http でつなぐ（docs/decisions.md）。
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+        # 同じネットワークの Mac の Gasho サーバーにつなぐとき、iOS が許可を求める画面に出す文。
+        NSLocalNetworkUsageDescription: 同じネットワークにある Gasho サーバーにつなぐために使います。
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
