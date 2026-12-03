@@ -65,7 +65,7 @@ jobs:
           if-no-files-found: ignore
 
   android:
-    name: Android のビルド
+    name: Android のテストとビルド
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -75,8 +75,20 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - name: Android のアプリをビルドする
-        run: ./gradlew :app:android:assembleDebug -Pgasho.android=true
+      - name: Robolectric が取る Android の部品をキャッシュする
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Android の host test を流し、アプリをビルドする
+        run: ./gradlew :core:client:testAndroidHostTest :app:android:assembleDebug -Pgasho.android=true --continue
+      - name: テストの結果を上げる
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-test-reports
+          path: '**/build/reports/tests/'
+          if-no-files-found: ignore
 
   ios:
     name: iOS のテストとビルド

@@ -1,7 +1,12 @@
+import gasho.buildlogic.gashoAndroidHostTest
+
 plugins {
     alias(libs.plugins.gasho.kmp.library)
     alias(libs.plugins.kotlin.serialization)
 }
+
+// Android Keystore に置いた登録を読み直すテスト（src/androidHostTest、Robolectric）。
+gashoAndroidHostTest()
 
 kotlin {
     sourceSets {
