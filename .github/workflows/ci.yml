@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      record-screenshots:
+        description: 画面のテストの正しい画像を描き直して artifact に上げる（比べない）
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  desktop:
+    name: デスクトップのテスト
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: 機能の画面が色を直に作っていないかを見る
+        run: |
+          # 機能の画面は core/designsystem の GashoTheme の色だけを使う（docs/architecture.md）。
+          if grep -rnE '\bColor\(|\bColor\.[A-Z]' feature/*/src/*Main 2>/dev/null; then
+            echo "::error::feature の下では Color を作らず、GashoTheme.colors を使ってください。"
+            exit 1
+          fi
+      - name: テストと画面のテスト（正しい画像と比べる）
+        if: ${{ !inputs.record-screenshots }}
+        run: ./gradlew jvmTest -Proborazzi.test.verify=true -Pgasho.android=false --continue
+      - name: 画面のテストの正しい画像を描く
+        if: ${{ inputs.record-screenshots }}
+        run: ./gradlew recordRoborazziJvm -Pgasho.android=false
+      - name: 描いた画像を上げる
+        if: ${{ failure() || inputs.record-screenshots }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: |
+            **/screenshots/*.png
+            **/build/outputs/roborazzi/**
+          if-no-files-found: ignore
+      - name: テストの結果を上げる
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-test-reports
+          path: '**/build/reports/tests/'
+          if-no-files-found: ignore
+
+  android:
+    name: Android のビルド
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Android のアプリをビルドする
+        run: ./gradlew :app:android:assembleDebug -Pgasho.android=true
+
+  ios:
+    name: iOS のテストとビルド
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Kotlin/Native の道具をキャッシュする
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-
+      - name: 共通のテストを iOS のシミュレーターで流す
+        run: ./gradlew iosSimulatorArm64Test -Pgasho.ios=true -Pgasho.android=false --continue
+      - name: Xcode のプロジェクトを作る
+        run: |
+          brew install xcodegen
+          cd app/ios && xcodegen generate
+      - name: iOS のアプリをシミュレーター向けにビルドする（署名しない）
+        run: |
+          xcodebuild -project app/ios/Gasho.xcodeproj -scheme Gasho -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: テストの結果を上げる
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-test-reports
+          path: '**/build/reports/tests/'
+          if-no-files-found: ignore
