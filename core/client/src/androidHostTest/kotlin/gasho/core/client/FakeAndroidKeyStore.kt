@@ -23,7 +23,9 @@ import javax.crypto.SecretKey
  * 鍵は JVM の中に置く。[KeystoreRegistrationStore] のコード（鍵を探す・作る・AES/GCM で暗号化する）は、アプリと同じものが動く。
  * 鍵が端末の外に出ないことは、本物の Android Keystore でしか確かめられない（docs/decisions.md）。
  */
-class FakeAndroidKeyStore private constructor() : Provider(NAME, "1.0", "テスト用の Android Keystore") {
+// Android の java.security.Provider には、版を数で受ける形しか無い（テストは android.jar でコンパイルする）。
+@Suppress("DEPRECATION")
+class FakeAndroidKeyStore private constructor() : Provider(NAME, 1.0, "テスト用の Android Keystore") {
     init {
         put("KeyStore.$NAME", FakeKeyStoreSpi::class.java.name)
         put("KeyGenerator.AES", FakeAesKeyGenerator::class.java.name)
