@@ -1,0 +1,12 @@
+# 回 1: アプリの画面のテストの画像（feature/pair/screenshots/）と、並べる Web の見本（.reference/web/）。
+startup_checking 01-loading
+startup_unreachable 02-unreachable
+pair_empty 03-pair
+pair_filled 03-pair-filled
+pair_sending 03-pair-filled
+pair_error_code 03-pair-error
+pair_error_too_many 03-pair-error
+pair_error_unauthorized 03-pair-error
+pair_error_status 03-pair-error
+pair_error_network 03-pair-error
+pair_error_server 03-pair-error
