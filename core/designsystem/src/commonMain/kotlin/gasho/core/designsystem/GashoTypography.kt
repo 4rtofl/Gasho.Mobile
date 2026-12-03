@@ -44,6 +44,9 @@ class GashoTypography(val sans: FontFamily) {
 val TextStyle.medium: TextStyle get() = copy(fontWeight = FontWeight.Medium)
 val TextStyle.semibold: TextStyle get() = copy(fontWeight = FontWeight.SemiBold)
 
+/** 行の高さを文字の大きさの 1.625 倍にする（`leading-relaxed`）。 */
+val TextStyle.relaxed: TextStyle get() = copy(lineHeight = fontSize * 1.625f)
+
 /** Gen Interface JP（`--font-sans` の最初の字体）。 */
 @Composable
 fun genInterfaceJp(): FontFamily = FontFamily(

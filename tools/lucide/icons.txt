@@ -1,0 +1,2 @@
+# アプリで使う lucide の絵の名前（lucide の名前）。足したら generate.py を流す。
+key-round

@@ -12,6 +12,9 @@ object GashoTheme {
 
     val type: GashoTypography
         @Composable @ReadOnlyComposable get() = LocalGashoTypography.current
+
+    /** Tailwind の色（`red-400` など）。 */
+    val tailwind: TailwindColors get() = TailwindColors
 }
 
 /** アプリ全体を包む。Web と同じく、常に暗い色にする。 */

@@ -1,0 +1,77 @@
+package gasho.core.designsystem.component
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import gasho.core.designsystem.GashoTheme
+import gasho.core.designsystem.Radius
+import gasho.core.designsystem.Space
+
+/**
+ * 1 行の入力欄（Web の `rounded-lg border border-border bg-background px-3 py-2 outline-none focus:border-border-hover`）。
+ * 空のあいだは [placeholder] を、文字の色の半分の濃さで出す（Tailwind の `::placeholder` の既定）。
+ * [label] は読み上げの名前（Web で入力欄を包む `<label>` の文）。打った文字は [inputTransformation] で変えられる。
+ */
+@Composable
+fun TextField(
+    state: TextFieldState,
+    label: String?,
+    modifier: Modifier = Modifier,
+    style: TextStyle = GashoTheme.type.sm,
+    placeholder: String? = null,
+    inputTransformation: InputTransformation? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    onKeyboardAction: KeyboardActionHandler? = null,
+) {
+    val colors = GashoTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(Radius.lg)
+    BasicTextField(
+        state = state,
+        modifier = if (label != null) modifier.semantics { contentDescription = label } else modifier,
+        inputTransformation = inputTransformation,
+        textStyle = style.copy(color = colors.foreground),
+        keyboardOptions = keyboardOptions,
+        onKeyboardAction = onKeyboardAction,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        interactionSource = interaction,
+        cursorBrush = SolidColor(colors.foreground),
+        decorator = { field ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.background, shape)
+                    .border(1.dp, if (focused) colors.borderHover else colors.border, shape)
+                    .padding(horizontal = Space.s3, vertical = Space.s2),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (state.text.isEmpty() && placeholder != null) {
+                    Text(placeholder, style = style, color = colors.foreground.copy(alpha = 0.5f), maxLines = 1)
+                }
+                field()
+            }
+        },
+    )
+}

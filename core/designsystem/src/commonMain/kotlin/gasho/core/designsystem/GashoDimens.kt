@@ -13,6 +13,7 @@ object Space {
     val s2 = 8.dp
     val s2_5 = 10.dp
     val s3 = 12.dp
+    val s3_5 = 14.dp
     val s4 = 16.dp
     val s5 = 20.dp
     val s6 = 24.dp
@@ -34,6 +35,9 @@ object Radius {
 
 /** 決まった大きさ。 */
 object Size {
+    /** ボタン（`h-9`）。 */
+    val button = 36.dp
+
     /** スマホの上のバー（`h-12`）。 */
     val topBar = 48.dp
 
