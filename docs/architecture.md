@@ -9,7 +9,7 @@ core/protocol       型と JSON の読み書き
 core/client         gasho-hub との通信（REST・WebSocket・つなぎ直し・登録の保存）
 core/state          アプリの状態、画面に出す値の計算、画面の移り方、端末の設定の保存
 core/designsystem   色・文字・間隔・角の値と、共通の部品
-core/testing        偽の hub（FakeHub）と、テストの見本のデータ
+core/testing        画面のテストの道具、偽の hub（FakeHub）、テストの見本のデータ
 feature/<機能>       機能ごとの画面と、その画面に出す値の計算
 app/shared          アプリの枠（上のバー・ドロワー・画面の切り替え・ダイアログ）と、全体のつなぎ合わせ
 app/android         Android のアプリ
@@ -20,7 +20,7 @@ build-logic         モジュールの共通の Gradle の設定（convention pl
 tools/web-shots     Web の見本を撮るスクリプト（Gasho.Web の clone で流す）
 ```
 
-モジュールは、中身を書く回に作る。空のモジュールを先に並べない。段 3 で `core/protocol`・`core/client`・`core/state`・`core/designsystem`・`app/*`・`build-logic` と、回 1 の `feature/pair` を作る。`core/testing` は `FakeHub` を書く段 4 で、`integration` は gasho-hub と通すテストを書く段 4 で、ほかの `feature/*` は `docs/screens.md` のその回で作る。
+モジュールは、中身を書く回に作る。空のモジュールを先に並べない。段 3 で `core/*`・`app/*`・`build-logic` と、回 1 の `feature/pair` を作った（`core/testing` には、まず画面のテストの道具を置き、`FakeHub` は段 4 で足す）。`integration` は gasho-hub と通すテストを書く段 4 で、ほかの `feature/*` は `docs/screens.md` のその回で作る。
 
 頼る向きは一方向にする。矢印の先に頼る。
 
@@ -28,7 +28,7 @@ tools/web-shots     Web の見本を撮るスクリプト（Gasho.Web の clone 
 feature/* ──▶ core/state ──▶ core/client ──▶ core/protocol
     └──────▶ core/designsystem
 app/shared ──▶ feature/*, core/*
-core/testing ──▶ core/state, core/client, core/protocol（テストからだけ使う）
+core/testing ──▶ core/state, core/client, core/protocol, core/designsystem（テストからだけ使う）
 ```
 
 - `feature/*` どうしは頼り合わない。別の機能の画面へ移るときは、`core/state` の `Route` を `Navigator` に渡す。
@@ -135,7 +135,7 @@ Web の `lib/route.ts` の `Route` を、同じ形の Kotlin の `Route`（`core
 
 ## 版
 
-2026-12-04 の安定版を使う。新しい安定版が出たら上げる。
+2026-12-04 の安定版を使う。新しい安定版が出たら上げる。段 3 で、使っているものは Gradle で依存を解決してビルドし、まだ使っていないもの（kotlinx-datetime・multiplatform-settings・JetBrains markdown・Coil）は Maven Central で、その版が jvm・Android・`iosArm64`・`iosSimulatorArm64` 向けに配られていることを確かめた。版は `gradle/libs.versions.toml` に書き、使い始めるときに足す。
 
 | もの | 版 | 選んだ理由 |
 |---|---|---|
@@ -153,7 +153,8 @@ Web の `lib/route.ts` の `Route` を、同じ形の Kotlin の `Route`（`core
 | Roborazzi | 1.81.0 | デスクトップで描いた画面の画像を、正しい画像と比べる |
 | JDK | 21 | 手元にある版。CI も同じにする |
 
-- 対応する OS: Android 8.0（API 26）以上、iOS 16 以上。iOS の target は `iosArm64` と `iosSimulatorArm64`。
+- 対応する OS: Android 8.0（API 26）以上、iOS 16 以上。Android は compileSdk・targetSdk とも 37（Android 17）。iOS の target は `iosArm64` と `iosSimulatorArm64`。
+- パッケージは `gasho.<モジュールの path>`（`:core:state` は `gasho.core.state`）。アプリの識別子は `docs/decisions.md`。
 - Material 3 の部品は、見た目が Web と違うので使わない。`foundation` の上に、Web と同じ見た目の部品を `core/designsystem` に作る。
 
 ## 手元と CI

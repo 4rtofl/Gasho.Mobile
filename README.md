@@ -1,0 +1,21 @@
+# Gasho.Mobile
+
+[Gasho](https://github.com/4rtofl/Gasho) の iOS・Android のアプリ。Web の画面（[4rtofl/Gasho.Web](https://github.com/4rtofl/Gasho.Web) の `apps/web`）と同じ情報と操作を、Kotlin Multiplatform と Compose Multiplatform で作る。
+
+- 設計: `docs/architecture.md`
+- 画面と作る順番: `docs/screens.md`
+- 決めたことと理由: `docs/decisions.md`
+
+## 動かす
+
+JDK 21 が要る。Android SDK と Xcode が無い所では、その target を作らずに、デスクトップ（JVM）で動かす。
+
+```bash
+./gradlew jvmTest                     # テスト（デスクトップ）
+./gradlew :app:desktop:run            # iPhone の大きさの窓でアプリを出す
+./gradlew recordRoborazziJvm          # 画面のテストの画像を描く（正しい画像は CI の Linux で描く）
+./gradlew :app:android:assembleDebug  # Android のアプリ（Android SDK が要る）
+cd app/ios && xcodegen generate       # iOS のアプリの Xcode のプロジェクトを作る（Xcode が要る）
+```
+
+画面のテストの正しい画像は、GitHub Actions の CI を `record-screenshots` を付けて流し、上がった artifact から取る（`docs/architecture.md` の「手元と CI」）。

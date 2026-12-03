@@ -72,6 +72,12 @@ Gasho.Mobile を作るときに決めたことと、その理由。4rtofl/Gasho.
 
 **理由**: Web と違う動きにすると、どちらが正しいかを二か所で決め直すことになる。直すなら Web と一緒に直す。
 
+## アプリの識別子
+
+**決めたこと**: Android の applicationId と iOS の bundle identifier を `io.github.fourrtofl.gasho` にする。配り方を決めるときに見直す。
+
+**理由**: Gasho には自分のドメインが無いので、GitHub の Org（4rtofl）の `4rtofl.github.io` を逆にした名前を使う。識別子の区切りは英字で始める決まりがあるので、`4` を `four` にした。
+
 ## Web にあってアプリで作らないもの
 
 | もの | 理由 |
