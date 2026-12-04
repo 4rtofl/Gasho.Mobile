@@ -3,6 +3,7 @@ package gasho.core.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -160,14 +161,22 @@ fun SessionNameDialog(
 /** 済んだことに添える、黄色い知らせ（`rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-200`）。 */
 @Composable
 fun AmberNote(text: String, modifier: Modifier = Modifier) {
-    val tw = GashoTheme.tailwind
-    Text(
-        text,
+    AmberNote(modifier) { Text(text, style = GashoTheme.type.sm, color = GashoTheme.tailwind.amber200) }
+}
+
+/** 何行かの黄色い知らせ。中の文は `text-amber-200`（`GashoTheme.tailwind.amber200`）で描く。 */
+@Composable
+fun AmberNote(
+    modifier: Modifier = Modifier,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
         modifier
             .fillMaxWidth()
-            .background(tw.amber500.copy(alpha = 0.1f), RoundedCornerShape(Radius.lg))
+            .background(GashoTheme.tailwind.amber500.copy(alpha = 0.1f), RoundedCornerShape(Radius.lg))
             .padding(horizontal = 12.dp, vertical = 8.dp),
-        style = GashoTheme.type.sm,
-        color = tw.amber200,
+        verticalArrangement = verticalArrangement,
+        content = content,
     )
 }

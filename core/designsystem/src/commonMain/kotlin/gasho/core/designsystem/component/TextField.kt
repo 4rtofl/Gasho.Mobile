@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.GashoTheme
@@ -79,5 +81,30 @@ fun TextField(
                 field()
             }
         },
+    )
+}
+
+/**
+ * 等幅の字の 1 行の入力欄（パスやリポジトリ。Web の `font-mono` と、自動の訂正と大文字にしない `spellCheck={false}`
+ * `autoCapitalize="none"` `autoCorrect="off"`）。キーボードの「完了」で [onDone] を呼ぶ。
+ */
+@Composable
+fun MonoTextField(
+    state: TextFieldState,
+    label: String,
+    placeholder: String?,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    TextField(
+        state = state,
+        label = label,
+        modifier = modifier.fillMaxWidth(),
+        style = GashoTheme.type.sm.copy(fontFamily = GashoTheme.type.mono),
+        placeholder = placeholder,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+        onKeyboardAction = { onDone() },
+        enabled = enabled,
     )
 }

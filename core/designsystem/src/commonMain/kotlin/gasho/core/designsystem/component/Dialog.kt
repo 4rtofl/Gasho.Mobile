@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -34,6 +35,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -41,6 +43,7 @@ import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
 import gasho.core.designsystem.cssBorder
+import gasho.core.designsystem.icon.Lucide
 import gasho.core.designsystem.semibold
 
 /**
@@ -133,4 +136,31 @@ fun DialogButtons(leading: (@Composable RowScope.() -> Unit)? = null, content: @
         }
         content()
     }
+}
+
+/**
+ * 題と説明と、右上の閉じるボタン（`flex items-start justify-between gap-3`。題は `text-base font-semibold tracking-tight`、
+ * 説明は `text-xs text-muted-foreground`、あいだは `space-y-1`）。Web で `Dialog.Description` と閉じるボタンを持つダイアログの頭。
+ */
+@Composable
+fun DialogHeader(title: String, description: AnnotatedString, onClose: () -> Unit, closeEnabled: Boolean = true) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s1)) {
+            Text(title, Modifier.semantics { heading() }, style = GashoTheme.type.base.semibold.copy(letterSpacing = (-0.025).em))
+            Text(description, style = GashoTheme.type.xs, color = GashoTheme.colors.mutedForeground)
+        }
+        DialogCloseButton(enabled = closeEnabled, onClick = onClose)
+    }
+}
+
+/** 右上の閉じるボタン（`text-muted-foreground disabled:opacity-40`、絵は `size-4`）。 */
+@Composable
+fun DialogCloseButton(enabled: Boolean, onClick: () -> Unit) {
+    Icon(
+        Lucide.X,
+        contentDescription = "閉じる",
+        modifier = Modifier.alpha(if (enabled) 1f else 0.4f).tappable(enabled = enabled, onClick = onClick),
+        size = 16.dp,
+        tint = GashoTheme.colors.mutedForeground,
+    )
 }

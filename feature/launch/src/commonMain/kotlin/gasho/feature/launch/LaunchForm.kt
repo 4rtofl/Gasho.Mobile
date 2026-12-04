@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -33,7 +32,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import gasho.core.designsystem.GashoTheme
@@ -44,6 +42,7 @@ import gasho.core.designsystem.component.ButtonKind
 import gasho.core.designsystem.component.Field
 import gasho.core.designsystem.component.Icon
 import gasho.core.designsystem.component.LocalButtonContent
+import gasho.core.designsystem.component.MonoTextField
 import gasho.core.designsystem.component.Select
 import gasho.core.designsystem.component.SelectOption
 import gasho.core.designsystem.component.Spinner
@@ -392,7 +391,7 @@ internal fun LaunchForm(
                 )
             }
             if (folder == OTHER) {
-                MonoField(custom, label = "フォルダー", placeholder = "/home/rg/repos/…（絶対パス）", enabled = !pending, onDone = { launch(cwd, false) })
+                MonoTextField(custom, label = "フォルダー", placeholder = "/home/rg/repos/…（絶対パス）", enabled = !pending, onDone = { launch(cwd, false) })
             }
 
             if (canMake) {
@@ -409,7 +408,7 @@ internal fun LaunchForm(
                     val focus = remember { FocusRequester() }
                     LaunchedEffect(Unit) { focus.requestFocus() }
                     Field("選んだフォルダーの中に作るフォルダーの名前") {
-                        MonoField(
+                        MonoTextField(
                             folderName,
                             label = "選んだフォルダーの中に作るフォルダーの名前",
                             placeholder = "例：my-workspace",
@@ -433,7 +432,7 @@ internal fun LaunchForm(
                     val focus = remember { FocusRequester() }
                     LaunchedEffect(Unit) { focus.requestFocus() }
                     Field("リポジトリ（owner/name か、GitHub の URL）") {
-                        MonoField(
+                        MonoTextField(
                             repo,
                             label = "リポジトリ（owner/name か、GitHub の URL）",
                             placeholder = "例：owner/repo",
@@ -443,7 +442,7 @@ internal fun LaunchForm(
                         )
                     }
                     Field("フォルダーの名前（任意。空ならリポジトリの名前）") {
-                        MonoField(
+                        MonoTextField(
                             cloneAs,
                             label = "フォルダーの名前（任意。空ならリポジトリの名前）",
                             placeholder = repoFolderName(repo.text.toString().jsTrim()).orEmpty(),
@@ -505,28 +504,6 @@ internal fun LaunchForm(
             )
         }
     }
-}
-
-/** 等幅の字の入力欄（パスやリポジトリ。`font-mono`、自動の訂正と大文字にしない）。 */
-@Composable
-private fun MonoField(
-    state: TextFieldState,
-    label: String,
-    placeholder: String,
-    enabled: Boolean,
-    onDone: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    TextField(
-        state = state,
-        label = label,
-        modifier = modifier.fillMaxWidth(),
-        style = GashoTheme.type.sm.copy(fontFamily = GashoTheme.type.mono),
-        placeholder = placeholder,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-        onKeyboardAction = { onDone() },
-        enabled = enabled,
-    )
 }
 
 /**
