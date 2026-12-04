@@ -17,10 +17,10 @@ internal const val DAY: Long = 24 * HOUR
  * 呼び出しの id（`toolu_shot_<n>`）は、world.ts と同じく、作るたびに 1 つ進む番号 n で決める。
  *
  * world.ts の n は、Playwright の worker が読み込んだときに 0 から始まり、同じ worker で流したテストのあいだ進み続ける。
- * ここでは、いつも 0 から始める（その worker で最初に流したテストと同じ値になる）。
+ * ここでは [from] から始める（0 なら、その worker で最初に流したテストと同じ値になる）。
  */
-internal class SampleTranscripts(private val now: Long) {
-    private var n = 0
+internal class SampleTranscripts(private val now: Long, from: Int = 0) {
+    private var n = from
 
     private fun entry(role: TranscriptRole, blocks: List<TranscriptBlock>, interrupted: Boolean? = null, compaction: Compaction? = null): TranscriptEntry {
         n++

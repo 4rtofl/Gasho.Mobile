@@ -16,18 +16,15 @@ import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-/** Web の見本を撮った時刻（world.ts の `NOW`）。 */
+/** 画面のテストの今（2026-12-04 12:00 日本時間）。見本の値（world.ts の `NOW` からの時刻）は、この時刻から作る。 */
 internal const val SHOT_NOW = 1_796_353_200_000L
 
-/** Web の見本を撮った時計（[SHOT_NOW] で止めた時計）と時間帯（shots.config.ts の `timezoneId`）。 */
-private val ShotClock = object : Clock {
-    override fun now(): Instant = Instant.fromEpochMilliseconds(SHOT_NOW)
-}
+/** Web の見本の時間帯（shots.config.ts の `timezoneId`）。 */
 private val ShotZone = TimeZone.of("Asia/Tokyo")
 
 /**
- * 登録したあとの画面の枠を [state] と端末の設定 [settings] で描き、[before] の操作のあとを撮る。時刻は Web の見本と同じ時計と時間帯で数える
- * （「3 分前」「昨日」が見本と同じになる）。
+ * 登録したあとの画面の枠を [state] と端末の設定 [settings] で描き、[before] の操作のあとを撮る。時刻は [clock] で止めた時計と、
+ * Web の見本と同じ時間帯で数える（「3 分前」「昨日」が見本と同じになる）。
  */
 @OptIn(ExperimentalTestApi::class)
 internal fun captureFrame(
@@ -35,11 +32,15 @@ internal fun captureFrame(
     state: AppState,
     start: Route = Route.Home,
     settings: MapSettings = MapSettings(),
+    clock: Long = SHOT_NOW,
     before: ComposeUiTest.() -> Unit = {},
 ) {
     val graph = testGraph(CoroutineScope(Dispatchers.Unconfined), start = start, settings = settings)
+    val stopped = object : Clock {
+        override fun now(): Instant = Instant.fromEpochMilliseconds(clock)
+    }
     capturePhoneScreen(name, before) {
-        CompositionLocalProvider(LocalClock provides ShotClock, LocalTimeZone provides ShotZone) {
+        CompositionLocalProvider(LocalClock provides stopped, LocalTimeZone provides ShotZone) {
             AppFrame(graph, state)
         }
     }

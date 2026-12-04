@@ -173,6 +173,7 @@ object SampleWorld {
         connected: Boolean = true,
         readSessions: Set<String> = emptySet(),
         hub: GashoServer? = HUB,
+        transcriptsFrom: Int = 0,
     ): AppState = AppState(
         auth = Auth.Registered,
         me = me(now),
@@ -186,7 +187,7 @@ object SampleWorld {
         notifications = notifications(now).map { if (it.sessionId in readSessions) it.copy(read = true) else it },
         events = events(now),
         operations = emptyList(),
-        transcripts = transcriptsOfMac(now).entries.associate { (sessionId, entries) ->
+        transcripts = transcriptsOfMac(now, transcriptsFrom).entries.associate { (sessionId, entries) ->
             val page = entries.takeLast(PAGE_SIZE)
             SessionKey(MAC_STUDIO, sessionId) to TranscriptState(entries = page, start = entries.size - page.size, total = entries.size)
         },
@@ -545,8 +546,11 @@ object SampleWorld {
         models = listOf(PlanUsage.ModelUsageWindow(percent = 30.0, resetsAt = now + 3 * DAY, name = "Fable")),
     )
 
-    /** mac-studio のセッションの会話を、セッションの id ごとに（world.ts の `transcriptsOfMac`）。 */
-    fun transcriptsOfMac(now: Long): Map<String, List<TranscriptEntry>> = SampleTranscripts(now).transcriptsOfMac()
+    /**
+     * mac-studio のセッションの会話を、セッションの id ごとに（world.ts の `transcriptsOfMac`）。発言の番号は [from] の次から
+     * （world.ts で、同じ worker の前のテストが作った発言の数）。
+     */
+    fun transcriptsOfMac(now: Long, from: Int = 0): Map<String, List<TranscriptEntry>> = SampleTranscripts(now, from).transcriptsOfMac()
 
     /** 作業中のセッションのブランチのグラフ（world.ts の `graph`）。どのセッションに頼まれても、これを返した。 */
     fun graph(now: Long): GitGraph {
