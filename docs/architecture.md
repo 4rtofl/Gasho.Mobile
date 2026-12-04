@@ -23,7 +23,7 @@ tools/compare       アプリの画面の画像と Web の見本を横に並べ�
 tools/lucide        Web と同じ lucide の絵を Kotlin にするスクリプト
 ```
 
-モジュールは、中身を書く回に作る。空のモジュールを先に並べない。段 3 で `core/*`・`app/*`・`build-logic` と、回 1 の `feature/pair` を作った（`core/testing` には、まず画面のテストの道具を置いた）。段 4 で `core/testing` に `FakeHub` を足し、`integration` を作った。回 3 で、ホームとドロワーが同じ状態の点を描くので `core/ui` を作った。回 5 で `feature/session` を作り、セッションの画面と worktree の画面（回 8）の上に出すタブの行・「Gasho の外で…」の帯・削除を聞くダイアログを `core/ui` に置いた。ほかの `feature/*` は `docs/screens.md` のその回で作る。
+モジュールは、中身を書く回に作る。空のモジュールを先に並べない。段 3 で `core/*`・`app/*`・`build-logic` と、回 1 の `feature/pair` を作った（`core/testing` には、まず画面のテストの道具を置いた）。段 4 で `core/testing` に `FakeHub` を足し、`integration` を作った。回 3 で、ホームとドロワーが同じ状態の点を描くので `core/ui` を作った。回 5 で `feature/session` を作り、セッションの画面と worktree の画面（回 8）の上に出すタブの行・「Gasho の外で…」の帯・削除を聞くダイアログを `core/ui` に置いた。回 6 で、入力欄の下書き・送信待ち・working server から読んだスキルを `core/state` の `composer` に置いた（`app/shared` の `AppGraph` が持ち、セッションの画面を離れても残す）。シェルの発言の読み方（`Shell.kt`）は、送るときにも使うので `feature/session` から `core/state` へ移した。ほかの `feature/*` は `docs/screens.md` のその回で作る。
 
 頼る向きは一方向にする。矢印の先に頼る。
 
@@ -188,6 +188,7 @@ Web の `lib/route.ts` の `Route` を、同じ形の Kotlin の `Route`（`core
 | lifecycle-runtime-compose（JetBrains） | 2.11.0 | アプリが前に出たときと裏に回ったときを知る（つなぎ直しと `presence`）。Compose 1.13.0 と同じ系統 |
 | JetBrains markdown | 0.7.18 | Markdown を GFM で読む。描くのは `core/designsystem` で Web と同じ見た目に書く |
 | Coil | 3.6.3 | `/media/…` の画像を読む。Ktor の client を渡せるので、Cookie を付けて読める |
+| FileKit（filekit-dialogs-compose） | 0.17.1 | 入力欄の添付で、写真とビデオ・ファイルを OS の選ぶ画面で選ぶ。iOS・Android・デスクトップを同じコードで呼べる。回 6 で、Maven Central で `iosArm64`・`iosSimulatorArm64`・Android・jvm 向けに配られていることを確かめた |
 | ktor-client-mock | 3.6.2 | `/api/*` のテストで、HTTP の答えを作る |
 | Roborazzi | 1.81.0 | デスクトップで描いた画面の画像を、正しい画像と比べる |
 | navigationevent-compose（JetBrains） | 1.1.0 | 戻る操作（iOS の左端からのスワイプ、Android の戻る）を受ける。Compose 1.13.0 が使う版 |
