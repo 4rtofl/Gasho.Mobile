@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.Icon
 import gasho.core.designsystem.component.Text
+import gasho.core.designsystem.component.breakAnywhere
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.icon.Lucide
@@ -304,14 +305,6 @@ private fun Pre(text: String, modifier: Modifier = Modifier, wrapAnywhere: Boole
     ) {
         val style = GashoTheme.type.xs.copy(fontSize = 11.sp, fontFamily = GashoTheme.type.mono).relaxed
         Text(if (wrapAnywhere) breakAnywhere(text) else text, style = style, color = GashoTheme.colors.foreground.copy(alpha = 0.8f))
-    }
-}
-
-/** どこでも折り返せるように、字の間に幅の無い空白を入れる（CSS の `break-all`）。 */
-private fun breakAnywhere(text: String): String = buildString(text.length * 2) {
-    for (c in text) {
-        append(c)
-        if (c != '\n') append('​')
     }
 }
 

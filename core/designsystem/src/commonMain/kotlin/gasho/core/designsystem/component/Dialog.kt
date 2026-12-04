@@ -34,12 +34,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
+import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.semibold
 
 /**
@@ -51,6 +52,8 @@ import gasho.core.designsystem.semibold
  * [canDismiss] のあいだ、戻る操作と（[dismissOnOutside] なら）枠の外を押すことで [onDismissRequest] を呼ぶ。
  * 答えを待っているあいだは false にする（Web は、待っているあいだダイアログを閉じない）。確かめるダイアログ
  * （Web の AlertDialog）は、外を押しても閉じない。
+ *
+ * [maxWidth] で枠の幅の上限を変えられる。[header] を渡すと、[title] の行の代わりにそれを描く（[title] は読み上げで枠の名前に使う）。
  */
 @Composable
 fun Dialog(
@@ -58,6 +61,8 @@ fun Dialog(
     onDismissRequest: () -> Unit,
     canDismiss: Boolean = true,
     dismissOnOutside: Boolean = true,
+    maxWidth: Dp = 448.dp,
+    header: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val appear = remember { Animatable(0f) }
@@ -85,7 +90,7 @@ fun Dialog(
                         scaleX = scale
                         scaleY = scale
                     }
-                    .widthIn(max = 448.dp)
+                    .widthIn(max = maxWidth)
                     .fillMaxWidth()
                     .shadow(24.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
                     .background(GashoTheme.colors.surface, shape)
@@ -96,11 +101,15 @@ fun Dialog(
                     .padding(Space.s5)
                     .semantics { paneTitle = title },
             ) {
-                Text(
-                    title,
-                    style = GashoTheme.type.base.semibold.copy(letterSpacing = (-0.025).em),
-                    modifier = Modifier.semantics { heading() },
-                )
+                if (header != null) {
+                    header()
+                } else {
+                    Text(
+                        title,
+                        style = GashoTheme.type.base.semibold.copy(letterSpacing = (-0.025).em),
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
                 content()
             }
         }

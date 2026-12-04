@@ -49,3 +49,11 @@ fun Text(
         overflow = overflow,
     )
 }
+
+/** どこでも折り返せるように、字の間に幅の無い空白を入れる（CSS の `break-all`。パスや打ったままの入力）。 */
+fun breakAnywhere(text: String): String = buildString(text.length * 2) {
+    for (c in text) {
+        append(c)
+        if (c != '\n') append('\u200B')
+    }
+}

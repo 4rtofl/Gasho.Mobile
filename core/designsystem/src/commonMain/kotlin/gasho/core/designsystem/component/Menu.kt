@@ -8,13 +8,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -40,18 +41,21 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
+import gasho.core.designsystem.cssBorder
+import gasho.core.designsystem.icon.Lucide
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -84,12 +88,14 @@ private val BUTTON_GAP = 4.dp
  * border bg-surface p-1.5 text-sm shadow-xl`）。[anchor] の所に、画面の一番上に重ねて出す（[Layer]）。
  * メニューの外を押すか、戻る操作で [onDismiss] を呼ぶ。外を押したときは、その下の部品は押さない（Web の Radix と同じ）。
  * 画面より高くなるときは、メニューの中をスクロールする。[label] は読み上げで、開いたメニューの名前として読む。
+ * [width] を渡すと、その幅（画面の幅から 24dp を引いた幅まで）にする（選ぶ欄の候補を、欄と同じ幅で出す）。
  */
 @Composable
 fun Menu(
     anchor: MenuAnchor,
     onDismiss: () -> Unit,
     label: String? = null,
+    width: Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Layer {
@@ -97,7 +103,7 @@ fun Menu(
         val appear = remember { Animatable(0f) }
         LaunchedEffect(Unit) { appear.animateTo(1f, tween(150)) }
         Box(Modifier.fillMaxSize().pointerInput(onDismiss) { detectTapGestures { onDismiss() } }) {
-            MenuPlacement(anchor) { origin ->
+            MenuPlacement(anchor, width) { origin ->
                 val shape = RoundedCornerShape(Radius.xl)
                 Column(
                     Modifier
@@ -109,9 +115,14 @@ fun Menu(
                             scaleY = scale
                             transformOrigin = origin
                         }
-                        .widthIn(min = 208.dp)
-                        // 項目は、一番広い項目の幅にそろえる（Radix のメニューは中身の幅になる）。
-                        .width(IntrinsicSize.Max)
+                        .then(
+                            if (width != null) {
+                                Modifier.width(width)
+                            } else {
+                                // 項目は、一番広い項目の幅にそろえる（Radix のメニューは中身の幅になる）。
+                                Modifier.widthIn(min = 208.dp).width(IntrinsicSize.Max)
+                            },
+                        )
                         .shadow(12.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
                         .background(GashoTheme.colors.surface, shape)
                         .cssBorder(GashoTheme.colors.border, shape)
@@ -127,16 +138,16 @@ fun Menu(
     }
 }
 
-/** [anchor] の所にメニューを置く。メニューの幅は、画面の幅から 24dp を引いた幅か 288dp の狭い方まで。 */
+/** [anchor] の所にメニューを置く。メニューの幅は、画面の幅から 24dp を引いた幅か 288dp（[width] があればその幅）の狭い方まで。 */
 @Composable
-private fun MenuPlacement(anchor: MenuAnchor, menu: @Composable (origin: TransformOrigin) -> Unit) {
+private fun MenuPlacement(anchor: MenuAnchor, width: Dp?, menu: @Composable (origin: TransformOrigin) -> Unit) {
     // 置く所を決めてから、大きくする基点を決める（描くときに読む）。
     var origin by remember { mutableStateOf(TransformOrigin(0f, 0f)) }
     Layout(content = { menu(origin) }, modifier = Modifier.fillMaxSize()) { measurables, constraints ->
         val edge = EDGE.roundToPx()
-        val width = constraints.maxWidth
+        val screen = constraints.maxWidth
         val height = constraints.maxHeight
-        val maxMenuWidth = min(288.dp.roundToPx(), width - 24.dp.roundToPx())
+        val maxMenuWidth = min((width ?: 288.dp).roundToPx(), screen - 24.dp.roundToPx())
         val placeable = measurables.single().measure(
             Constraints(maxWidth = maxMenuWidth.coerceAtLeast(0), maxHeight = (height - 2 * edge).coerceAtLeast(0)),
         )
@@ -148,7 +159,7 @@ private fun MenuPlacement(anchor: MenuAnchor, menu: @Composable (origin: Transfo
                 val px = anchor.point.x.roundToInt()
                 val py = anchor.point.y.roundToInt()
                 val right = px + gap
-                val x = if (right + w <= width - edge) right else px - gap - w
+                val x = if (right + w <= screen - edge) right else px - gap - w
                 origin = TransformOrigin(if (x >= px) 0f else 1f, 0f)
                 x to py
             }
@@ -162,9 +173,9 @@ private fun MenuPlacement(anchor: MenuAnchor, menu: @Composable (origin: Transfo
                 x to y
             }
         }
-        layout(width, height) {
+        layout(screen, height) {
             placeable.place(
-                x.coerceIn(edge, (width - edge - w).coerceAtLeast(edge)),
+                x.coerceIn(edge, (screen - edge - w).coerceAtLeast(edge)),
                 y.coerceIn(edge, (height - edge - h).coerceAtLeast(edge)),
             )
         }
@@ -248,6 +259,23 @@ fun MenuCheckboxItem(checked: Boolean, onCheckedChange: (Boolean) -> Unit, conte
     ) {
         Checkbox(checked)
         content()
+    }
+}
+
+/**
+ * 選ぶ欄の候補（`<option>`）。選んでいるものには、右に印を付ける。押せないもの（[enabled] が false）は薄くする（`<option disabled>`）。
+ */
+@Composable
+fun MenuChoiceItem(text: String, selected: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
+    MenuRow(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.semantics { this.selected = selected },
+    ) {
+        Text(text, Modifier.weight(1f), style = GashoTheme.type.sm, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.size(16.dp)) {
+            if (selected) Icon(Lucide.Check, contentDescription = null, size = 16.dp, tint = GashoTheme.colors.foreground)
+        }
     }
 }
 

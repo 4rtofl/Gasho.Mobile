@@ -12,6 +12,7 @@ check
 chevron-down
 chevron-left
 chevron-right
+chevrons-up-down
 circle-arrow-up
 circle-check
 circle-dot

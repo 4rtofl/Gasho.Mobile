@@ -104,6 +104,14 @@ object Lucide {
         }
     }
 
+    /** `chevrons-up-down` */
+    val ChevronsUpDown: ImageVector by lazy {
+        lucide("ChevronsUpDown") {
+            path("m7 15 5 5 5-5")
+            path("m7 9 5-5 5 5")
+        }
+    }
+
     /** `circle-arrow-up` */
     val CircleArrowUp: ImageVector by lazy {
         lucide("CircleArrowUp") {
