@@ -41,15 +41,16 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import gasho.core.client.GashoServer
-import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
 import gasho.core.designsystem.component.BulletItem
 import gasho.core.designsystem.component.Button
+import gasho.core.designsystem.component.Field
 import gasho.core.designsystem.component.Icon
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.TextField
+import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.icon.Lucide
 import gasho.core.designsystem.relaxed
 import gasho.core.designsystem.semibold
@@ -205,15 +206,6 @@ internal fun PairContent(
 /** 端末の名前を [PairText.NAME_MAX] 文字までにする。Web の `maxLength` と同じく、貼り付けた文字が長ければ超えた分を切る。 */
 private val NameLimit = InputTransformation {
     if (length > PairText.NAME_MAX) replace(PairText.NAME_MAX, length, "")
-}
-
-/** `block space-y-1.5`: 小さい見出しと入力欄。 */
-@Composable
-private fun Field(label: String, input: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Space.s1_5)) {
-        Text(label, style = GashoTheme.type.xs, color = GashoTheme.colors.mutedForeground)
-        input()
-    }
 }
 
 /** 登録コードの出し方（`space-y-1 text-xs leading-relaxed text-muted-foreground`）。 */

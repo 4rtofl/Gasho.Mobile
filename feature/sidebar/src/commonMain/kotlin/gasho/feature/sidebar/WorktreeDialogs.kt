@@ -36,7 +36,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
@@ -44,14 +43,17 @@ import gasho.core.designsystem.component.Button
 import gasho.core.designsystem.component.ButtonKind
 import gasho.core.designsystem.component.Checkbox
 import gasho.core.designsystem.component.Dialog
-import gasho.core.designsystem.component.ErrorText
 import gasho.core.designsystem.component.DialogButtons
+import gasho.core.designsystem.component.ErrorText
+import gasho.core.designsystem.component.Field
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.TextField
 import gasho.core.designsystem.component.tappable
+import gasho.core.designsystem.cssBorder
+import gasho.core.protocol.AgentKind
+import gasho.core.protocol.SessionStatus
 import gasho.core.state.worktree.MAX_SESSION_NAME
 import gasho.core.state.worktree.StatusDotLook
-import gasho.core.ui.StatusDotView
 import gasho.core.state.worktree.WorktreeSessions
 import gasho.core.state.worktree.sessionDotStatus
 import gasho.core.state.worktree.sessionLabel
@@ -59,8 +61,7 @@ import gasho.core.state.worktree.sessionsInWorktree
 import gasho.core.state.worktree.shownStatus
 import gasho.core.state.worktree.statusDotLook
 import gasho.core.state.worktree.worktreeOrigin
-import gasho.core.protocol.AgentKind
-import gasho.core.protocol.SessionStatus
+import gasho.core.ui.StatusDotView
 import kotlinx.coroutines.launch
 
 /** 名前の変更のダイアログに出す値（Web の `NameDialog`）。 */
@@ -154,8 +155,7 @@ fun NameDialog(ui: NameDialogUiState, onSave: suspend (name: String) -> String?,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = Space.s3),
         )
-        Column(Modifier.padding(top = Space.s4), verticalArrangement = Arrangement.spacedBy(Space.s1_5)) {
-            Text("名前", style = GashoTheme.type.xs, color = GashoTheme.colors.mutedForeground)
+        Field("名前", Modifier.padding(top = Space.s4)) {
             TextField(
                 state = field,
                 label = "名前",
