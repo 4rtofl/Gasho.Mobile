@@ -1,12 +1,12 @@
 package gasho.core.designsystem.component
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.dp
 import gasho.core.designsystem.GashoTheme
 import kotlin.test.Test
@@ -39,7 +40,7 @@ import kotlin.test.assertEquals
 
 /**
  * 重ねたものの動き。Popover の外を押したときは、Radix の `modal={false}` と同じく、閉じるのと一緒に押した所の部品も押す。
- * ダイアログは、Radix の Dialog と同じく、開いたらフォーカスを中へ移し、Tab で外へ出さない。
+ * ダイアログは、Radix の Dialog と同じく、開いたらフォーカスを中へ移し、Tab では中の欄を回って外へ出さない。
  */
 @OptIn(ExperimentalTestApi::class)
 class LayerTest {
@@ -107,8 +108,8 @@ class LayerTest {
     }
 
     /**
-     * 後ろの画面の欄（"below"）と、押すとダイアログを開くボタン（"open"）。ダイアログには欄（"field"）があり、開いたときに
-     * 欄へフォーカスを移す（`PromptDialog` と同じ）。
+     * 後ろの画面の欄（"below"）と、押すとダイアログを開くボタン（"open"）。ダイアログには欄が 2 つ（"field"・"field2"）あり、
+     * 開いたときに最初の欄へフォーカスを移す（`PromptDialog` と同じ）。
      */
     private fun dialog(test: ComposeUiTest.() -> Unit) = runDesktopComposeUiTest {
         setContent {
@@ -124,6 +125,7 @@ class LayerTest {
                         Dialog(title = "名前", onDismissRequest = { dialog = false }) {
                             LaunchedEffect(Unit) { focus.requestFocus() }
                             BasicTextField(rememberTextFieldState(), Modifier.focusRequester(focus).testTag("field"), lineLimits = TextFieldLineLimits.SingleLine)
+                            BasicTextField(rememberTextFieldState(), Modifier.testTag("field2"), lineLimits = TextFieldLineLimits.SingleLine)
                         }
                     }
                 }
@@ -143,13 +145,19 @@ class LayerTest {
     }
 
     @Test
-    fun ダイアログの欄で_Tab_を押しても_後ろの欄へ移らない() = dialog {
+    fun ダイアログで_Tab_は最後の欄から最初の欄へ_Shift_Tab_は最初の欄から最後の欄へ移し_後ろの欄へ移らない() = dialog {
         onNodeWithTag("open").performTouchInput { click() }
         waitForIdle()
         onNodeWithTag("field").assertIsFocused()
         onNodeWithTag("field").performKeyInput { pressKey(Key.Tab) }
         waitForIdle()
+        onNodeWithTag("field2").assertIsFocused()
+        onNodeWithTag("field2").performKeyInput { pressKey(Key.Tab) }
+        waitForIdle()
         onNodeWithTag("field").assertIsFocused()
+        onNodeWithTag("field").performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+        waitForIdle()
+        onNodeWithTag("field2").assertIsFocused()
         onNodeWithTag("below", useUnmergedTree = true).assertIsNotFocused()
     }
 }

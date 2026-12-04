@@ -3,6 +3,7 @@ package gasho.core.designsystem.component
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusEnterExitScope
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -68,7 +70,8 @@ import gasho.core.designsystem.semibold
  * [maxWidth] で枠の幅の上限を変えられる。[header] を渡すと、[title] の行の代わりにそれを描く（[title] は読み上げで枠の名前に使う）。
  *
  * 開くと、フォーカスを枠に移す（Radix の Dialog が中へフォーカスを移すのと同じく、後ろの画面の入力欄に字が入らず、キーボードも
- * 閉じる）。Tab や矢印でフォーカスを動かしても、枠の外へは出さない。
+ * 閉じる）。Tab で最後の欄から先へ進むと最初の欄へ、Shift+Tab で最初の欄から戻ると最後の欄へ移す（Radix の `FocusScope` の
+ * `loop`）。矢印でも枠の外へは出さない。
  * 中の欄にフォーカスを移すときは、[content] の中で求める（[content] は [LayerHost] があとで組み立てるので、外で求めると欄がまだ無い）。
  */
 @Composable
@@ -83,6 +86,7 @@ fun Dialog(
 ) {
     val appear = remember { Animatable(0f) }
     val panelFocus = remember { FocusRequester() }
+    val contentFocus = remember { FocusRequester() }
     Layer(blurBelow = { appear.value }) {
         CloseOnBack(enabled = canDismiss, onClose = onDismissRequest)
         LaunchedEffect(Unit) { panelFocus.requestFocus() }
@@ -116,36 +120,44 @@ fun Dialog(
                     // 枠の中を押しても閉じない。
                     .pointerInput(Unit) { detectTapGestures { } }
                     .focusRequester(panelFocus)
-                    .focusProperties { onExit = { if (requestedFocusDirection in FOCUS_MOVES) cancelFocusChange() } }
+                    .focusProperties { onExit = { keepInside(contentFocus) } }
                     .focusable()
                     .verticalScroll(rememberScrollState())
                     .padding(Space.s5)
                     .semantics { paneTitle = title },
             ) {
-                if (header != null) {
-                    header()
-                } else {
-                    Text(
-                        title,
-                        style = GashoTheme.type.base.semibold.copy(letterSpacing = (-0.025).em),
-                        modifier = Modifier.semantics { heading() },
-                    )
+                // 中の欄をまとめる（枠の中で、最初と最後の欄を探す）。最初の欄から Shift+Tab で枠へ戻るときも、最後の欄へ移す。
+                Column(Modifier.fillMaxWidth().focusRequester(contentFocus).focusProperties { onExit = { keepInside(contentFocus) } }.focusGroup()) {
+                    if (header != null) {
+                        header()
+                    } else {
+                        Text(
+                            title,
+                            style = GashoTheme.type.base.semibold.copy(letterSpacing = (-0.025).em),
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
+                    content()
                 }
-                content()
             }
         }
     }
 }
 
-/** Tab・Shift+Tab・矢印でフォーカスを動かす向き（ダイアログの外へは出さない）。ほかの所からフォーカスを求めたときと、外したときは止めない。 */
-private val FOCUS_MOVES = setOf(
-    FocusDirection.Next,
-    FocusDirection.Previous,
-    FocusDirection.Up,
-    FocusDirection.Down,
-    FocusDirection.Left,
-    FocusDirection.Right,
-)
+/**
+ * ダイアログの外へフォーカスを出さない。Tab（Next）は [content] の最初の欄（いちばん左上）へ、Shift+Tab（Previous）は最後の欄
+ * （いちばん右下）へ移し、欄が無ければ動かさない。ダイアログの欄は上から並ぶので、Tab の順の最初と最後になる（`requestFocus` は
+ * 上下左右の向きでしか中へ入れない）。矢印でも動かさない。ほかの所からフォーカスを求めたときと、外したときは止めない。
+ */
+private fun FocusEnterExitScope.keepInside(content: FocusRequester) {
+    when (requestedFocusDirection) {
+        FocusDirection.Next -> if (!content.requestFocus(FocusDirection.Down)) cancelFocusChange()
+        FocusDirection.Previous -> if (!content.requestFocus(FocusDirection.Up)) cancelFocusChange()
+        in ARROWS -> cancelFocusChange()
+    }
+}
+
+private val ARROWS = setOf(FocusDirection.Up, FocusDirection.Down, FocusDirection.Left, FocusDirection.Right)
 
 /**
  * ダイアログの下のボタンの並び（`mt-5 flex justify-end gap-2`）。[leading] は左に寄せて置く（Web の `mr-auto`。
