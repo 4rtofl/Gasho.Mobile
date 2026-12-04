@@ -4,8 +4,40 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Web の `apps/web/test/order.test.ts` のうち、セッション（ドロワーの worktree）の並びの分の写し。保存の読み書きは Web にテストが無いので足した。 */
+/** Web の `apps/web/test/order.test.ts` と、`test/token-heatmap.test.tsx` のタイルの並びの例の写し。保存の読み書きは Web にテストが無いので足した。 */
 class OrderTest {
+    private val tiles = listOf("busy", "waiting", "idle", "sent", "sessions", "notifications")
+
+    @Test
+    fun タイルはドラッグするまで既定の並び() {
+        assertEquals(tiles, arrangeTiles(tiles, null))
+        assertEquals(
+            listOf("sessions", "busy", "waiting", "idle", "sent", "notifications"),
+            arrangeTiles(tiles, listOf("sessions", "busy", "waiting", "idle", "sent", "notifications")),
+        )
+    }
+
+    @Test
+    fun 保存した並びに無いタイルは既定で前にあるタイルの後ろに置き_もう無いidは外す() {
+        // "idle" は保存したあとに足したタイル、"old" は無くなったタイル。2 度目の id は 1 つと数える。
+        assertEquals(
+            listOf("notifications", "waiting", "idle", "busy", "sent", "sessions"),
+            arrangeTiles(tiles, listOf("notifications", "waiting", "old", "busy", "sent", "sessions", "busy")),
+        )
+        // 先頭のタイルが無ければ、先頭に置く。
+        assertEquals(listOf("a", "c", "b"), arrangeTiles(listOf("a", "b", "c"), listOf("c", "b")))
+        // タイルが足される前に並びを保存した端末にも、そのタイルを出す。
+        val home = listOf("tokens", "tokenBreakdown", "tokenHeatmap", "operations")
+        assertEquals(listOf("operations", "tokenBreakdown", "tokenHeatmap", "tokens"), arrangeTiles(home, listOf("operations", "tokenBreakdown", "tokens")))
+    }
+
+    @Test
+    fun sameOrder_は_id_を_1_つずつ比べる() {
+        assertEquals(true, sameOrder(listOf("a", "b"), listOf("a", "b")))
+        assertEquals(false, sameOrder(listOf("a", "b"), listOf("b", "a")))
+        assertEquals(false, sameOrder(listOf("a"), listOf("a", "b")))
+    }
+
     @Test
     fun ドラッグした並びは残り_そのあとに始めたものは最後に使った順で先に来る() {
         val byLastUse = listOf("new2", "s3", "new1", "s1", "s2")

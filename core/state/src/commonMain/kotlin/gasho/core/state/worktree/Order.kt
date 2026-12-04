@@ -1,8 +1,8 @@
 package gasho.core.state.worktree
 
-// Web の `apps/web/src/lib/order.ts` の写し（Gasho.Web 26464e6）。ドラッグで並べたドロワーの worktree の並び。
-// Web はブラウザーの localStorage に置き、アプリは同じキーで端末の設定に置く（読み書きは画面の側）。保存した並びが無ければ、
-// 最後に使った順にする。ホームのタイルの並び（`arrangeTiles`）は回 3 で写す。
+// Web の `apps/web/src/lib/order.ts` の写し（Gasho.Web 6eaa88c）。ドラッグで並べたドロワーの worktree の並びと、ホームのタイルの並び。
+// Web はブラウザーの localStorage に置き、アプリは同じキーで端末の設定に置く（`gasho.core.state.prefs`）。保存した並びが無ければ、
+// worktree は最後に使った順、タイルは既定の順にする。
 
 /** ドロワーの worktree をドラッグで並べた並びを保存するキー（Web の `App.tsx` の `WORKTREE_ORDER_KEY`）。中身は worktree の id の JSON の配列。 */
 const val WORKTREE_ORDER_KEY = "gasho.worktreeOrder"
@@ -44,4 +44,23 @@ fun reorderShown(all: List<String>, ids: List<String>): List<String> {
     val shown = ids.toHashSet()
     var next = 0
     return all.map { id -> if (id in shown) ids.getOrNull(next++) ?: id else id }
+}
+
+/** [a] と [b] が、同じ id を同じ順に持つ（Web の `sameOrder`）。 */
+fun sameOrder(a: List<String>, b: List<String>): Boolean = a == b
+
+/**
+ * 保存した並び [saved] にしたタイル（Web の `arrangeTiles`）。保存した並びに無いタイル（あとから Gasho が足したもの）は、
+ * 既定の並び [defaults] でその前にあるタイルのすぐ後ろに置く（前に無ければ先頭）。もうタイルでない id と、2 度目の id は外す。
+ */
+fun arrangeTiles(defaults: List<String>, saved: List<String>?): List<String> {
+    if (saved == null) return defaults.toList()
+    val known = defaults.toHashSet()
+    val result = saved.filter { it in known }.distinct().toMutableList()
+    defaults.forEachIndexed { i, id ->
+        if (id in result) return@forEachIndexed
+        val before = defaults.subList(0, i).lastOrNull { it in result }
+        result.add(if (before == null) 0 else result.indexOf(before) + 1, id)
+    }
+    return result
 }
