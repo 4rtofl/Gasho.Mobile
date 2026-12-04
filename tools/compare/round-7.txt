@@ -1,0 +1,7 @@
+# 回 7: セッションのタブ・メニュー・名前の変更・削除・過去の会話・休止（app/shared/screenshots/session_*.png）と、並べる Web の見本（.reference/web/）。
+session_hibernated 27-session-hibernated
+session_tabs 34-session-tabs
+session_menu 34-session-menu
+session_rename 34-session-rename
+session_remove 34-session-remove
+session_history 35-session-history

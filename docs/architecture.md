@@ -23,7 +23,7 @@ tools/compare       アプリの画面の画像と Web の見本を横に並べ�
 tools/lucide        Web と同じ lucide の絵を Kotlin にするスクリプト
 ```
 
-モジュールは、中身を書く回に作る。空のモジュールを先に並べない。段 3 で `core/*`・`app/*`・`build-logic` と、回 1 の `feature/pair` を作った（`core/testing` には、まず画面のテストの道具を置いた）。段 4 で `core/testing` に `FakeHub` を足し、`integration` を作った。回 3 で、ホームとドロワーが同じ状態の点を描くので `core/ui` を作った。回 5 で `feature/session` を作り、セッションの画面と worktree の画面（回 8）の上に出すタブの行・「Gasho の外で…」の帯・削除を聞くダイアログを `core/ui` に置いた。回 6 で、入力欄の下書き・送信待ち・working server から読んだスキルを `core/state` の `composer` に置いた（`app/shared` の `AppGraph` が持ち、セッションの画面を離れても残す）。シェルの発言の読み方（`Shell.kt`）は、送るときにも使うので `feature/session` から `core/state` へ移した。ほかの `feature/*` は `docs/screens.md` のその回で作る。
+モジュールは、中身を書く回に作る。空のモジュールを先に並べない。段 3 で `core/*`・`app/*`・`build-logic` と、回 1 の `feature/pair` を作った（`core/testing` には、まず画面のテストの道具を置いた）。段 4 で `core/testing` に `FakeHub` を足し、`integration` を作った。回 3 で、ホームとドロワーが同じ状態の点を描くので `core/ui` を作った。回 5 で `feature/session` を作り、セッションの画面と worktree の画面（回 8）の上に出すタブの行・「Gasho の外で…」の帯・削除を聞くダイアログを `core/ui` に置いた。回 6 で、入力欄の下書き・送信待ち・working server から読んだスキルを `core/state` の `composer` に置いた（`app/shared` の `AppGraph` が持ち、セッションの画面を離れても残す）。シェルの発言の読み方（`Shell.kt`）は、送るときにも使うので `feature/session` から `core/state` へ移した。回 7 で、セッションの名前の変更・フォークのダイアログと過去の会話の一覧を、タブの行と一緒に `core/ui` に置いた。セッションのメニューで選んだもののダイアログは、アプリの枠（`app/shared` の `AppFrame`）が出す（フォークで画面が変わっても残すため）。ほかの `feature/*` は `docs/screens.md` のその回で作る。
 
 頼る向きは一方向にする。矢印の先に頼る。
 
@@ -103,7 +103,7 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
 | 端末の保存先 | `core/client` の `androidHostTest`・`iosTest` | 置いた登録を、作り直した保存先から読めるか。Android は Robolectric（CI の Android のジョブ）、iOS は CI のシミュレーターの Keychain（起動したシミュレーターで流す）。理由は `docs/decisions.md` |
 | gasho-hub と通して | `integration` の `test`（手元だけ） | 下を参照 |
 
-- **偽の hub（`core/testing` の `FakeHub`）**: Web の `apps/web/test/hub.ts` と同じく、`GET /api/me` と `/ws/client` の相手をする。`HubConnection` と `AppStore` は本物が動く。テストから `HubToClient` を流し、アプリが送った `ClientToHub` を読み、接続を切ったり開き直したりできる。`AppStore` のテストと、画面を動かすテストで使う。CI で流す。`core/testing` の共通のコードは Compose に頼らない（`core/state` の iOS のテストに Compose を入れないため）。画面のテストの道具はデスクトップ（`jvmMain`）だけに置く。
+- **偽の hub（`core/testing` の `FakeHub`）**: Web の `apps/web/test/hub.ts` と同じく、`GET /api/me` と `/ws/client` の相手をする。`HubConnection` と `AppStore` は本物が動く。テストから `HubToClient` を流し、アプリが送った `ClientToHub` を読み、接続を切ったり開き直したりできる。頼まれたものにすぐ答える `answers` を置くと、画面のテストでも working server の答えを待つ画面（過去の会話の一覧、削除できなかったダイアログ）を描ける（`app/shared` の `captureFrame` の `answer`）。`AppStore` のテストと、画面を動かすテストで使う。CI で流す。`core/testing` の共通のコードは Compose に頼らない（`core/state` の iOS のテストに Compose を入れないため）。画面のテストの道具はデスクトップ（`jvmMain`）だけに置く。
 - **見本のデータ（`core/testing` の `SampleWorld`）**: Web の見本を撮ったときと同じデータ（working server 2 台、作業中・確認待ち・質問・計画・休止・送信待ち・長い名前・オフラインのセッション、通知、メモリ、トークン）。画面のテストは、これを `AppState` にして描く。Web の見本と同じ状態を描けるので、並べて見比べられる。
 - **公開済みの gasho-hub を相手にするテスト（`integration`）**: Gasho.Web の E2E と同じく、npm の `@4rtofl/gasho-hub`・`@4rtofl/gasho-daemon`（GitHub Packages）を `integration/build/` に入れ、一時フォルダーと空いたポートで起動する。最初は、本物の gasho-hub と gasho-daemon を起動し、登録してから `snapshot` が届くまでを見る 1 本だけにする。Gasho.Web の E2E の偽の gasho-daemon（`e2e/harness/fake-daemon.ts`）が要る場面が出たら、そのときに Kotlin に写す。GitHub Packages を読むトークンが要るので、CI では流さず（CI は `FakeHub` で確かめる）、手元で `./gradlew :integration:test -Pgasho.integration=true` で流す（`installGasho` が `~/.npmrc` の設定で npm から入れる。版は Gasho.Web の E2E の `PINNED_VERSIONS` と同じ）。`integration` は、デスクトップだけで動くので、Kotlin Multiplatform にせず `kotlin.jvm` で作る。HOME・XDG のフォルダーとポートはテストのものにし、シェルの `GASHO_*`・`CLAUDE*` を渡さないので、常用の Gasho（7740・7741）と Claude Code には触らない。gh・npm・claude は、要る呼び出しにだけ答える偽物（シェルのスクリプト）にする。
 
@@ -141,7 +141,7 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
 - **並べ替え**: `ReorderableColumn`（Web の `lib/sortable.ts` の `useSortable` の `mode: "list"`）。つまみ（`dragHandle`）を押して動かすと、行が指の下についていき、ほかの行がよける。入れ替わる位置・間隔・一覧の端での自動スクロール・離したあとの読み上げは Web と同じ値にする。読み上げでは、行の「上に移す」「下に移す」の操作（`moveActions`）で動かす。動かしているあいだは、行を組み立てる順を変えずに、置く場所だけを変える（子の並びの中で部品が移ると、指の操作が取り消されるため）。
   - ばね・動かし始める距離・入れ替える間隔・端での自動スクロールの値と、読み上げの文は `Sortable` に置き、ホームのタイルの格子（`feature/home` の `BentoGrid`。Web の `mode: "grid"`）も同じものを使う。格子は 1 画面だけで使うので `feature/home` に置く。
 - **動きを減らす設定**: `GashoTheme.reduceMotion`。部品は、これが true のとき、Web が `prefers-reduced-motion` で止める動きを止める。画面のテストは、Web の見本（動きを止めて撮った）と同じにするため true で描く。
-- **入力欄**: `TextField`（`TextFieldState` で持つ。Web の `<label>` の文を読み上げの名前にする）。
+- **入力欄**: `TextField`（`TextFieldState` で持つ。Web の `<label>` の文を読み上げの名前にする）。上に小さい見出しを付けるときは `Field`（Web の `<label className="block space-y-1.5">`。見出しは label の行の字の下の線にそろい、入力欄はすぐ下に来る）。
 - **絵**: `Icon` に `Lucide` の絵を渡す（`docs/decisions.md` の「絵」）。
 - **箇条書き**: `BulletItem`（`list-disc` の点の大きさと位置は、Web の見本を測った値）。
 

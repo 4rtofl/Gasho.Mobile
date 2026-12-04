@@ -7,12 +7,20 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import gasho.app.AppGraph
+import gasho.core.protocol.CommandResult
+import gasho.core.protocol.SessionCommand
+import gasho.core.protocol.SessionInfo
 import gasho.core.state.AppState
 import gasho.core.state.SessionKey
 import gasho.core.state.TranscriptState
@@ -34,11 +42,17 @@ private const val WEB_NOW_2 = 1_796_316_780_000L
 private const val SECOND = 1_000L
 
 /**
+ * 34 の見本を撮った worker の `NOW`。この worker は、前のテストで発言を 41 個作っていた（会話の時刻が 01:43）。「最終更新 45 分前」に
+ * なるのは、撮った 01:49:33 との差が 30 秒より短いときなので、01:49:03〜01:49:33 のどれか（どれでも同じ画面になる）。
+ */
+private const val WEB_NOW_3 = WEB_NOW + 60 * SECOND
+
+/**
  * 回 5・6 のセッションの画面を、Web の見本と同じ状態で描く（docs/screens.md の「5. セッション（1）」「6. セッション（2）」）。
  * 見本: 20-session-busy（と -top・-scroll-1〜4）、21-session-header、23-session-usage、24-session-permission、25-session-question、
- * 26-session-plan、28-session-queued、28-session-long、29-session-empty、30-session-loading、30-session-error、31-session-offline、
- * 32-session-reconnecting、33-composer-typed・-model・-effort・-slash。Web は開いたセッションの通知を読むので、そのセッションの
- * 通知は既読にする。
+ * 26-session-plan、27-session-hibernated、28-session-queued、28-session-long、29-session-empty、30-session-loading、30-session-error、
+ * 31-session-offline、32-session-reconnecting、33-composer-typed・-model・-effort・-slash、34-session-tabs・-menu・-rename・-remove、
+ * 35-session-history（回 7）。Web は開いたセッションの通知を読むので、そのセッションの通知は既読にする。
  */
 @OptIn(ExperimentalTestApi::class)
 class SessionScreenshotTest {
@@ -57,11 +71,12 @@ class SessionScreenshotTest {
         connected: Boolean = true,
         change: (AppState) -> AppState = { it },
         prepare: (AppGraph) -> Unit = {},
+        answer: ((SessionCommand) -> CommandResult?)? = null,
         before: ComposeUiTest.() -> Unit = {},
     ) {
         val world = SampleWorld.appState(now, offline = offline, connected = connected, readSessions = setOf(id), transcriptsFrom = from)
         val state = world.copy(usage = world.usage.mapValues { (_, u) -> u.copy(usage = u.usage?.copy(at = clock)) })
-        captureFrame(name, change(state), start = Route.Session(machine, id), clock = clock, prepare = prepare, before = before)
+        captureFrame(name, change(state), start = Route.Session(machine, id), clock = clock, prepare = prepare, answer = answer, before = before)
     }
 
     /** 作業中のセッション。見本の 20-session-busy は、撮る前に同じ worker で発言を 81 個作っていた。 */
@@ -107,6 +122,20 @@ class SessionScreenshotTest {
 
     @Test
     fun 計画の承認() = shot("session_plan", Ids.PLAN, WEB_NOW + 52 * SECOND, from = 321)
+
+    /** 休止しているだけなら、入力欄の上に何も出さない（入力すると戻る）。 */
+    @Test
+    fun 休止中() = shot("session_hibernated", Ids.HIBERNATED, WEB_NOW + 55 * SECOND, from = 361)
+
+    /** Web の見本は無い。戻れなかった理由の長いパスを、行の端で折り返す（Gasho.Web 548c86f の e2e と同じ文）。 */
+    @Test
+    fun 休止から戻れなかった() = shot(
+        "session_hibernation_failed",
+        Ids.HIBERNATED,
+        WEB_NOW + 55 * SECOND,
+        from = 361,
+        change = { withSession(it, Ids.HIBERNATED) { s -> s.copy(resumeError = "ENOENT: no such file or directory, open '$LONG_PATH/session.jsonl'") } },
+    )
 
     /** セッションで 1 件が送信待ち（作業が終わったら送る）。 */
     @Test
@@ -155,6 +184,65 @@ class SessionScreenshotTest {
         waitForIdle()
     }
 
+    /** 34 の見本と同じく、ヘッダーを開いてから、タブを操作する。 */
+    private fun tabs(name: String, at: Long, answer: ((SessionCommand) -> CommandResult?)? = null, then: ComposeUiTest.() -> Unit = {}) =
+        shot(name, Ids.IDLE, WEB_NOW_3 + at, from = 41, now = WEB_NOW_3, answer = answer) {
+            onNode(hasContentDescription("ヘッダーを表示")).performClick()
+            waitForIdle()
+            then()
+        }
+
+    @Test
+    fun セッションのタブ() = tabs("session_tabs", 23 * SECOND)
+
+    /** Web の見本はタブの真ん中を右クリックする。アプリは長押し。 */
+    @Test
+    fun セッションのメニュー() = tabs("session_menu", 24 * SECOND) { openTabMenu() }
+
+    @Test
+    fun セッションの名前の変更() = tabs("session_rename", 25 * SECOND) { pickInTabMenu("名前を変更…") }
+
+    @Test
+    fun セッションの削除() = tabs("session_remove", 26 * SECOND) { pickInTabMenu("削除…") }
+
+    /** Web の見本は無い。 */
+    @Test
+    fun フォーク() = tabs("session_fork", 26 * SECOND) { pickInTabMenu("フォーク…") }
+
+    /** Web の見本は無い。削除できなかった理由の長いパスを、ダイアログの端で折り返す（Gasho.Web c59fe76 の e2e と同じ文）。 */
+    @Test
+    fun セッションを削除できなかった() = tabs(
+        "session_remove_error",
+        26 * SECOND,
+        answer = { c -> if (c is SessionCommand.SessionRemove) CommandResult(ok = false, error = "EACCES: permission denied, open '$LONG_PATH/session.jsonl'") else null },
+    ) {
+        pickInTabMenu("削除…")
+        onNodeWithText("削除する").performClick()
+        waitUntil(timeoutMillis = 5_000) { shows(LONG_PATH) }
+    }
+
+    /** 35 の見本の worker は、前のテストで発言を 121 個作っていた（見本では、会話はまだ出ていない）。 */
+    private fun history(name: String, result: CommandResult, shown: String) =
+        shot(
+            name,
+            Ids.IDLE,
+            WEB_NOW_2 + 34 * SECOND,
+            from = 121,
+            now = WEB_NOW_2,
+            answer = { c -> if (c is SessionCommand.SessionHistory) result else null },
+        ) {
+            onNode(hasContentDescription("過去の会話")).performClick()
+            waitUntil(timeoutMillis = 5_000) { shows(shown) }
+        }
+
+    @Test
+    fun 過去の会話() = history("session_history", CommandResult(ok = true, history = SampleWorld.history(WEB_NOW_2)), "ログインの API を決める")
+
+    /** Web の見本は無い。読み込めなかった理由の長いパスを、一覧の枠の端で折り返す（Gasho.Web 60a3f3e の e2e と同じ文）。 */
+    @Test
+    fun 過去の会話を読み込めなかった() =
+        history("session_history_error", CommandResult(ok = false, error = "EACCES: permission denied, scandir '$LONG_PATH'"), LONG_PATH)
+
     @Test
     fun 空の会話() = shot("session_empty", Ids.EMPTY, WEB_NOW + 63 * SECOND)
 
@@ -190,6 +278,26 @@ class SessionScreenshotTest {
 
 private fun withTranscript(state: AppState, id: String, transcript: TranscriptState): AppState =
     state.copy(transcripts = state.transcripts + (SessionKey(MAC, id) to transcript))
+
+private fun withSession(state: AppState, id: String, change: (SessionInfo) -> SessionInfo): AppState =
+    state.copy(machines = state.machines.map { m -> if (m.id != MAC) m else m.copy(sessions = m.sessions.map { if (it.sessionId == id) change(it) else it }) })
+
+/** 開いているセッションのタブを長押しして、メニューを開く。 */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.openTabMenu() {
+    onNode(isSelected() and hasText("一覧の並べ順", substring = true)).performTouchInput { longClick() }
+    waitForIdle()
+}
+
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.pickInTabMenu(item: String) {
+    openTabMenu()
+    onNodeWithText(item).performClick()
+    waitForIdle()
+}
+
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.shows(text: String): Boolean = onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
 
 /** 会話の一覧。 */
 @OptIn(ExperimentalTestApi::class)

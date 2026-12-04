@@ -3,17 +3,21 @@ package gasho.app.frame
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -25,6 +29,8 @@ import gasho.core.client.MemoryRegistrationStore
 import gasho.core.client.Registration
 import gasho.core.protocol.ClientToHub
 import gasho.core.protocol.CommandResult
+import gasho.core.protocol.HubToClient
+import gasho.core.protocol.MachineInfo
 import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.WorktreeChanges
 import gasho.core.state.AppStore
@@ -39,6 +45,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -196,6 +203,104 @@ class AppFrameTest {
         assertTrue(!shows("ブランチは消せませんでした。"))
     }
 
+    /** セッションの画面から、スマホの大きさで動かす。 */
+    private fun withSession(id: String, test: ComposeUiTest.(AppGraph) -> Unit) =
+        runFrame(hub, back, Route.Session(SampleWorld.MAC_STUDIO, id), phone = true, test = test)
+
+    /** 開いているセッションのタブ（[name]）を長押しして、メニューを開く。 */
+    private fun ComposeUiTest.openTabMenu(name: String) {
+        onNode(isSelected() and hasText(name)).performTouchInput { longClick() }
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.showsPart(text: String): Boolean = onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun ComposeUiTest.sentCommand(match: (SessionCommand) -> Boolean): ClientToHub.Command? =
+        runOnUiThread { hub.commands().lastOrNull { match(it.command) } }
+
+    @Test
+    fun セッションの名前は_前後の空白を除いて送り_知らせがあれば閉じずに出す() = withSession(SampleWorld.Ids.IDLE) {
+        openTabMenu("#38 一覧の並べ順")
+        onNodeWithText("名前を変更…").performClick()
+        waitForIdle()
+        onNodeWithText("変更する").assertIsNotEnabled()
+        onNodeWithContentDescription("名前").performTextReplacement("  並べ順の修正  ")
+        onNodeWithText("変更する").performClick()
+        waitUntil(timeoutMillis = 5_000) { shows("変更しています…") }
+        val sent = assertNotNull(sentCommand { it is SessionCommand.SessionRename })
+        assertEquals(SessionCommand.SessionRename(SampleWorld.Ids.IDLE, "並べ順の修正"), sent.command)
+
+        runOnUiThread { hub.answer(CommandResult(ok = true, warning = "Claude Code には、作業が終わってから伝えます。"), sent) }
+        waitUntil(timeoutMillis = 5_000) { shows("名前を変えました。") }
+        assertTrue(shows("Claude Code には、作業が終わってから伝えます。"))
+        onNodeWithText("閉じる").performClick()
+        waitForIdle()
+        assertTrue(!shows("名前を変えました。"))
+    }
+
+    @Test
+    fun フォークは_のフォークの名前で始め_始まったら新しいセッションを開いて閉じる() = withSession(SampleWorld.Ids.IDLE) { graph ->
+        openTabMenu("#38 一覧の並べ順")
+        onNodeWithText("フォーク…").performClick()
+        waitForIdle()
+        onNodeWithContentDescription("新しいセッションの名前").assert(hasText("#38 一覧の並べ順 のフォーク"))
+        onNodeWithText("フォークする").performClick()
+        waitUntil(timeoutMillis = 5_000) { shows("起動しています…") }
+        val first = assertNotNull(sentCommand { it is SessionCommand.SessionFork })
+        assertEquals(SessionCommand.SessionFork(SampleWorld.Ids.IDLE, "#38 一覧の並べ順 のフォーク"), first.command)
+        runOnUiThread { hub.answer(CommandResult(ok = false), first) }
+        waitUntil(timeoutMillis = 5_000) { shows("フォークできませんでした。") }
+
+        onNodeWithText("フォークする").performClick()
+        waitUntil(timeoutMillis = 5_000) { sentCommand { it is SessionCommand.SessionFork } != first }
+        runOnUiThread { hub.answer(CommandResult(ok = true, sessionId = "forked"), sentCommand { it is SessionCommand.SessionFork }) }
+        waitUntil(timeoutMillis = 5_000) { !shows("フォークする") }
+        assertEquals(Route.Session(SampleWorld.MAC_STUDIO, "forked"), graph.navigator.current)
+    }
+
+    @Test
+    fun セッションを始められない_working_server_では_フォークを押せない() = withSession(SampleWorld.Ids.IDLE) { graph ->
+        runOnUiThread { hub.say(macStudioChanged { it.copy(canLaunch = false) }) }
+        waitUntil(timeoutMillis = 5_000) { runOnUiThread { graph.store.state.value.machines.first { it.id == SampleWorld.MAC_STUDIO }.canLaunch == false } }
+        openTabMenu("#38 一覧の並べ順")
+        onNodeWithText("名前を変更…").assertIsEnabled()
+        onNodeWithText("フォーク…").assertIsNotEnabled()
+    }
+
+    /** Gasho.Web b324e26 の写し。 */
+    @Test
+    fun 過去の会話の一覧は_開いているあいだにつながり直したら読み直す() = withSession(SampleWorld.Ids.IDLE) { graph ->
+        runOnUiThread { hub.drop() }
+        waitUntil(timeoutMillis = 5_000) { runOnUiThread { !graph.store.state.value.connected } }
+        onNodeWithContentDescription("過去の会話").performClick()
+        waitUntil(timeoutMillis = 5_000) { shows("Gasho サーバーにつながっていません。") }
+
+        waitUntil(timeoutMillis = 10_000) { runOnUiThread { hub.sockets.size == 2 && hub.socket != null } }
+        runOnUiThread { hub.say(SampleWorld.snapshot(NOW, offline = true)) }
+        waitUntil(timeoutMillis = 5_000) { shows("読み込んでいます…") }
+        assertTrue(!shows("Gasho サーバーにつながっていません。"))
+        runOnUiThread { hub.answer(CommandResult(ok = true, history = SampleWorld.history(NOW)), sentCommand { it is SessionCommand.SessionHistory }) }
+        waitUntil(timeoutMillis = 5_000) { shows("ログインの API を決める") }
+    }
+
+    @Test
+    fun 休止から戻れなかったら_もう一度再開を送り_失敗の理由は休止の状態が変わるまで出す() = withSession(SampleWorld.Ids.HIBERNATED) {
+        fun failed(error: String) = macStudioChanged { m ->
+            m.copy(sessions = m.sessions.map { if (it.sessionId == SampleWorld.Ids.HIBERNATED) it.copy(resumeError = error) else it })
+        }
+        runOnUiThread { hub.say(failed("ENOENT")) }
+        waitUntil(timeoutMillis = 5_000) { showsPart("再開できませんでした：ENOENT") }
+        onNodeWithText("もう一度再開").performClick()
+        waitUntil(timeoutMillis = 5_000) { sentCommand { it == SessionCommand.SessionWake(SampleWorld.Ids.HIBERNATED) } != null }
+        runOnUiThread { hub.answer(CommandResult(ok = false, error = "まだ戻れません。"), sentCommand { it is SessionCommand.SessionWake }) }
+        waitUntil(timeoutMillis = 5_000) { shows("まだ戻れません。") }
+
+        // 頼んだあとに、別の理由で戻れなかった: 頼んで来た失敗の代わりに、こちらを出す。
+        runOnUiThread { hub.say(failed("EACCES")) }
+        waitUntil(timeoutMillis = 5_000) { showsPart("再開できませんでした：EACCES") }
+        assertTrue(!shows("まだ戻れません。"))
+    }
+
     @Test
     fun 外を押しても削除のダイアログは閉じず_キャンセルで閉じる() = withFrame {
         openRowMenu()
@@ -268,3 +373,10 @@ class AppFrameTest {
         assertTrue(drawerOpen())
     }
 }
+
+/** 見本の一覧（[runFrame] が最初に送るもの）の mac-studio を、[change] で変えたもの。 */
+private fun macStudioChanged(change: (MachineInfo) -> MachineInfo): HubToClient.Snapshot {
+    val snapshot = SampleWorld.snapshot(NOW, offline = true)
+    return snapshot.copy(machines = snapshot.machines.map { if (it.id == SampleWorld.MAC_STUDIO) change(it) else it })
+}
+

@@ -62,6 +62,12 @@ class FakeHub(val server: GashoServer = GashoServer.parse("http://hub.test:7740"
     /** アプリが送ったもの（どの WebSocket でも、送った順）。 */
     val sent: MutableList<ClientToHub> = mutableListOf()
 
+    /**
+     * 頼まれたものに、送られたときにすぐ答える（[answer] と同じ形で）。null を返したものには答えない。答えを待つ場所は
+     * 送る前にできているので、すぐ答えても取りこぼさない。
+     */
+    var answers: ((ClientToHub) -> CommandResult?)? = null
+
     /** アプリが送った、working server への操作。 */
     fun commands(): List<ClientToHub.Command> = sent.filterIsInstance<ClientToHub.Command>()
 
@@ -201,6 +207,7 @@ class FakeHub(val server: GashoServer = GashoServer.parse("http://hub.test:7740"
             val message = GashoJson.decodeFromString(ClientToHub.serializer(), text)
             received += message
             sent += message
+            answers?.invoke(message)?.let { answer(it, message) }
             return true
         }
 

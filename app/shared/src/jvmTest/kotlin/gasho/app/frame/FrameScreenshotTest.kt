@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import gasho.core.protocol.CommandResult
+import gasho.core.protocol.SessionCommand
 import gasho.core.state.AppState
 import gasho.core.state.route.DevicesSection
 import gasho.core.state.route.Route
@@ -67,6 +69,22 @@ class FrameScreenshotTest {
         onNodeWithText("削除…").performClick()
     }
 
+    /**
+     * Web の見本は無い。削除できなかった理由の長いパスを、ダイアログの端で折り返す（Gasho.Web c59fe76 の e2e と同じ文。回 2 で作った
+     * ダイアログを回 7 で確かめた）。
+     */
+    @Test
+    fun worktree_を削除できなかった() = frame(
+        "worktree_remove_error",
+        SampleWorld.appState(NOW),
+        answer = { c -> if (c is SessionCommand.WorktreeRemove) CommandResult(ok = false, error = "EACCES: permission denied, rmdir '$LONG_PATH'") else null },
+    ) {
+        openRowMenu()
+        onNodeWithText("削除…").performClick()
+        onNodeWithText("削除する").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText(LONG_PATH, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     @Test
     fun 入れ子() = frame("drawer_nested", nested(SampleWorld.appState(NOW))) { openDrawer() }
 
@@ -76,8 +94,13 @@ class FrameScreenshotTest {
         onNodeWithContentDescription("の下を畳む", substring = true).performClick()
     }
 
-    private fun frame(name: String, state: AppState, start: Route = Route.Home, before: ComposeUiTest.() -> Unit = {}) =
-        captureFrame(name, state, start, before = before)
+    private fun frame(
+        name: String,
+        state: AppState,
+        start: Route = Route.Home,
+        answer: ((SessionCommand) -> CommandResult?)? = null,
+        before: ComposeUiTest.() -> Unit = {},
+    ) = captureFrame(name, state, start, answer = answer, before = before)
 }
 
 @OptIn(ExperimentalTestApi::class)
