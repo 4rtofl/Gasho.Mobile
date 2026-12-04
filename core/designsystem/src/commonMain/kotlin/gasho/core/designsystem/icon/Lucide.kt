@@ -181,6 +181,14 @@ object Lucide {
         }
     }
 
+    /** `copy` */
+    val Copy: ImageVector by lazy {
+        lucide("Copy") {
+            path("M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z")
+            path("M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2")
+        }
+    }
+
     /** `cpu` */
     val Cpu: ImageVector by lazy {
         lucide("Cpu") {
@@ -498,6 +506,14 @@ object Lucide {
         }
     }
 
+    /** `laptop` */
+    val Laptop: ImageVector by lazy {
+        lucide("Laptop") {
+            path("M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z")
+            path("M20.054 15.987H3.946")
+        }
+    }
+
     /** `layers` */
     val Layers: ImageVector by lazy {
         lucide("Layers") {
@@ -557,6 +573,15 @@ object Lucide {
             path("M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719")
             path("M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5")
             path("M12 17h.01")
+        }
+    }
+
+    /** `monitor` */
+    val Monitor: ImageVector by lazy {
+        lucide("Monitor") {
+            path("M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z")
+            path("M8 21L16 21")
+            path("M12 17L12 21")
         }
     }
 

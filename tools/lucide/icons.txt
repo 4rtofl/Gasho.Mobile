@@ -1,5 +1,5 @@
 # アプリで使う lucide の絵（Web と同じ名前）。足したら python3 -I tools/lucide/generate.py を流す。
-# Web の名前が lucide-react の別名のときは、元の名前を書く（Home → house、Trash2 → trash、AlertCircle → circle-exclamation-point、CheckCircle2 → circle-check、AlertTriangle → triangle-exclamation-point、History → rotate-ccw-clock、ShieldAlert → shield-exclamation-point、MessageCircleQuestion → message-circle-question-mark、WrapText → text-wrap）。
+# Web の名前が lucide-react の別名のときは、元の名前を書く（Home → house、Trash2 → trash、AlertCircle → circle-exclamation-point、CheckCircle2 → circle-check、AlertTriangle → triangle-exclamation-point、History → rotate-ccw-clock、ShieldAlert → shield-exclamation-point、MessageCircleQuestion → message-circle-question-mark、WrapText → text-wrap、ArrowUpCircle → circle-arrow-up）。
 # `名前@太さ` は、Web が strokeWidth を変えて使う絵（Lucide.<名前>Stroke<太さ> になる）。
 arrow-down
 arrow-left
@@ -21,6 +21,7 @@ circle-stop
 clipboard-list
 cloud
 code
+copy
 cpu
 download
 external-link
@@ -53,12 +54,14 @@ image
 image-off
 info
 key-round
+laptop
 layers
 list-filter
 list-restart
 loader-circle
 memory-stick
 message-circle-question-mark
+monitor
 moon
 panel-left
 panel-top-close
