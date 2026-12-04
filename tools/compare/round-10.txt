@@ -1,0 +1,20 @@
+# 回 10: ファイルとブランチのグラフのパネル（app/shared/screenshots/files*.png・file_*.png・graph*.png・panel_missing.png）と、並べる Web の見本（.reference/web/）。
+# 中のフォルダー・読み込む前・新しいファイル・大きすぎる・テキストでない・編集・保存できなかった・リポジトリのタブなどは Web の見本が無いので、同じパネルの見本と並べる。
+files 40-files
+files_src 40-files
+files_new 40-files
+files_loading 40-files
+file_code 41-file-code
+file_code_nowrap 41-file-code
+file_editing 41-file-code
+file_dirty 41-file-code
+file_conflict 41-file-code
+file_too_large 41-file-code
+file_binary 41-file-code
+file_markdown 41-file-markdown
+file_markdown_source 41-file-markdown
+file_image 41-file-image
+graph 42-graph
+graph_branches_closed 42-graph
+graph_repos 42-graph
+panel_missing 42-graph

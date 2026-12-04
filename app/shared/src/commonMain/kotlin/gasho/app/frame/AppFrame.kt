@@ -26,12 +26,15 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import gasho.app.AppGraph
 import gasho.core.designsystem.GashoTheme
+import gasho.core.designsystem.component.LocalPanelBar
+import gasho.core.designsystem.component.PanelBar
 import gasho.core.designsystem.Space
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.markdown.LocalChatScale
 import gasho.core.state.AppState
 import gasho.core.state.prefs.CHAT_TEXT_DEFAULT
 import gasho.core.state.route.Route
+import gasho.core.state.route.SessionPanel
 import gasho.core.state.worktree.LaunchInitial
 import gasho.core.state.worktree.SessionAction
 import gasho.core.state.worktree.SessionActionRequest
@@ -114,7 +117,10 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
     // セッションのある worktree と、worktree を始めたフォルダーを覚える（セッションが無くなっても、一覧に残す）。
     LaunchedEffect(state.machines) { graph.worktreeList.rememberFrom(state.machines) }
     // /clear のあと、セッションは新しい id で続く: 入力欄の中身と送った発言も移す（画面に出ていないセッションも、画面が移る前に）。
-    LaunchedEffect(state.machines) { graph.composer.moveDrafts(state.machines) }
+    LaunchedEffect(state.machines) {
+        graph.composer.moveDrafts(state.machines)
+        graph.fileDrafts.moveDrafts(state.machines)
+    }
     // /clear のあと、セッションは新しい id で続く: その画面（と横のパネル）も移る。
     val movedTo = (route as? Route.Session)?.let { r -> movedSession(state.machines.firstOrNull { it.id == r.machine }, r.sessionId)?.sessionId }
     LaunchedEffect(route, movedTo) {
@@ -132,40 +138,44 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
         onBackCompleted = { navigator.back() },
     )
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
-    ) {
-        notice?.let { NoticeBanner(it, onClose = { graph.notice.value = null }) }
-        val title = topBarTitle(state, route)
-        TopBar(
-            title = title,
-            connected = state.connected,
-            onOpenDrawer = {
-                held = shownOrder(state, saved, null)
-                drawerOpen = true
-            },
-            headerShown = headerShown.takeIf { title is TopBarTitle.Session },
-            onToggleHeader = { graph.sessionHeaderShown.value = !headerShown },
-        )
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            CompositionLocalProvider(LocalChatScale provides chatSize / CHAT_TEXT_DEFAULT.toFloat()) {
-                when (route) {
-                    Route.Home -> Home(graph, state)
-                    // パネル（ブランチのグラフ・ファイル）は、回 9・10 で作る（docs/screens.md）。
-                    is Route.Session -> if (route.panel == null) {
-                        Session(graph, state, route, onAction = { sessionAction = it }, onAskTrust = { launchFor = it })
-                    } else {
-                        PendingScreen(route, state)
+    // パネルの見出しは、パネルが置き、上のバーが出す（Web の `PanelBarContext`）。
+    val panelBar = remember { PanelBar() }
+    CompositionLocalProvider(LocalPanelBar provides panelBar) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+        ) {
+            notice?.let { NoticeBanner(it, onClose = { graph.notice.value = null }) }
+            val title = topBarTitle(state, route)
+            TopBar(
+                title = title,
+                connected = state.connected,
+                onOpenDrawer = {
+                    held = shownOrder(state, saved, null)
+                    drawerOpen = true
+                },
+                headerShown = headerShown.takeIf { title is TopBarTitle.Session },
+                onToggleHeader = { graph.sessionHeaderShown.value = !headerShown },
+            )
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                CompositionLocalProvider(LocalChatScale provides chatSize / CHAT_TEXT_DEFAULT.toFloat()) {
+                    when (route) {
+                        Route.Home -> Home(graph, state)
+                        // パネルは、セッションの画面の代わりに出す。プラグインのパネルは、回 12 で作る（docs/screens.md）。
+                        is Route.Session -> when (val panel = route.panel) {
+                            null -> Session(graph, state, route, onAction = { sessionAction = it }, onAskTrust = { launchFor = it })
+                            is SessionPanel.Plugin -> PendingScreen(route, state)
+                            else -> Panel(graph, state, route, panel)
+                        }
+                        // プラグインの画面は、回 12 で作る（docs/screens.md）。
+                        is Route.Worktree -> if (route.view == null) {
+                            Worktree(graph, state, route, onAction = { sessionAction = it }, onAskTrust = { launchFor = it })
+                        } else {
+                            PendingScreen(route, state)
+                        }
+                        else -> PendingScreen(route, state)
                     }
-                    // プラグインの画面は、回 12 で作る（docs/screens.md）。
-                    is Route.Worktree -> if (route.view == null) {
-                        Worktree(graph, state, route, onAction = { sessionAction = it }, onAskTrust = { launchFor = it })
-                    } else {
-                        PendingScreen(route, state)
-                    }
-                    else -> PendingScreen(route, state)
                 }
             }
         }
@@ -330,6 +340,7 @@ private fun WorktreeActionDialog(graph: AppGraph, action: WorktreeAction, onClos
 /** 上のバーの真ん中: パネルならその見出し、Gasho が出すセッションならその名前、ほかはロゴ（Web の `<header>`）。 */
 private fun topBarTitle(state: AppState, route: Route): TopBarTitle {
     if (route !is Route.Session) return TopBarTitle.Brand
+    if (route.panel is SessionPanel.Plugin) return TopBarTitle.Brand
     if (route.panel != null) return TopBarTitle.Panel
     val machine = state.machines.firstOrNull { it.id == route.machine }
     val session = machine?.sessions?.firstOrNull { it.sessionId == route.sessionId }

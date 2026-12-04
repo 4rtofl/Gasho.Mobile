@@ -31,8 +31,10 @@ import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Size
 import gasho.core.designsystem.Space
 import gasho.core.designsystem.component.IconButton
+import gasho.core.designsystem.component.LocalPanelBar
 import gasho.core.designsystem.component.LogoGlyph
 import gasho.core.designsystem.component.MorphingIcon
+import gasho.core.designsystem.component.PanelBarContent
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.icon.Lucide
@@ -52,7 +54,7 @@ internal sealed interface TopBarTitle {
      */
     data class Session(val label: String, val status: SessionStatus?, val hibernation: Hibernation?) : TopBarTitle
 
-    /** パネル（ファイル・ブランチのグラフ）の見出し。パネルを作る回 10 で中身を足す。 */
+    /** パネル（ファイル・ブランチのグラフ）の見出し。パネルが [LocalPanelBar] に置いたものを出す。 */
     data object Panel : TopBarTitle
 }
 
@@ -103,7 +105,10 @@ internal fun TopBar(
                         Text("オフライン", style = GashoTheme.type.xs, color = GashoTheme.colors.mutedForeground, maxLines = 1)
                     }
                 }
-                TopBarTitle.Panel -> Box(Modifier.layoutId(TopBarPart.Fill))
+                TopBarTitle.Panel -> {
+                    val heading = LocalPanelBar.current.heading
+                    if (heading != null) PanelBarContent(heading, Modifier.layoutId(TopBarPart.Fill)) else Box(Modifier.layoutId(TopBarPart.Fill))
+                }
             }
             if (!connected) {
                 Text("再接続中…", Modifier.layoutId(TopBarPart.Right), style = GashoTheme.type.xs, color = GashoTheme.tailwind.red400, maxLines = 1)

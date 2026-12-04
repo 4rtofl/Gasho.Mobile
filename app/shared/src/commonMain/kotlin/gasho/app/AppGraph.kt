@@ -6,11 +6,13 @@ import gasho.core.client.RegistrationStore
 import gasho.core.client.gashoHttpClient
 import gasho.core.state.AppStore
 import gasho.core.state.composer.Composer
+import gasho.core.state.files.FileDrafts
 import gasho.core.state.prefs.BackgroundListPrefs
 import gasho.core.state.prefs.ChatTextPrefs
 import gasho.core.state.prefs.DevicePrefs
 import gasho.core.state.prefs.HomeTilePrefs
 import gasho.core.state.prefs.OutsideDismissedPrefs
+import gasho.core.state.prefs.PanelPrefs
 import gasho.core.state.prefs.WorktreeListPrefs
 import gasho.core.state.route.Navigator
 import kotlinx.coroutines.CoroutineScope
@@ -46,8 +48,14 @@ class AppGraph(
     /** 入力欄の上の「バックグラウンドで実行中」の一覧を出すか。 */
     val backgroundList = BackgroundListPrefs(prefs)
 
+    /** ファイルのパネルで選んだ折り返しと出し方、ブランチのグラフのブランチの一覧を開くか。 */
+    val panels = PanelPrefs(prefs)
+
     /** セッションごとの入力欄の中身と、ここから送った発言。送る処理は、画面を離れても続く。 */
     val composer = Composer(store)
+
+    /** ファイルのパネルで書いているファイル。ほかの画面へ行っても残す。 */
+    val fileDrafts = FileDrafts()
 
     /**
      * セッションの画面のヘッダーを出しているか。スマホでは保存せず、セッションの画面を開くたびに閉じる（Web の

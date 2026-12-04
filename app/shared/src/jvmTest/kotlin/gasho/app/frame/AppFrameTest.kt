@@ -30,12 +30,15 @@ import gasho.core.client.MemoryRegistrationStore
 import gasho.core.client.Registration
 import gasho.core.protocol.ClientToHub
 import gasho.core.protocol.CommandResult
+import gasho.core.protocol.FileContent
+import gasho.core.protocol.FileStamp
 import gasho.core.protocol.HubToClient
 import gasho.core.protocol.MachineInfo
 import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.WorktreeChanges
 import gasho.core.state.AppStore
 import gasho.core.state.route.Route
+import gasho.core.state.route.SessionPanel
 import gasho.core.state.worktree.RememberedWorktree
 import gasho.core.testing.BackInput
 import gasho.core.testing.FakeHub
@@ -463,6 +466,47 @@ class AppFrameTest {
         waitForIdle()
         assertTrue(shows("fix/38-sort-order"))
         assertTrue(!shows("ml · ubuntu-gpu"), "ubuntu-gpu の ml の行を出さない")
+    }
+
+    /** 作業中のセッションのパネル [panel] を、スマホの大きさで開く。 */
+    private fun withPanel(panel: SessionPanel, test: ComposeUiTest.(AppGraph) -> Unit) =
+        runFrame(hub, back, Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY, panel), phone = true, test = test)
+
+    @Test
+    fun 新しいファイルは空で作ってから開き_書いたものを作った版の上に保存する() = withPanel(SessionPanel.Files(null)) { graph ->
+        onNodeWithText("新しいファイル").performClick()
+        waitForIdle()
+        onNodeWithContentDescription("新しいファイルの名前（このフォルダーに作ります）").performTextInput("memo.md")
+        onNodeWithText("作る").performClick()
+        val create = waitSent { it is SessionCommand.FileWrite }
+        assertEquals(SessionCommand.FileWrite(SampleWorld.Ids.BUSY, "memo.md", "", create = true), create.command)
+        runOnUiThread { hub.answer(CommandResult(ok = true, written = FileStamp(hash = "h1", size = 0, mtime = NOW)), create) }
+        waitUntil(timeoutMillis = 5_000) { shows("保存") }
+        assertEquals(Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY, SessionPanel.File("memo.md")), graph.navigator.current)
+
+        onNodeWithContentDescription("ファイルの内容").performTextInput("# メモ\n")
+        onNodeWithText("保存").performClick()
+        val save = waitSent(after = create) { it is SessionCommand.FileWrite }
+        assertEquals(SessionCommand.FileWrite(SampleWorld.Ids.BUSY, "memo.md", "# メモ\n", baseHash = "h1"), save.command)
+    }
+
+    @Test
+    fun 保存は読んだ版の上に_ファイルの改行で送り_断られたら上書きは版を付けずに送る() = withPanel(SessionPanel.File("a.ts")) {
+        val file = FileContent(path = "a.ts", size = 3, mtime = NOW, hash = "h1", text = "a\r\n", writable = true)
+        runOnUiThread { hub.say(HubToClient.File(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY, "a.ts", file)) }
+        waitUntil(timeoutMillis = 5_000) { shows("編集") }
+        onNodeWithText("編集").performClick()
+        waitForIdle()
+        onNodeWithContentDescription("ファイルの内容").performTextInput("b")
+        onNodeWithText("保存").performClick()
+        val first = waitSent { it is SessionCommand.FileWrite }
+        assertEquals(SessionCommand.FileWrite(SampleWorld.Ids.BUSY, "a.ts", "a\r\nb", baseHash = "h1"), first.command)
+
+        runOnUiThread { hub.answer(CommandResult(ok = false, conflict = true), first) }
+        waitUntil(timeoutMillis = 5_000) { shows("上書きして保存") }
+        onNodeWithText("上書きして保存").performClick()
+        val second = waitSent(after = first) { it is SessionCommand.FileWrite }
+        assertEquals(SessionCommand.FileWrite(SampleWorld.Ids.BUSY, "a.ts", "a\r\nb", baseHash = null), second.command)
     }
 
     @Test
