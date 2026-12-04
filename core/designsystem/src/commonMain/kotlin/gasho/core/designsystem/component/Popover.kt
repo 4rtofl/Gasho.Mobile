@@ -55,7 +55,9 @@ enum class PopoverLook {
  * ボタンや欄に付けて出す小さい窓（Web の Radix の Popover。`w-80 max-w-[calc(100vw-24px)] rounded-xl border border-border
  * bg-surface shadow-xl`）。[anchor]（画面の根からの座標）の [side] に出し、画面からはみ出さないよう横にずらす。
  * 画面の一番上に重ねて描き（[Layer]）、外を押すか戻る操作で [onDismiss] を呼ぶ。外を押したときは、Radix の `modal={false}` と
- * 同じく、押した所の部品もそのまま押す（押した所のボタンが別の Popover を開くなど）。[anchor] を押したときは閉じない
+ * 同じく、押した所の部品もそのまま押す（押した所のボタンが別の Popover を開くなど）。外を押して、指を動かさずに離したときに閉じる
+ * （Radix の Popover の `deferPointerDownOutside`。スクロールしようとして触っただけでは閉じない）。[closeOnPressStart] なら、
+ * 押し始めで閉じる（Radix の DropdownMenu と、Web の入力欄のモデルの選び方の `pointerdown`）。[anchor] を押したときは閉じない
  * （開いたボタンが、押されて自分で閉じる）。下の画面は読み上げから外さない。
  * 中身の高さは、画面の高さから端の空きを引いたところまで（それより高い中身は、自分でスクロールする）。[gap] は [anchor] から
  * 離す幅、[edge] は画面の端から空ける幅（幅も、画面の幅から両側の [edge] を引いたところまで）。
@@ -72,13 +74,15 @@ fun Popover(
     look: PopoverLook = PopoverLook.Card,
     gap: Dp = SIDE_OFFSET,
     edge: Dp = EDGE,
+    closeOnPressStart: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // 開いたボタンの押せる範囲（`tappable` が広げた範囲）。押し始めた所がここなら閉じない。
     val minTouch = with(LocalDensity.current) { LocalMinTouchTarget.current.toPx() }
     val trigger = Rect(anchor.center - Offset(maxOf(anchor.width, minTouch), maxOf(anchor.height, minTouch)) / 2f, Size(maxOf(anchor.width, minTouch), maxOf(anchor.height, minTouch)))
     val panel = remember { PanelBounds() }
-    Layer(onPressOutside = { at -> if (!panel.rect.contains(at) && !trigger.contains(at)) onDismiss() }) {
+    val outside = { at: Offset -> if (!panel.rect.contains(at) && !trigger.contains(at)) onDismiss() }
+    Layer(onPressOutside = outside.takeIf { closeOnPressStart }, onTapOutside = outside.takeUnless { closeOnPressStart }) {
         CloseOnBack(onClose = onDismiss)
         run {
             val radius = if (look == PopoverLook.Panel) Radius.xxl else Radius.xl

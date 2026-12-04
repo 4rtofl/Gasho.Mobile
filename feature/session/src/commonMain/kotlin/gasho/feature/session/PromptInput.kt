@@ -573,6 +573,8 @@ private fun ModelPicker(models: List<PromptModel>, value: String, onChange: (Str
             // EasyUI の PromptInput は、自分で画面の端から 8px 空けて置く（Radix の 12px ではない）。
             gap = 8.dp,
             edge = 8.dp,
+            // Web は document の pointerdown で閉じる。
+            closeOnPressStart = true,
         ) {
             models.forEachIndexed { i, m ->
                 Row(

@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.dp
@@ -40,6 +41,7 @@ import kotlin.test.assertEquals
 
 /**
  * 重ねたものの動き。Popover の外を押したときは、Radix の `modal={false}` と同じく、閉じるのと一緒に押した所の部品も押す。
+ * 閉じるのは、Radix の Popover と同じく指を動かさずに離したとき（`closeOnPressStart` なら押し始め）。
  * ダイアログは、Radix の Dialog と同じく、開いたらフォーカスを中へ移し、Tab では中の欄を回って外へ出さない。
  */
 @OptIn(ExperimentalTestApi::class)
@@ -51,7 +53,7 @@ class LayerTest {
     }
 
     /** 「開く」で Popover を開き、[then] で押す。下のボタン（「ほか」と、面の真下の「下」）を押した回数と、最後に開いていたかを返す。 */
-    private fun run(then: ComposeUiTest.() -> Unit): Taps {
+    private fun run(closeOnPressStart: Boolean = false, then: ComposeUiTest.() -> Unit): Taps {
         val taps = Taps()
         runComposeUiTest {
             setContent {
@@ -72,7 +74,7 @@ class LayerTest {
                             Box(Modifier.offset(20.dp, 94.dp).size(200.dp, 36.dp).tappable { taps.under++ })
                         }
                         if (open) {
-                            Popover(anchor = anchor, onDismiss = { open = false }, width = 200.dp) {
+                            Popover(anchor = anchor, onDismiss = { open = false }, width = 200.dp, closeOnPressStart = closeOnPressStart) {
                                 Box(Modifier.size(200.dp, 100.dp).testTag("panel"))
                             }
                         }
@@ -92,6 +94,13 @@ class LayerTest {
         val taps = run { onNodeWithTag("other").performTouchInput { click() } }
         assertEquals(1, taps.other)
         assertEquals(false, taps.open)
+    }
+
+    @Test
+    fun 外を押して指を動かすと_閉じず_押し始めで閉じるものは閉じる() {
+        val swipe: ComposeUiTest.() -> Unit = { onNodeWithTag("other").performTouchInput { swipeUp(startY = bottom, endY = top - 200f) } }
+        assertEquals(true, run(then = swipe).open)
+        assertEquals(false, run(closeOnPressStart = true, then = swipe).open)
     }
 
     @Test

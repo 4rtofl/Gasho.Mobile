@@ -154,6 +154,8 @@ internal fun EffortPicker(value: EffortLevel?, current: EffortLevel?, onChange: 
             width = 256.dp,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
             label = "Effort",
+            // Web は Radix の DropdownMenu（押し始めで閉じる）。
+            closeOnPressStart = true,
             look = PopoverLook.Panel,
             gap = 8.dp,
         ) {

@@ -46,6 +46,14 @@ class LayerHostState internal constructor() {
             layer.onPressOutside?.invoke(at)
         }
     }
+
+    /** [at] で押し始め、指を動かさずに離したことを、[pressed] と同じ順に知らせる。 */
+    internal fun tapped(at: Offset) {
+        for (layer in layers.toList().asReversed()) {
+            if (layer.modal) return
+            layer.onTapOutside?.invoke(at)
+        }
+    }
 }
 
 internal class LayerEntry {
@@ -60,6 +68,9 @@ internal class LayerEntry {
 
     /** モーダルでないとき、画面を押し始めた位置（画面の根からの座標）を受ける。 */
     var onPressOutside: ((Offset) -> Unit)? = null
+
+    /** モーダルでないとき、指を動かさずに離した押し方の、押し始めた位置を受ける。 */
+    var onTapOutside: ((Offset) -> Unit)? = null
 }
 
 private val LocalLayerHost = staticCompositionLocalOf<LayerHostState?> { null }
@@ -82,7 +93,21 @@ fun LayerHost(modifier: Modifier = Modifier, state: LayerHostState = remember { 
         Box(
             modifier.pointerInput(state) {
                 // 押した所の部品より先に見て、何も止めない（モーダルでないものは、外を押されたら閉じ、押した所もそのまま押させる）。
-                awaitEachGesture { state.pressed(awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position) }
+                // 指を離すまで見て、動かさずに離したら（ブラウザーの click）、それも知らせる。動かしたら（スクロール）知らせない。
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    state.pressed(down.position)
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.any { it.id != down.id && it.pressed }) break
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            state.tapped(down.position)
+                            break
+                        }
+                        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                    }
+                }
             },
         ) {
             val layers = state.layers
@@ -125,11 +150,17 @@ private fun Modifier.coveredBy(layers: List<LayerEntry>, from: Int): Modifier {
  * [content] を、[LayerHost] の一番上に重ねて描く。この composable が画面から外れると、重ねたものも消える。
  * [content] は、呼んだ所と同じ CompositionLocal の値（色・文字など）で描く。[blurBelow] があれば、下をその量（0〜1）だけぼかす。
  *
- * [onPressOutside] を渡すと、モーダルでないもの（Radix の `modal={false}`）にする。下の画面を読み上げから外さず、画面を
- * 押し始めるたびに、押した位置（画面の根からの座標）で [onPressOutside] を呼ぶ。[content] の部品が無い所は、下の画面の部品が押される。
+ * [onPressOutside] か [onTapOutside] を渡すと、モーダルでないもの（Radix の `modal={false}`）にする。下の画面を読み上げから外さず、
+ * 画面を押し始めるたびに [onPressOutside] を、指を動かさずに離したら [onTapOutside] を、押し始めた位置（画面の根からの座標）で呼ぶ。
+ * [content] の部品が無い所は、下の画面の部品が押される。
  */
 @Composable
-fun Layer(blurBelow: (() -> Float)? = null, onPressOutside: ((Offset) -> Unit)? = null, content: @Composable () -> Unit) {
+fun Layer(
+    blurBelow: (() -> Float)? = null,
+    onPressOutside: ((Offset) -> Unit)? = null,
+    onTapOutside: ((Offset) -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     val host = LocalLayerHost.current ?: error("Layer は LayerHost の中で使う")
     val entry = remember { LayerEntry() }
     val locals = currentCompositionLocalContext
@@ -138,8 +169,9 @@ fun Layer(blurBelow: (() -> Float)? = null, onPressOutside: ((Offset) -> Unit)? 
         entry.content = content
         entry.locals = locals
         entry.blurBelow = blurBelow
-        entry.modal = onPressOutside == null
+        entry.modal = onPressOutside == null && onTapOutside == null
         entry.onPressOutside = onPressOutside
+        entry.onTapOutside = onTapOutside
     }
     DisposableEffect(host, entry) {
         host.layers.add(entry)
