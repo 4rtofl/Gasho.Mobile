@@ -102,9 +102,29 @@ suspend fun removeSession(store: AppStore, navigator: Navigator, machine: String
     }
 }
 
-/** worktree の一番上のフォルダー [cwd] で、[agent] のセッションを始める。Claude Code は、エージェントを名乗らずに始める。 */
-suspend fun launchSession(store: AppStore, machine: String, cwd: String, agent: AgentKind): CommandResult =
-    store.sendCommand(machine, SessionCommand.SessionLaunch(cwd = cwd, agent = agent.takeIf { it == AgentKind.Codex }), LAUNCH_WAIT).result
+/**
+ * フォルダー [cwd] で、[agent] のセッションを [name]（null なら gasho-daemon かエージェントが付ける）で始める。[trust] なら、Claude Code が
+ * フォルダーを信頼するか聞いたとき、gasho-daemon が「信頼する」と答える。Claude Code は、エージェントを名乗らずに始める。
+ */
+suspend fun launchSession(store: AppStore, machine: String, cwd: String, agent: AgentKind, name: String? = null, trust: Boolean = false): CommandResult =
+    store.sendCommand(
+        machine,
+        SessionCommand.SessionLaunch(cwd = cwd, name = name, trust = trust.takeIf { it }, agent = agent.takeIf { it == AgentKind.Codex }),
+        LAUNCH_WAIT,
+    ).result
+
+/**
+ * 新しいセッションの欄を、始められなかったフォルダーのために開くときの中身（Web の `views/launch.tsx` の `LaunchInitial`）:
+ * working server とフォルダー、始められなかった理由（[error]）か、Claude Code がフォルダーを信頼するか聞いたこと（[trust] に
+ * Claude Code が指摘したこと）と、始めようとしたエージェント（null なら既定のもの）。
+ */
+data class LaunchInitial(
+    val machine: String,
+    val folder: String,
+    val error: String? = null,
+    val trust: List<String>? = null,
+    val agent: AgentKind? = null,
+)
 
 /** Gasho の外の会話の終わりを待つ時間（Gasho サーバーが Claude Code の終わりを待つより少し長い）。 */
 private val END_WAIT = 35.seconds

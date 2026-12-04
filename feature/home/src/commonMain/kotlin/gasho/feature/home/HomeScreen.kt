@@ -19,7 +19,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -43,8 +47,6 @@ import gasho.core.state.worktree.sameOrder
 class HomeActions(
     /** セッションの画面を開く。 */
     val onOpen: (Route) -> Unit,
-    /** 「新しいセッション」「セッションを起動する」。開く起動のフォームは回 8 で作る（docs/screens.md）。 */
-    val onLaunch: () -> Unit,
     /** 通知を既読にする（[NotificationCard.id]）。 */
     val onMarkRead: (String) -> Unit,
     /** タイルを並べた順を端末に置く。null なら消す（既定の並びに戻す）。 */
@@ -57,7 +59,8 @@ private val MaxWidth = 1280.dp
 /**
  * ホーム（Web の `views/home.tsx` の `HomeView`）。見出しの行の下に、タイルの格子を置く。タイルは既定で [TILE_IDS] の順に並び、
  * つまみで並べ替えた順 [tileOrder]（端末に置いたもの。null なら既定の順）があればその順にする。列の数はホームの幅で決まり
- * （393dp なら 2 列）、数のタイルは 1 列、ほかは 2 列を取る。
+ * （393dp なら 2 列）、数のタイルは 1 列、ほかは 2 列を取る。「新しいセッション」「セッションを起動する」を押すと、見出しの行と
+ * タイルのあいだに新しいセッションの欄（[launchPanel]。閉じるときに渡した関数を呼ぶ）を出し、そのあいだ「新しいセッション」を隠す。
  */
 @Composable
 fun HomeScreen(
@@ -66,8 +69,11 @@ fun HomeScreen(
     tileOrder: List<String>?,
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
+    launchPanel: @Composable (onClose: () -> Unit) -> Unit = {},
 ) {
     val touches = remember { HomeTouches() }
+    var launching by rememberSaveable { mutableStateOf(false) }
+    val onLaunch = { launching = true }
     CompositionLocalProvider(LocalHomeTouches provides touches) {
         BoxWithConstraints(modifier.fillMaxSize().reportTouches(touches)) {
             // Web の `md:p-6`・`sm:gap-4`・`sm:text-[30px]`（画面の幅で変わる値）。アプリでは、ホームの幅を画面の幅とする。
@@ -83,8 +89,13 @@ fun HomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(Modifier.widthIn(max = MaxWidth).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-                    Header(ui.summary, actions.onLaunch, onResetOrder = if (tileOrder != null) ({ actions.onTileOrder(null) }) else null)
-                    Tiles(ui, actions, tileOrder, scrollState, columns = tileColumns(inner), gap = if (wide) Space.s4 else Space.s3, large = wide)
+                    Header(
+                        ui.summary,
+                        onLaunch = onLaunch.takeUnless { launching },
+                        onResetOrder = if (tileOrder != null) ({ actions.onTileOrder(null) }) else null,
+                    )
+                    if (launching) launchPanel { launching = false }
+                    Tiles(ui, actions, onLaunch, tileOrder, scrollState, columns = tileColumns(inner), gap = if (wide) Space.s4 else Space.s3, large = wide)
                 }
             }
         }
@@ -93,10 +104,11 @@ fun HomeScreen(
 
 /**
  * 見出しの行（`flex flex-wrap items-end justify-between gap-3`）: 左に「ホーム」と台数・セッションの数、右に、タイルを並べ替えて
- * いれば「並びを元に戻す」（[onResetOrder]）と、「新しいセッション」。横に入らなければ、ボタンを下の行の左に置く。
+ * いれば「並びを元に戻す」（[onResetOrder]）と、「新しいセッション」（[onLaunch]。新しいセッションの欄を開いているあいだは null）。
+ * 横に入らなければ、ボタンを下の行の左に置く。
  */
 @Composable
-private fun Header(summary: String, onLaunch: () -> Unit, onResetOrder: (() -> Unit)?) {
+private fun Header(summary: String, onLaunch: (() -> Unit)?, onResetOrder: (() -> Unit)?) {
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = SpaceBetweenWithGap(Space.s3),
@@ -112,9 +124,11 @@ private fun Header(summary: String, onLaunch: () -> Unit, onResetOrder: (() -> U
             )
             Text(summary, style = GashoTheme.type.sm, color = GashoTheme.colors.mutedForeground)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.s2), verticalAlignment = Alignment.CenterVertically) {
-            if (onResetOrder != null) HomeButton("並びを元に戻す", Lucide.RotateCcw, onResetOrder, HomeButtonLook.Plain)
-            HomeButton("新しいセッション", Lucide.Plus, onLaunch, HomeButtonLook.Primary)
+        if (onResetOrder != null || onLaunch != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s2), verticalAlignment = Alignment.CenterVertically) {
+                if (onResetOrder != null) HomeButton("並びを元に戻す", Lucide.RotateCcw, onResetOrder, HomeButtonLook.Plain)
+                if (onLaunch != null) HomeButton("新しいセッション", Lucide.Plus, onLaunch, HomeButtonLook.Primary)
+            }
         }
     }
 }
@@ -135,7 +149,7 @@ internal val TILE_IDS = listOf(
 )
 
 @Composable
-private fun Tiles(ui: HomeUiState, actions: HomeActions, tileOrder: List<String>?, scrollState: ScrollState, columns: Int, gap: Dp, large: Boolean) {
+private fun Tiles(ui: HomeUiState, actions: HomeActions, onLaunch: () -> Unit, tileOrder: List<String>?, scrollState: ScrollState, columns: Int, gap: Dp, large: Boolean) {
     val chart = GashoTheme.chart
     fun tile(id: String, name: String, size: TileSize, tall: Boolean = false, content: @Composable () -> Unit) =
         BentoTile(id, name, tileSpan(size, tall, columns), content)
@@ -173,7 +187,7 @@ private fun Tiles(ui: HomeUiState, actions: HomeActions, tileOrder: List<String>
             )
         },
         tile("sessions", "セッション", TileSize.Large) {
-            Tile("セッション", Lucide.Layers) { Sessions(ui.sessions, actions.onOpen, actions.onLaunch) }
+            Tile("セッション", Lucide.Layers) { Sessions(ui.sessions, actions.onOpen, onLaunch) }
         },
         tile("notifications", "通知", TileSize.Small, tall = true) {
             Tile(null, null) {

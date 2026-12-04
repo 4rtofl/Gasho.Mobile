@@ -23,7 +23,9 @@ import gasho.core.protocol.CommandResult
 import gasho.core.protocol.SessionInfo
 import gasho.core.state.route.SessionPanel
 import gasho.core.state.worktree.EndOutcome
+import gasho.core.state.worktree.LaunchInitial
 import gasho.core.state.worktree.SessionActionRequest
+import gasho.core.ui.BackLink
 import gasho.core.ui.LaunchButton
 import gasho.core.ui.OutsideSessions
 import gasho.core.ui.SessionHistoryActions
@@ -57,8 +59,8 @@ class SessionActions(
     val onDismissOutside: (worktree: String, sessionIds: List<String>) -> Unit,
     /** Gasho の外の会話の Claude Code を終える。 */
     val onEndOutside: suspend (machine: String, sessionIds: List<String>) -> EndOutcome,
-    /** Claude Code がフォルダーを信頼するか聞いた。無ければ、始められなかった理由として出す（信頼のダイアログは回 8 で作る）。 */
-    val onAskTrust: ((warnings: List<String>) -> Unit)? = null,
+    /** Claude Code がフォルダーを信頼するか聞いた。新しいセッションの欄を、そのフォルダーで開く。無ければ、始められなかった理由として出す。 */
+    val onAskTrust: ((LaunchInitial) -> Unit)? = null,
     val composer: ComposerActions = ComposerActions.None,
 )
 
@@ -96,7 +98,15 @@ private fun Shown(ui: SessionUiState.Shown, actions: SessionActions, headerShown
             history = actions.history,
             onOpen = actions.onOpenSession,
             onLaunch = { agent ->
-                if (ui.canLaunch) launch.launch({ actions.onLaunch(agent) }, onLaunched = actions.onOpenSession, onAskTrust = actions.onAskTrust)
+                if (ui.canLaunch) {
+                    launch.launch(
+                        run = { actions.onLaunch(agent) },
+                        onLaunched = actions.onOpenSession,
+                        onAskTrust = actions.onAskTrust?.let { ask ->
+                            { warnings -> ask(LaunchInitial(worktree.machine.id, worktree.path, trust = warnings, agent = agent)) }
+                        },
+                    )
+                }
             },
             onAction = actions.onAction,
             onRemove = actions.onRemove,

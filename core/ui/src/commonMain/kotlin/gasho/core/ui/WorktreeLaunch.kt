@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 
 /**
  * worktree の一番上のフォルダーでセッションを始めて開く途中か、始められなかった理由（Web の `components/session-tabs.tsx` の
- * `useWorktreeLaunch`、Gasho.Web de26cba）。セッションのタブの行と worktree の画面（回 8）が使う。始まったセッションは、
+ * `useWorktreeLaunch`、Gasho.Web de26cba）。セッションの画面と worktree の画面のタブの行が使う。始まったセッションは、
  * 頼んだ画面が出ているあいだだけ開く（出ていなければ、頼んだ処理が止まる）。
  */
 @Stable

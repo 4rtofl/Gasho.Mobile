@@ -45,25 +45,9 @@ import gasho.core.designsystem.medium
 import gasho.core.protocol.SessionRepo
 import gasho.core.state.route.SessionPanel
 import gasho.core.ui.AgentMark
+import gasho.core.ui.BackLink
 
-// Web の `views/session.tsx` の `SessionView` のヘッダーと `BackLink`、`components/repo-picker.tsx` の写し（Gasho.Web de26cba）。
-
-/**
- * 「← ホーム」（`text-xs text-muted-foreground`）。Web ではボタンが、まわりの文字の行に置かれ、その行の高さを取る。
- * [modifier] で、その行の中の上下の空きを渡す（文字の並ぶ線にそろえた所）。
- */
-@Composable
-internal fun BackLink(onHome: () -> Unit, modifier: Modifier = Modifier) {
-    val muted = GashoTheme.colors.mutedForeground
-    Row(
-        modifier.tappable(onClick = onHome),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Lucide.ArrowLeft, contentDescription = null, size = 14.dp, tint = muted)
-        Text("ホーム", style = GashoTheme.type.xs, color = muted)
-    }
-}
+// Web の `views/session.tsx` の `SessionView` のヘッダーと `components/repo-picker.tsx` の写し（Gasho.Web de26cba）。
 
 /**
  * セッションのヘッダー（`space-y-2 border-b border-border px-4 py-3`）: ホームへ戻る所、どの working server のどのフォルダーか、

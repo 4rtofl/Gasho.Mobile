@@ -8,15 +8,21 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import gasho.app.AppGraph
+import gasho.core.protocol.AgentKind
 import gasho.core.protocol.ClientToHub
 import gasho.core.protocol.CommandResult
+import gasho.core.protocol.MachineInfo
 import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.SessionStatus
 import gasho.core.state.AppState
+import gasho.core.state.AppStore
 import gasho.core.state.SessionKey
 import gasho.core.state.composer.notRecordedYet
+import gasho.core.state.route.Navigator
 import gasho.core.state.route.Route
+import gasho.core.state.worktree.LaunchInitial
 import gasho.core.state.worktree.SessionActionRequest
+import gasho.core.state.worktree.WorktreeSessions
 import gasho.core.state.worktree.endOutsideSessions
 import gasho.core.state.worktree.launchAgentFor
 import gasho.core.state.worktree.launchSession
@@ -43,7 +49,13 @@ import kotlin.time.Duration.Companion.seconds
  * 見えているあいだは、このセッションの通知を読んだことにする（来たものも）。
  */
 @Composable
-internal fun Session(graph: AppGraph, state: AppState, route: Route.Session, onAction: (SessionActionRequest) -> Unit) {
+internal fun Session(
+    graph: AppGraph,
+    state: AppState,
+    route: Route.Session,
+    onAction: (SessionActionRequest) -> Unit,
+    onAskTrust: (LaunchInitial) -> Unit,
+) {
     val store = graph.store
     val navigator = graph.navigator
     val machine = route.machine
@@ -112,20 +124,14 @@ internal fun Session(graph: AppGraph, state: AppState, route: Route.Session, onA
             onLoadOlder = { store.loadTranscript(machine, sessionId, older = true) },
             onRetry = { store.loadTranscript(machine, sessionId) },
             onReadUsage = { maxAgeMs -> store.send(ClientToHub.UsageGet(machine, maxAgeMs)) },
-            onLaunch = { agent ->
-                val m = store.state.value.machines.first { it.id == machine }
-                launchSession(store, machine, shown?.worktree?.path.orEmpty(), agent ?: launchAgentFor(m, store.state.value.server?.defaultAgent))
-            },
+            onLaunch = { agent -> shown?.let { launchInWorktree(store, it.machine, it.worktree.path, agent, state.server?.defaultAgent) } ?: CommandResult(ok = false) },
             onRemove = { s -> removeSession(store, navigator, machine, s.sessionId) },
             onAction = onAction,
-            history = SessionHistoryActions(
-                load = { shown?.worktree?.let { sessionHistory(store, it) } ?: CommandResult(ok = false) },
-                resume = { id -> resumeConversation(store, machine, id) },
-                open = { id -> navigator.go(Route.Session(machine, id)) },
-            ),
+            history = historyActions(store, navigator, machine, shown?.worktree),
             onNotice = { graph.notice.value = it },
             onDismissOutside = graph.outsideDismissed::dismiss,
             onEndOutside = { m, ids -> endOutsideSessions(store, m, ids) },
+            onAskTrust = onAskTrust,
             composer = ComposerActions(
                 onTyped = composer.drafts::typed,
                 onDraft = composer.drafts::update,
@@ -152,3 +158,17 @@ internal fun Session(graph: AppGraph, state: AppState, route: Route.Session, onA
 
 /** 作業とバックグラウンドのタスクを止めるのを待つ長さ（Gasho サーバーが working server を待つより少し長い）。 */
 private val STOP_WAIT = 70.seconds
+
+/**
+ * working server [machine] の worktree の一番上のフォルダー [path] で、[agent]（null なら [defaultAgent] か、その working server で
+ * 使えるもの）のセッションを始める。
+ */
+internal suspend fun launchInWorktree(store: AppStore, machine: MachineInfo, path: String, agent: AgentKind?, defaultAgent: AgentKind?): CommandResult =
+    launchSession(store, machine.id, path, agent ?: launchAgentFor(machine, defaultAgent))
+
+/** タブの左の過去の会話: [worktree] の会話の一覧を読み、選んだものを開き直す（[worktree] が null なら読めない）。 */
+internal fun historyActions(store: AppStore, navigator: Navigator, machine: String, worktree: WorktreeSessions?) = SessionHistoryActions(
+    load = { worktree?.let { sessionHistory(store, it) } ?: CommandResult(ok = false) },
+    resume = { id -> resumeConversation(store, machine, id) },
+    open = { id -> navigator.go(Route.Session(machine, id)) },
+)

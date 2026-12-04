@@ -32,10 +32,14 @@ import gasho.core.designsystem.markdown.LocalChatScale
 import gasho.core.state.AppState
 import gasho.core.state.prefs.CHAT_TEXT_DEFAULT
 import gasho.core.state.route.Route
+import gasho.core.state.worktree.LaunchInitial
 import gasho.core.state.worktree.SessionAction
 import gasho.core.state.worktree.SessionActionRequest
 import gasho.core.state.worktree.WorktreeSessions
+import gasho.core.state.worktree.cloneRepo
+import gasho.core.state.worktree.createFolder
 import gasho.core.state.worktree.forkSession
+import gasho.core.state.worktree.launchSession
 import gasho.core.state.worktree.movedSession
 import gasho.core.state.worktree.removeSession
 import gasho.core.state.worktree.renameSession
@@ -48,6 +52,9 @@ import gasho.core.ui.rememberNow
 import gasho.feature.home.HomeActions
 import gasho.feature.home.HomeScreen
 import gasho.feature.home.homeUiState
+import gasho.feature.launch.LaunchActions
+import gasho.feature.launch.LaunchDialog
+import gasho.feature.launch.LaunchPanel
 import gasho.feature.sidebar.NameDialog
 import gasho.feature.sidebar.RemoveDialog
 import gasho.feature.sidebar.SidebarActions
@@ -91,6 +98,8 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
     // セッションのメニューで選んだもののダイアログ（Web の `SessionActionDialog`）。タブが描き直されても、フォークで画面が
     // 変わっても残すため、ここに置く。
     var sessionAction by remember { mutableStateOf<SessionActionRequest?>(null) }
+    // 始められなかったフォルダーのために開く、新しいセッションの欄のダイアログ（Web の `App.tsx` の `openLaunch`）。
+    var launchFor by remember { mutableStateOf<LaunchInitial?>(null) }
 
     // セッションのある worktree と、worktree を始めたフォルダーを覚える（セッションが無くなっても、一覧に残す）。
     LaunchedEffect(state.machines) { graph.worktreeList.rememberFrom(state.machines) }
@@ -135,7 +144,17 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
                 when (route) {
                     Route.Home -> Home(graph, state)
                     // パネル（ブランチのグラフ・ファイル）は、回 9・10 で作る（docs/screens.md）。
-                    is Route.Session -> if (route.panel == null) Session(graph, state, route, onAction = { sessionAction = it }) else PendingScreen(route, state)
+                    is Route.Session -> if (route.panel == null) {
+                        Session(graph, state, route, onAction = { sessionAction = it }, onAskTrust = { launchFor = it })
+                    } else {
+                        PendingScreen(route, state)
+                    }
+                    // プラグインの画面は、回 12 で作る（docs/screens.md）。
+                    is Route.Worktree -> if (route.view == null) {
+                        Worktree(graph, state, route, onAction = { sessionAction = it }, onAskTrust = { launchFor = it })
+                    } else {
+                        PendingScreen(route, state)
+                    }
                     else -> PendingScreen(route, state)
                 }
             }
@@ -177,7 +196,27 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
     sessionAction?.let { r ->
         key(r.action, r.machine.id, r.session.sessionId) { SessionActionDialog(graph, state, r, onClose = { sessionAction = null }) }
     }
+    launchFor?.let { initial ->
+        key(initial) {
+            LaunchDialog(
+                machines = state.machines,
+                defaultAgent = state.server?.defaultAgent,
+                actions = remember(graph) { launchActions(graph) },
+                initial = initial,
+                onClose = { launchFor = null },
+                onLaunched = ::closeDrawer,
+            )
+        }
+    }
 }
+
+/** 新しいセッションの欄が頼むことを、Gasho サーバーと画面の移り変わりにつなぐ。始まったセッションを開く。 */
+private fun launchActions(graph: AppGraph) = LaunchActions(
+    launch = { machine, cwd, name, trust, agent -> launchSession(graph.store, machine, cwd, agent, name, trust) },
+    createFolder = { machine, parent, name -> createFolder(graph.store, machine, parent, name) },
+    clone = { machine, parent, repo, name -> cloneRepo(graph.store, machine, parent, repo, name) },
+    open = { machine, sessionId -> graph.navigator.go(Route.Session(machine, sessionId)) },
+)
 
 @Composable
 private fun SessionActionDialog(graph: AppGraph, state: AppState, request: SessionActionRequest, onClose: () -> Unit) {
@@ -271,18 +310,18 @@ private fun Home(graph: AppGraph, state: AppState) {
     LaunchedEffect(state.connected) {
         if (state.connected) graph.store.requestTokenDays()
     }
+    val launch = remember(graph) { launchActions(graph) }
     HomeScreen(
         ui = ui,
         tileOrder = tileOrder,
         actions = remember(graph) {
             HomeActions(
                 onOpen = graph.navigator::go,
-                // 起動のフォーム（`LaunchPanel`）は回 8 で作る（docs/screens.md）。
-                onLaunch = {},
                 onMarkRead = { id -> graph.store.markRead(listOf(id)) },
                 onTileOrder = graph.homeTiles::setOrder,
             )
         },
+        launchPanel = { onClose -> LaunchPanel(state.machines, state.server?.defaultAgent, launch, onClose) },
     )
 }
 

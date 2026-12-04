@@ -159,7 +159,7 @@ fun SessionNameDialog(
 
 /** 済んだことに添える、黄色い知らせ（`rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-200`）。 */
 @Composable
-internal fun AmberNote(text: String, modifier: Modifier = Modifier) {
+fun AmberNote(text: String, modifier: Modifier = Modifier) {
     val tw = GashoTheme.tailwind
     Text(
         text,
