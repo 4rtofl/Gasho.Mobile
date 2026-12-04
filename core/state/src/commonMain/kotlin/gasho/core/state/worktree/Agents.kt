@@ -19,6 +19,9 @@ fun agentName(agent: AgentKind): String = when (agent) {
 /** セッションのエージェント。名乗らないセッションは Claude Code。 */
 fun sessionAgent(s: SessionInfo): AgentKind = s.agent ?: AgentKind.Claude
 
+/** 会話や確認で、エージェントを呼ぶ名前（Web の `AGENT_SPEAKER`）。 */
+fun agentSpeaker(agent: AgentKind): String = if (agent == AgentKind.Codex) "Codex" else "Claude"
+
 /** セッションがこれをできるか。エージェントのできることを知らせない gasho-daemon は、Claude Code だけを動かす。 */
 fun canDo(m: MachineInfo, s: SessionInfo, operation: AgentOperation): Boolean {
     val agent = sessionAgent(s)
