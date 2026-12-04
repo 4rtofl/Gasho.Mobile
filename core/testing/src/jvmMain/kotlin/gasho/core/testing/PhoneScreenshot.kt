@@ -8,7 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -53,7 +54,8 @@ fun capturePhoneScreen(
         for ((shot, step) in listOf(name to before) + then) {
             step()
             waitForIdle()
-            onRoot().captureRoboImage(
+            // 欄の字を選んでいると、指で操作したあとは選んだ所の両端のつまみが別の root（Popup）に出るので、アプリの画面の root を撮る。
+            onAllNodes(isRoot()).onFirst().captureRoboImage(
                 filePath = "screenshots/$shot.png",
                 roborazziOptions = RoborazziOptions(
                     compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.001f),
