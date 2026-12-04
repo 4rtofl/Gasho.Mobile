@@ -41,10 +41,12 @@ import gasho.core.state.worktree.createFolder
 import gasho.core.state.worktree.forkSession
 import gasho.core.state.worktree.launchSession
 import gasho.core.state.worktree.movedSession
+import gasho.core.state.worktree.registerRepo
 import gasho.core.state.worktree.removeSession
 import gasho.core.state.worktree.renameSession
 import gasho.core.state.worktree.sessionLabel
 import gasho.core.state.worktree.shownStatus
+import gasho.core.state.worktree.unregisterRepo
 import gasho.core.ui.LocalTimeZone
 import gasho.core.ui.RemoveSessionDialog
 import gasho.core.ui.SessionNameDialog
@@ -55,6 +57,10 @@ import gasho.feature.home.homeUiState
 import gasho.feature.launch.LaunchActions
 import gasho.feature.launch.LaunchDialog
 import gasho.feature.launch.LaunchPanel
+import gasho.feature.repos.CloneActions
+import gasho.feature.repos.CloneRepoDialog
+import gasho.feature.repos.ReposActions
+import gasho.feature.repos.ReposDialog
 import gasho.feature.sidebar.NameDialog
 import gasho.feature.sidebar.RemoveDialog
 import gasho.feature.sidebar.SidebarActions
@@ -64,6 +70,7 @@ import gasho.feature.sidebar.nameDialogUiState
 import gasho.feature.sidebar.orderAfterDrag
 import gasho.feature.sidebar.removeDialogUiState
 import gasho.feature.sidebar.removeWorktree
+import gasho.feature.sidebar.repoKeysAfterClone
 import gasho.feature.sidebar.shownOrder
 import gasho.feature.sidebar.sidebarUiState
 import gasho.feature.sidebar.worktreeIdsByLastUse
@@ -100,6 +107,9 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
     var sessionAction by remember { mutableStateOf<SessionActionRequest?>(null) }
     // 始められなかったフォルダーのために開く、新しいセッションの欄のダイアログ（Web の `App.tsx` の `openLaunch`）。
     var launchFor by remember { mutableStateOf<LaunchInitial?>(null) }
+    // リポジトリの登録と clone のダイアログ（ドロワーの絞り込みのメニューと、その横のボタンから開く）。
+    var reposOpen by remember { mutableStateOf(false) }
+    var cloneOpen by remember { mutableStateOf(false) }
 
     // セッションのある worktree と、worktree を始めたフォルダーを覚える（セッションが無くなっても、一覧に残す）。
     LaunchedEffect(state.machines) { graph.worktreeList.rememberFrom(state.machines) }
@@ -180,9 +190,8 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
                 onFold = prefs::foldParent,
                 onPickRepos = prefs::setRepoKeys,
                 onNest = prefs::setNested,
-                // リポジトリの登録・解除と clone のダイアログは、回 9 で作る（docs/screens.md）。
-                onRegisterRepos = {},
-                onCloneRepo = {},
+                onRegisterRepos = { reposOpen = true },
+                onCloneRepo = { cloneOpen = true },
                 onRename = { id -> findWorktree(state, saved, id)?.let { action = WorktreeAction.Rename(it) } },
                 onRemove = { id -> findWorktree(state, saved, id)?.let { action = WorktreeAction.Remove(it) } },
             ),
@@ -195,6 +204,24 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
     }
     sessionAction?.let { r ->
         key(r.action, r.machine.id, r.session.sessionId) { SessionActionDialog(graph, state, r, onClose = { sessionAction = null }) }
+    }
+    if (reposOpen) {
+        ReposDialog(
+            machines = state.machines,
+            actions = remember(graph) { reposActions(graph) },
+            onClose = { reposOpen = false },
+        )
+    }
+    if (cloneOpen) {
+        CloneRepoDialog(
+            machines = state.machines,
+            actions = remember(graph) { cloneActions(graph) },
+            onClose = { cloneOpen = false },
+            onCloned = { machine, path ->
+                val list = graph.worktreeList
+                repoKeysAfterClone(graph.store.state.value, list.saved.value, machine, path)?.let(list::setRepoKeys)
+            },
+        )
     }
     launchFor?.let { initial ->
         key(initial) {
@@ -216,6 +243,19 @@ private fun launchActions(graph: AppGraph) = LaunchActions(
     createFolder = { machine, parent, name -> createFolder(graph.store, machine, parent, name) },
     clone = { machine, parent, repo, name -> cloneRepo(graph.store, machine, parent, repo, name).result },
     open = { machine, sessionId -> graph.navigator.go(Route.Session(machine, sessionId)) },
+)
+
+/** リポジトリの登録のダイアログが頼むことを、Gasho サーバーにつなぐ。 */
+private fun reposActions(graph: AppGraph) = ReposActions(
+    register = { machine, path -> registerRepo(graph.store, machine, path).result },
+    unregister = { machine, path -> unregisterRepo(graph.store, machine, path).result },
+)
+
+/** clone のダイアログが頼むことを、Gasho サーバーにつなぐ。 */
+private fun cloneActions(graph: AppGraph) = CloneActions(
+    clone = { machine, parent, repo, name -> cloneRepo(graph.store, machine, parent, repo, name) },
+    register = { machine, path -> registerRepo(graph.store, machine, path) },
+    isGone = { machine -> graph.store.state.value.machines.firstOrNull { it.id == machine }?.connected != true },
 )
 
 @Composable

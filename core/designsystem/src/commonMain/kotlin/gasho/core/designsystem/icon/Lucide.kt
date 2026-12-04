@@ -593,6 +593,14 @@ object Lucide {
         }
     }
 
+    /** `search` */
+    val Search: ImageVector by lazy {
+        lucide("Search") {
+            path("m21 21-4.34-4.34")
+            path("M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z")
+        }
+    }
+
     /** `send` */
     val Send: ImageVector by lazy {
         lucide("Send") {

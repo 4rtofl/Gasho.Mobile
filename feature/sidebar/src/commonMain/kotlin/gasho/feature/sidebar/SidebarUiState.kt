@@ -260,3 +260,12 @@ fun orderAfterDrag(state: AppState, saved: SavedWorktreeList, held: List<String>
 /** 行の id の worktree（メニューで選んだときの形）。 */
 fun findWorktree(state: AppState, saved: SavedWorktreeList, id: String): WorktreeSessions? =
     worktreesByLastUse(state.machines, saved.remembered).firstOrNull { it.id == id }
+
+/**
+ * working server [machine] のフォルダー [path] に clone して登録したリポジトリを、絞り込んでいる一覧にも出すための、絞り込む
+ * リポジトリ。ほかのリポジトリに絞り込んでいると新しいものが出ないので足す。絞り込んでいなければ null（Web の `onCloned`）。
+ */
+fun repoKeysAfterClone(state: AppState, saved: SavedWorktreeList, machine: String, path: String): List<String>? {
+    val narrowing = repoChoices(worktreesByLastUse(state.machines, saved.remembered)).any { it.key in saved.repoKeys }
+    return if (narrowing) saved.repoKeys + worktreeKey(machine, path) else null
+}

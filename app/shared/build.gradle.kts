@@ -17,6 +17,7 @@ kotlin {
             implementation(project(":feature:sidebar"))
             implementation(project(":feature:session"))
             implementation(project(":feature:launch"))
+            implementation(project(":feature:repos"))
             implementation(project(":feature:worktree"))
             // セッションの会話の、Claude が送った画像を Gasho サーバーから読む（登録の Cookie を付ける）。
             implementation(libs.coil.compose)

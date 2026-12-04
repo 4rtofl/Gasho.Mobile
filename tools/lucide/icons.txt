@@ -63,6 +63,7 @@ radio
 rocket
 rotate-ccw
 rotate-ccw-clock
+search
 send
 server
 settings
