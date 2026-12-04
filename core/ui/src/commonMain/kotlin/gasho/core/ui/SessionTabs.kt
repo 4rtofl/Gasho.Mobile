@@ -116,20 +116,27 @@ fun SessionTabs(
             }
             // 下の 1dp は縁の線（Web は、タブの並び `h-9` の外に `border-b` を引く）。
             .padding(bottom = 1.dp)
-            .horizontalScroll(rememberScrollState())
-            .semantics { contentDescription = "この worktree のセッション" }
-            .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .semantics { contentDescription = "この worktree のセッション" },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SessionHistory(worktree, connected, history)
-        for (s in worktree.sessions) {
-            key(s.sessionId) {
-                Tab(machine, s, open = s.sessionId == current, unread, marks, onOpen, onAction, onRemove, onNotice)
+        // タブが行に入らなければ、横に動かす。理由の文は、その右の残りの幅に収め、入らない所を「…」にする（Web の
+        // `truncate` は、タブの並びの残りの幅まで縮む）。
+        Row(
+            Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 8.dp, end = if (error == null) 8.dp else 0.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SessionHistory(worktree, connected, history)
+            for (s in worktree.sessions) {
+                key(s.sessionId) {
+                    Tab(machine, s, open = s.sessionId == current, unread, marks, onOpen, onAction, onRemove, onNotice)
+                }
             }
+            NewSessionButton(machine, launch, onLaunch)
         }
-        NewSessionButton(machine, launch, onLaunch)
-        error?.let { ErrorLine(it) }
+        error?.let { ErrorLine(it, Modifier.weight(1f, fill = false).padding(start = 4.dp, end = 8.dp)) }
     }
 }
 
@@ -323,10 +330,10 @@ private fun CloseTabButton(
 }
 
 @Composable
-private fun ErrorLine(text: String) {
+private fun ErrorLine(text: String, modifier: Modifier) {
     Text(
         text,
-        Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+        modifier.semantics { liveRegion = LiveRegionMode.Assertive },
         style = GashoTheme.type.xs,
         color = GashoTheme.tailwind.red400,
         maxLines = 1,
