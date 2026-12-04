@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -38,7 +39,8 @@ enum class ButtonKind {
 /**
  * 文字のボタン（`h-9 rounded-lg px-3.5 text-sm font-medium`）。押せないときは半分の濃さにする（`disabled:opacity-50`）。
  * 幅を決めなければ、文字の幅に合わせる。小さいボタン（`h-8 px-3`）は [height] と [paddingX] で変える。[leading] は文字の
- * 前に 6dp 空けて描く（16dp の絵か回る輪。色は [LocalButtonContent] で文字と同じにする）。
+ * 前に 6dp 空けて描く（16dp の絵か回る輪。色は [LocalButtonContent] で文字と同じにする）。[style] は文字の大きさと太さ
+ * （`text-xs` のボタンなど。色は [kind] で決まる）。[disabledAlpha] は押せないときの濃さ（`disabled:opacity-60` なら 0.6）。
  */
 @Composable
 fun Button(
@@ -50,6 +52,8 @@ fun Button(
     height: Dp = Size.button,
     paddingX: Dp = Space.s3_5,
     leading: (@Composable () -> Unit)? = null,
+    style: TextStyle = GashoTheme.type.sm.medium,
+    disabledAlpha: Float = 0.5f,
 ) {
     val colors = GashoTheme.colors
     val shape = RoundedCornerShape(Radius.lg)
@@ -65,7 +69,7 @@ fun Button(
     }
     Row(
         modifier = modifier
-            .alpha(if (enabled) 1f else 0.5f)
+            .alpha(if (enabled) 1f else disabledAlpha)
             .heightIn(min = height)
             .then(look)
             .tappable(enabled = enabled, onClick = onClick)
@@ -76,7 +80,7 @@ fun Button(
         if (leading != null) CompositionLocalProvider(LocalButtonContent provides content) { leading() }
         Text(
             text = text,
-            style = GashoTheme.type.sm.medium,
+            style = style,
             color = content,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
