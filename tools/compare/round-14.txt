@@ -1,0 +1,3 @@
+# 回 14: 回 1〜13 で残したもの（app/shared/screenshots/*.png）と、並べる Web の見本（.reference/web/）。
+# 名前の変更のダイアログを開いたら、名前の欄にフォーカスが入る（欄の枠が border-hover になる）。
+session_rename 34-session-rename
