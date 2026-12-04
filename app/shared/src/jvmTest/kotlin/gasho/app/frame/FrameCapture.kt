@@ -25,8 +25,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** 画面のテストの今（2026-12-04 12:00 日本時間）。見本の値（world.ts の `NOW` からの時刻）は、この時刻から作る。 */
@@ -46,7 +44,7 @@ private val ShotZone = TimeZone.of("Asia/Tokyo")
  * [answer] があれば、偽の hub（[hub]）につないで描き、画面が working server に送った操作に、それが返すもので答える
  * （null なら答えない）。画面に出すのは、つないでも [state] のまま。`AppStore` には [state] の working server を snapshot で送る
  * （操作の処理が、今の working server を `AppStore` から読むため）。どちらでも、`AppStore` は [hub] に登録してある（端末の画面が
- * `/api/devices` を読む）。[reduceMotion]・[then]・[timeout] は `capturePhoneScreen` と同じ。
+ * `/api/devices` を読む）。[reduceMotion]・[then] は `capturePhoneScreen` と同じ。
  */
 @OptIn(ExperimentalTestApi::class)
 internal fun captureFrame(
@@ -60,7 +58,6 @@ internal fun captureFrame(
     answer: ((SessionCommand) -> CommandResult?)? = null,
     reduceMotion: Boolean = true,
     then: List<Pair<String, ComposeUiTest.() -> Unit>> = emptyList(),
-    timeout: Duration = 60.seconds,
     before: ComposeUiTest.() -> Unit = {},
 ) {
     val stopped = object : Clock {
@@ -71,7 +68,7 @@ internal fun captureFrame(
         val unconfined = CoroutineScope(Dispatchers.Unconfined)
         val graph = testGraph(unconfined, hub, start = start, settings = settings, store = AppStore(registered, hub, unconfined))
         prepare(graph)
-        capturePhoneScreen(name, before, reduceMotion, then, timeout) {
+        capturePhoneScreen(name, before, reduceMotion, then) {
             CompositionLocalProvider(LocalClock provides stopped, LocalTimeZone provides ShotZone) { AppFrame(graph, state) }
         }
         return
@@ -89,7 +86,7 @@ internal fun captureFrame(
         before()
     }
     try {
-        capturePhoneScreen(name, connect, reduceMotion, then, timeout) {
+        capturePhoneScreen(name, connect, reduceMotion, then) {
             CompositionLocalProvider(LocalClock provides stopped, LocalTimeZone provides ShotZone) { AppFrame(graph, state) }
         }
     } finally {

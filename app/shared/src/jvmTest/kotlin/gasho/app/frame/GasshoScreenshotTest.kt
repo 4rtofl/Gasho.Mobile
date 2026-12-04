@@ -8,13 +8,12 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import gasho.core.testing.SampleWorld
 import kotlin.test.Test
-import kotlin.time.Duration.Companion.minutes
 
 /**
  * 回 13 のロゴの合掌を、Web の見本と同じく、ロゴを 3 回押してからの時刻で撮る（docs/screens.md の「13. ロゴの合掌」）。
  * 見本: 65-gassho-flight-start、65-gassho-flight-middle、65-gassho-ready、65-gassho-holding-middle、65-gassho-holding-edge。
  * 長押しのあいだは、手が毎回違う向きに震えるので、動きを減らす設定（震えない）で撮る。CI では 1 コマ描くのに 0.1 秒ほど
- * かかるので、同じ画面の続きを撮り、5 秒押し続ける方は時間の上限を延ばす。
+ * かかるので、同じ画面の続きを撮り、ロゴを押す間隔は、画面を描かずに指の時刻だけを進める。
  */
 @OptIn(ExperimentalTestApi::class)
 class GasshoScreenshotTest {
@@ -42,17 +41,18 @@ class GasshoScreenshotTest {
         then = listOf("gassho_holding_edge" to { mainClock.advanceTimeBy(2600) }),
     )
 
-    /** ドロワーを開いてロゴを 1.1 秒おきに 3 回押し、時計を止めてから [after] で進めて撮り、[then] を続けて撮る。 */
+    /** ドロワーを開き、時計を止めてロゴを 1.1 秒おきに 3 回押す。[after] で進めて撮り、[then] を続けて撮る。 */
     private fun gassho(name: String, motion: Boolean, after: ComposeUiTest.() -> Unit, then: List<Pair<String, ComposeUiTest.() -> Unit>>) =
-        captureFrame(name, SampleWorld.appState(SHOT_NOW, offline = true), reduceMotion = !motion, then = then, timeout = 3.minutes) {
+        captureFrame(name, SampleWorld.appState(SHOT_NOW, offline = true), reduceMotion = !motion, then = then) {
             openDrawer()
-            val logo = onNodeWithText("Gasho")
-            repeat(2) {
-                logo.performTouchInput { click() }
-                mainClock.advanceTimeBy(1100)
-            }
             mainClock.autoAdvance = false
-            logo.performTouchInput { click() }
+            onNodeWithText("Gasho").performTouchInput {
+                click()
+                advanceEventTime(1100)
+                click()
+                advanceEventTime(1100)
+                click()
+            }
             after()
         }
 

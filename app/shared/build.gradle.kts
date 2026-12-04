@@ -46,3 +46,9 @@ kotlin {
         }
     }
 }
+
+// Compose の画面のテスト（v2 の runDesktopComposeUiTest）は、kotlinx-coroutines-test の既定の上限（1 分）で動く。
+// 合掌の画面のテストは、CI の Linux で時計を 5 秒進める（1 コマ描くのに 0.1 秒ほどかかる）ので、上限を延ばす。
+tasks.withType<Test>().configureEach {
+    systemProperty("kotlinx.coroutines.test.default_timeout", "3m")
+}

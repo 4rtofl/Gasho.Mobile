@@ -15,8 +15,6 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.LayerHost
 import io.github.takahirom.roborazzi.captureRoboImage
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 /** Web の見本と同じ iPhone の大きさ（393×852、3 倍）。 */
 object Phone {
@@ -29,8 +27,8 @@ object Phone {
  * 画面を iPhone の大きさで描き、`screenshots/<name>.png`（モジュールの中）と比べる。メニュー・ダイアログ（`Layer`）も一緒に撮る。
  * [before] は撮る前の操作（ドロワーを開く、行を長押しする）。動きは、終わるまで進めてから撮る。動きの途中を撮るときは
  * [reduceMotion] を false にし、[before] で時計を止めて進める。
- * 同じ画面の続きを撮るときは、[then] に撮る名前とその前の操作を並べる（組み立て直す時間を省く）。CI では 1 コマ描くのに
- * 0.1 秒ほどかかるので、時計を何秒も進めるときは [timeout] を延ばす。
+ * 同じ画面の続きを撮るときは、[then] に撮る名前とその前の操作を並べる（組み立て直す時間を省く。CI では 1 コマ描くのに
+ * 0.1 秒ほどかかる）。
  * 正しい画像は CI の Linux で描いたもの（docs/decisions.md）。字の縁の描き方の差だけを許す。
  */
 @OptIn(ExperimentalTestApi::class)
@@ -39,12 +37,11 @@ fun capturePhoneScreen(
     before: ComposeUiTest.() -> Unit = {},
     reduceMotion: Boolean = true,
     then: List<Pair<String, ComposeUiTest.() -> Unit>> = emptyList(),
-    timeout: Duration = 60.seconds,
     content: @Composable () -> Unit,
 ) {
     val width = (Phone.WIDTH_DP * Phone.SCALE).toInt()
     val height = (Phone.HEIGHT_DP * Phone.SCALE).toInt()
-    runDesktopComposeUiTest(width = width, height = height, testTimeout = timeout) {
+    runDesktopComposeUiTest(width = width, height = height) {
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(Phone.SCALE)) {
                 // Web の見本は動きを止めて撮るので、ふだんは動きを減らす設定で描く（波紋・揺れが止まる）。
