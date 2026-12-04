@@ -48,7 +48,6 @@ import gasho.core.designsystem.component.SelectOption
 import gasho.core.designsystem.component.Spinner
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.TextField
-import gasho.core.designsystem.component.breakAnywhere
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.icon.Lucide
@@ -563,12 +562,13 @@ private fun SmallButton(text: String, enabled: Boolean, onClick: () -> Unit, spi
 
 /**
  * 作る所のパスと、右のボタン（`flex flex-wrap items-center justify-between gap-2`、パスは `min-w-0 break-all font-mono text-xs`、
- * ボタンは `ml-auto shrink-0`）。パスが長くて並ばなければ、ボタンを次の行の右に置く。
+ * ボタンは `ml-auto shrink-0`）。パスが長くて並ばなければ、ボタンを次の行の右に置く。パスは、Web と違って `-` や `/` などの
+ * 区切りで改行し、欄より長い語だけを途中で改行する（docs/screens.md の回 12）。
  */
 @Composable
 private fun PathAndButton(path: String, button: @Composable () -> Unit) {
     Layout(content = {
-        Text(breakAnywhere(path), style = GashoTheme.type.xs.copy(fontFamily = GashoTheme.type.mono), color = GashoTheme.colors.mutedForeground)
+        Text(path, style = GashoTheme.type.xs.copy(fontFamily = GashoTheme.type.mono), color = GashoTheme.colors.mutedForeground)
         button()
     }) { measurables, constraints ->
         val gap = Space.s2.roundToPx()
@@ -611,7 +611,7 @@ private fun MadeNoticeView(notice: MadeNotice, canPick: Boolean, enabled: Boolea
                 Icon(Lucide.Check, contentDescription = null, size = 16.dp, tint = tw.emerald300)
                 Text(notice.text, style = GashoTheme.type.sm, color = tw.emerald300)
             }
-            Text(breakAnywhere(notice.path), style = GashoTheme.type.xs.copy(fontFamily = GashoTheme.type.mono), color = GashoTheme.colors.mutedForeground)
+            Text(notice.path, style = GashoTheme.type.xs.copy(fontFamily = GashoTheme.type.mono), color = GashoTheme.colors.mutedForeground)
         }
         if (canPick) SmallButton("このフォルダーを選ぶ", enabled = enabled, onClick = onPick)
     }
@@ -639,7 +639,7 @@ private fun TrustQuestion(cwd: String, warnings: List<String>, onTrust: () -> Un
             Icon(Lucide.TriangleExclamationPoint, contentDescription = null, size = 16.dp, tint = tw.amber200)
             Text("このフォルダーは、まだ Claude Code に信頼されていません", Modifier.weight(1f, fill = false), style = type.sm.medium, color = tw.amber200)
         }
-        Text(breakAnywhere(cwd), style = type.xs.copy(fontFamily = type.mono), color = tw.amber100.copy(alpha = 0.8f))
+        Text(cwd, style = type.xs.copy(fontFamily = type.mono), color = tw.amber100.copy(alpha = 0.8f))
         Text(
             "信頼すると、Claude Code はこのフォルダーのファイルを読み書きし、コマンドを実行できるようになります。フォルダーの中の設定（.claude/settings.json の許可や hooks など）も使われます。自分で作ったものや、よく知っているリポジトリだけを信頼してください。信頼したことは Claude Code に保存され、次からは確かめません。",
             style = type.sm,

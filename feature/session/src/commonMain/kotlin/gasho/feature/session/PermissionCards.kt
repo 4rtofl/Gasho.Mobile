@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.sp
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.Icon
 import gasho.core.designsystem.component.Text
-import gasho.core.designsystem.component.breakAnywhere
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.icon.Lucide
@@ -252,7 +251,7 @@ private fun PermissionCard(r: PermissionRequestInfo, agent: AgentKind, connected
                 Icon(Lucide.ChevronRight, contentDescription = null, modifier = Modifier.rotate(turn), size = 14.dp, tint = colors.mutedForeground)
                 Text("入力", style = GashoTheme.type.xs, color = colors.mutedForeground)
             }
-            if (open) Pre(r.input, Modifier.padding(top = 4.dp), wrapAnywhere = true)
+            if (open) Pre(r.input, Modifier.padding(top = 4.dp))
         }
         if (unanswerable) {
             Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
@@ -289,10 +288,10 @@ private fun PermissionCard(r: PermissionRequestInfo, agent: AgentKind, connected
 
 /**
  * 入力・計画・選択肢の見本を、打ったままの等幅の文字で（`max-h-60 overflow-auto rounded-md bg-black/30 px-2.5 py-2 font-mono
- * text-[11px] leading-relaxed text-foreground/80`）。[wrapAnywhere]: 単語の途中でも折り返す（`whitespace-pre-wrap break-all`）。
+ * text-[11px] leading-relaxed text-foreground/80`）。
  */
 @Composable
-private fun Pre(text: String, modifier: Modifier = Modifier, wrapAnywhere: Boolean = false) {
+private fun Pre(text: String, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(6.dp)
     Box(
         modifier
@@ -304,7 +303,7 @@ private fun Pre(text: String, modifier: Modifier = Modifier, wrapAnywhere: Boole
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         val style = GashoTheme.type.xs.copy(fontSize = 11.sp, fontFamily = GashoTheme.type.mono).relaxed
-        Text(if (wrapAnywhere) breakAnywhere(text) else text, style = style, color = GashoTheme.colors.foreground.copy(alpha = 0.8f))
+        Text(text, style = style, color = GashoTheme.colors.foreground.copy(alpha = 0.8f))
     }
 }
 

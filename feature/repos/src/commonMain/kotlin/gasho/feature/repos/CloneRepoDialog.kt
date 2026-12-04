@@ -44,7 +44,6 @@ import gasho.core.designsystem.component.Select
 import gasho.core.designsystem.component.SelectOption
 import gasho.core.designsystem.component.Spinner
 import gasho.core.designsystem.component.Text
-import gasho.core.designsystem.component.breakAnywhere
 import gasho.core.designsystem.icon.Lucide
 import gasho.core.designsystem.medium
 import gasho.core.protocol.MachineInfo
@@ -231,7 +230,7 @@ private fun CloneForm(
                     Icon(Lucide.TriangleExclamationPoint, contentDescription = null, size = 16.dp, tint = amber)
                     Text(u.title, style = type.sm.medium, color = amber)
                 }
-                Text(breakAnywhere(u.path), style = type.xs.copy(fontFamily = type.mono), color = amber)
+                Text(u.path, style = type.xs.copy(fontFamily = type.mono), color = amber)
                 Text(u.reason, style = type.sm, color = amber)
                 Text(u.hint, style = type.xs, color = amber)
             }
@@ -337,7 +336,7 @@ private fun CloneForm(
                 verticalArrangement = Arrangement.spacedBy(Space.s1),
             ) {
                 Text("clone される場所", style = type.xs, color = muted)
-                Text(breakAnywhere(it), style = type.xs.copy(fontFamily = type.mono))
+                Text(it, style = type.xs.copy(fontFamily = type.mono))
             }
         }
 

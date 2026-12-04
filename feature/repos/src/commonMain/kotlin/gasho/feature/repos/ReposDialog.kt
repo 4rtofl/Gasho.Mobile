@@ -41,7 +41,6 @@ import gasho.core.designsystem.component.LocalButtonContent
 import gasho.core.designsystem.component.MonoTextField
 import gasho.core.designsystem.component.Spinner
 import gasho.core.designsystem.component.Text
-import gasho.core.designsystem.component.breakAnywhere
 import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.icon.Lucide
 import gasho.core.designsystem.medium
@@ -252,6 +251,6 @@ private fun MachineRepos(machine: MachineInfo, actions: ReposActions) {
             }
         }
         error?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, style = type.sm, color = GashoTheme.tailwind.red400) }
-        registered?.let { Text("登録しました：${breakAnywhere(it)}", style = type.sm, color = GashoTheme.tailwind.emerald400) }
+        registered?.let { Text("登録しました：$it", style = type.sm, color = GashoTheme.tailwind.emerald400) }
     }
 }

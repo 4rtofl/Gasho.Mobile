@@ -46,7 +46,6 @@ import gasho.core.designsystem.component.PanelButton
 import gasho.core.designsystem.component.SidePanel
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.TextField
-import gasho.core.designsystem.component.breakAnywhere
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.icon.Lucide
@@ -171,7 +170,7 @@ internal fun Breadcrumbs(root: String, path: String, file: String?, onOpen: (Str
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon) Icon(Lucide.FolderOpen, contentDescription = null, size = 14.dp, tint = if (here) colors.foreground else colors.mutedForeground)
-            Text(breakAnywhere(name), style = if (here) style.medium else style, color = if (here) colors.foreground else colors.mutedForeground)
+            Text(name, style = if (here) style.medium else style, color = if (here) colors.foreground else colors.mutedForeground)
         }
     }
 

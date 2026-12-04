@@ -23,7 +23,6 @@ import gasho.core.designsystem.Space
 import gasho.core.designsystem.component.Button
 import gasho.core.designsystem.component.Icon
 import gasho.core.designsystem.component.Text
-import gasho.core.designsystem.component.breakAnywhere
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.icon.Lucide
@@ -52,8 +51,8 @@ internal fun TableButton(text: String, border: Color, color: Color, onClick: () 
 
 /**
  * 押すとコピーするコマンド（Web の `CommandLine`: `flex w-full items-start gap-2 rounded-md border border-border px-2 py-1.5
- * font-mono text-[11px] text-foreground/80`。どこでも折り返す）。地の色は [background]。行の高さは、周りの文字の行の高さの
- * 倍率（[lineHeight]）を継ぐ。
+ * font-mono text-[11px] text-foreground/80`）。地の色は [background]。行の高さは、周りの文字の行の高さの倍率（[lineHeight]）を
+ * 継ぐ。Web は `break-all` でどの字の間でも改行するが、アプリは空白で改行し、欄より長い語だけを途中で改行する（docs/screens.md の回 12）。
  */
 @Composable
 internal fun CommandLine(command: String, background: Color, lineHeight: Float, modifier: Modifier = Modifier) {
@@ -72,7 +71,7 @@ internal fun CommandLine(command: String, background: Color, lineHeight: Float, 
         horizontalArrangement = Arrangement.spacedBy(Space.s2),
         verticalAlignment = Alignment.Top,
     ) {
-        Text(breakAnywhere(command), Modifier.weight(1f), style = style, color = colors.foreground.copy(alpha = 0.8f))
+        Text(command, Modifier.weight(1f), style = style, color = colors.foreground.copy(alpha = 0.8f))
         Icon(Lucide.Copy, contentDescription = null, modifier = Modifier.padding(top = Space.s0_5), size = 14.dp, tint = colors.foreground.copy(alpha = 0.8f))
     }
 }
