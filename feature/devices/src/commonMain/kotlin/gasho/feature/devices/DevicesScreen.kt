@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.sp
 import gasho.core.client.HubApi
 import gasho.core.client.SentResult
 import gasho.core.client.apiErrorText
-import gasho.core.designsystem.pageContent
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
@@ -43,6 +42,7 @@ import gasho.core.designsystem.component.DataTable
 import gasho.core.designsystem.component.DataTableColumn
 import gasho.core.designsystem.component.DataTableSort
 import gasho.core.designsystem.component.DataTableText
+import gasho.core.designsystem.component.DataTableWidth
 import gasho.core.designsystem.component.ErrorText
 import gasho.core.designsystem.component.Icon
 import gasho.core.designsystem.component.PromptDialog
@@ -54,6 +54,7 @@ import gasho.core.designsystem.component.WrapAlign
 import gasho.core.designsystem.component.WrapBetween
 import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.icon.Lucide
+import gasho.core.designsystem.pageContent
 import gasho.core.designsystem.relaxed
 import gasho.core.designsystem.semibold
 import gasho.core.designsystem.tight
@@ -173,15 +174,31 @@ fun DevicesScreen(ui: DevicesUiState, actions: DevicesActions, openUpdates: Bool
     val online = remember(ui.machines) { ui.machines.filter { it.connected }.map { it.id }.toSet() }
     val columns = remember(now, zone, online) {
         listOf(
-            DataTableColumn<DeviceInfo>("name", "名前", value = { it.name }, primary = true, cell = { d -> NameCell(d) }),
-            DataTableColumn("kind", "種類", value = { kindLabel(it.kind) }, cell = { d -> KindCell(d, d.id in online) }),
-            DataTableColumn("createdAt", "登録", value = { it.createdAt }, text = { relativeTime(it.createdAt, now, zone) }),
-            DataTableColumn("lastSeenAt", "最後の接続", value = { it.lastSeenAt ?: 0L }, text = { relativeTime(it.lastSeenAt, now, zone) }),
+            DataTableColumn<DeviceInfo>("name", "名前", value = { it.name }, primary = true, width = DataTableWidth.Share(2f), cell = { d -> NameCell(d) }),
+            DataTableColumn("kind", "種類", value = { kindLabel(it.kind) }, width = DataTableWidth.Fixed(140.dp), cell = { d -> KindCell(d, d.id in online) }),
+            DataTableColumn(
+                "createdAt",
+                "登録",
+                value = { it.createdAt },
+                text = { relativeTime(it.createdAt, now, zone) },
+                width = DataTableWidth.Fixed(110.dp),
+                alignEnd = true,
+            ),
+            DataTableColumn(
+                "lastSeenAt",
+                "最後の接続",
+                value = { it.lastSeenAt ?: 0L },
+                text = { relativeTime(it.lastSeenAt, now, zone) },
+                width = DataTableWidth.Fixed(110.dp),
+                alignEnd = true,
+            ),
             DataTableColumn(
                 "actions",
                 "",
                 value = { null },
                 sortable = false,
+                width = DataTableWidth.Fixed(210.dp),
+                alignEnd = true,
                 cell = { d ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s2, Alignment.End)) {
                         TableButton("名前を変更", border = colors.border, color = colors.foreground) { renaming = d }

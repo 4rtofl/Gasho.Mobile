@@ -28,4 +28,12 @@ class DataTableTest {
         assertEquals(listOf("item 10", "mac-studio", "item 1", "Item 2"), names(sort = DataTableSort("seen", ascending = true)))
         assertEquals(listOf("item 1", "mac-studio", "item 10", "Item 2"), names(sort = DataTableSort("seen", ascending = false)))
     }
+
+    @Test
+    fun 表の見出しを押すと_ほかの列から昇順_降順_既定の順と変わる() {
+        assertEquals(DataTableSort("name", ascending = true), nextHeaderSort(DataTableSort("seen", ascending = false), "name"))
+        assertEquals(DataTableSort("name", ascending = false), nextHeaderSort(DataTableSort("name", ascending = true), "name"))
+        assertEquals(null, nextHeaderSort(DataTableSort("name", ascending = false), "name"))
+        assertEquals(DataTableSort("name", ascending = true), nextHeaderSort(null, "name"))
+    }
 }
