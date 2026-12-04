@@ -4,7 +4,6 @@ import com.russhwolf.settings.MapSettings
 import gasho.core.client.MemoryRegistrationStore
 import gasho.core.state.AppStore
 import gasho.core.state.prefs.DevicePrefs
-import gasho.core.state.prefs.WorktreeListPrefs
 import gasho.core.state.route.Navigator
 import gasho.core.state.route.Route
 import gasho.core.testing.FakeHub
@@ -17,4 +16,4 @@ internal fun testGraph(
     start: Route = Route.Home,
     settings: MapSettings = MapSettings(),
     store: AppStore = AppStore(MemoryRegistrationStore(), hub, scope),
-): AppGraph = AppGraph(store, Navigator(start), WorktreeListPrefs(DevicePrefs(settings)))
+): AppGraph = AppGraph(store, Navigator(start), DevicePrefs(settings))

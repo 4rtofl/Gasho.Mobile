@@ -200,17 +200,20 @@ private fun Home(graph: AppGraph, state: AppState) {
     val now = rememberNow()
     val zone = LocalTimeZone.current
     val ui = remember(state, now, zone) { homeUiState(state, now, zone) }
+    val tileOrder by graph.homeTiles.saved.collectAsState()
     LaunchedEffect(state.connected) {
         if (state.connected) graph.store.requestTokenDays()
     }
     HomeScreen(
         ui = ui,
+        tileOrder = tileOrder,
         actions = remember(graph) {
             HomeActions(
                 onOpen = graph.navigator::go,
                 // 起動のフォーム（`LaunchPanel`）は回 8 で作る（docs/screens.md）。
                 onLaunch = {},
                 onMarkRead = { id -> graph.store.markRead(listOf(id)) },
+                onTileOrder = graph.homeTiles::setOrder,
             )
         },
     )

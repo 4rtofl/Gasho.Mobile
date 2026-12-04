@@ -36,6 +36,8 @@ import gasho.core.designsystem.semibold
 import gasho.core.designsystem.tight
 import gasho.core.state.format.compactNumber
 import gasho.core.state.route.Route
+import gasho.core.state.worktree.arrangeTiles
+import gasho.core.state.worktree.sameOrder
 
 /** ホームの操作。 */
 class HomeActions(
@@ -45,18 +47,26 @@ class HomeActions(
     val onLaunch: () -> Unit,
     /** 通知を既読にする（[NotificationCard.id]）。 */
     val onMarkRead: (String) -> Unit,
+    /** タイルを並べた順を端末に置く。null なら消す（既定の並びに戻す）。 */
+    val onTileOrder: (List<String>?) -> Unit,
 )
 
 /** ホームの幅の上限（`max-w-7xl`）。 */
 private val MaxWidth = 1280.dp
 
 /**
- * ホーム（Web の `views/home.tsx` の `HomeView`）。見出しの行の下に、タイルの格子を置く。タイルは、作業中・確認待ち・待機中・
- * 送った指示の数、セッション、通知、トークン、トークンの内訳、ヒートマップ、最近の操作、working server、メモリの順。列の数はホームの幅で決まり（393dp なら 2 列）、
- * 数のタイルは 1 列、ほかは 2 列を取る。
+ * ホーム（Web の `views/home.tsx` の `HomeView`）。見出しの行の下に、タイルの格子を置く。タイルは既定で [TILE_IDS] の順に並び、
+ * つまみで並べ替えた順 [tileOrder]（端末に置いたもの。null なら既定の順）があればその順にする。列の数はホームの幅で決まり
+ * （393dp なら 2 列）、数のタイルは 1 列、ほかは 2 列を取る。
  */
 @Composable
-fun HomeScreen(ui: HomeUiState, actions: HomeActions, modifier: Modifier = Modifier, scrollState: ScrollState = rememberScrollState()) {
+fun HomeScreen(
+    ui: HomeUiState,
+    actions: HomeActions,
+    tileOrder: List<String>?,
+    modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
+) {
     val touches = remember { HomeTouches() }
     CompositionLocalProvider(LocalHomeTouches provides touches) {
         BoxWithConstraints(modifier.fillMaxSize().reportTouches(touches)) {
@@ -73,8 +83,8 @@ fun HomeScreen(ui: HomeUiState, actions: HomeActions, modifier: Modifier = Modif
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(Modifier.widthIn(max = MaxWidth).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-                    Header(ui.summary, actions.onLaunch)
-                    Tiles(ui, actions, columns = tileColumns(inner), gap = if (wide) Space.s4 else Space.s3, large = wide)
+                    Header(ui.summary, actions.onLaunch, onResetOrder = if (tileOrder != null) ({ actions.onTileOrder(null) }) else null)
+                    Tiles(ui, actions, tileOrder, scrollState, columns = tileColumns(inner), gap = if (wide) Space.s4 else Space.s3, large = wide)
                 }
             }
         }
@@ -82,11 +92,11 @@ fun HomeScreen(ui: HomeUiState, actions: HomeActions, modifier: Modifier = Modif
 }
 
 /**
- * 見出しの行（`flex flex-wrap items-end justify-between gap-3`）: 左に「ホーム」と台数・セッションの数、右に「新しいセッション」。
- * 横に入らなければ、ボタンを下の行の左に置く。
+ * 見出しの行（`flex flex-wrap items-end justify-between gap-3`）: 左に「ホーム」と台数・セッションの数、右に、タイルを並べ替えて
+ * いれば「並びを元に戻す」（[onResetOrder]）と、「新しいセッション」。横に入らなければ、ボタンを下の行の左に置く。
  */
 @Composable
-private fun Header(summary: String, onLaunch: () -> Unit) {
+private fun Header(summary: String, onLaunch: () -> Unit, onResetOrder: (() -> Unit)?) {
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = SpaceBetweenWithGap(Space.s3),
@@ -103,7 +113,8 @@ private fun Header(summary: String, onLaunch: () -> Unit) {
             Text(summary, style = GashoTheme.type.sm, color = GashoTheme.colors.mutedForeground)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s2), verticalAlignment = Alignment.CenterVertically) {
-            HomeButton("新しいセッション", Lucide.Plus, onLaunch, primary = true)
+            if (onResetOrder != null) HomeButton("並びを元に戻す", Lucide.RotateCcw, onResetOrder, HomeButtonLook.Plain)
+            HomeButton("新しいセッション", Lucide.Plus, onLaunch, HomeButtonLook.Primary)
         }
     }
 }
@@ -117,34 +128,39 @@ internal class SpaceBetweenWithGap(private val gap: Dp) : Arrangement.Horizontal
     }
 }
 
-/** 格子に置くタイル。 */
-private class HomeTileSpec(val size: TileSize, val tall: Boolean = false, val content: @Composable () -> Unit)
+/** タイルの id の既定の並び（Web の `TILE_NAMES` のキー）。端末に置く並びは、この id で書く。 */
+internal val TILE_IDS = listOf(
+    "busy", "waiting", "idle", "sent", "sessions", "notifications",
+    "tokens", "tokenBreakdown", "tokenHeatmap", "operations", "machines", "memory",
+)
 
 @Composable
-private fun Tiles(ui: HomeUiState, actions: HomeActions, columns: Int, gap: Dp, large: Boolean) {
+private fun Tiles(ui: HomeUiState, actions: HomeActions, tileOrder: List<String>?, scrollState: ScrollState, columns: Int, gap: Dp, large: Boolean) {
     val chart = GashoTheme.chart
-    val tiles = listOf(
+    fun tile(id: String, name: String, size: TileSize, tall: Boolean = false, content: @Composable () -> Unit) =
+        BentoTile(id, name, tileSpan(size, tall, columns), content)
+    val byId = listOf(
         // メーターは、その状態のセッションの割合（Gasho のほかの所の状態の点と同じ色）。
-        HomeTileSpec(TileSize.Stat) {
+        tile("busy", "作業中", TileSize.Stat) {
             StatCard(
                 "作業中", Lucide.Zap, ui.busy.count.toDouble(), ui.busy.names,
                 meter = StatMeter(ui.busy.total, chart.amber), large = large,
             )
         },
         // Web は数を橙にするつもりで書いているが、CSS の並びで白が勝って白く出る。見本に合わせて白にする（NIGHT-LOG の回 3）。
-        HomeTileSpec(TileSize.Stat) {
+        tile("waiting", "確認待ち", TileSize.Stat) {
             StatCard(
                 "確認待ち", Lucide.Hand, ui.waiting.count.toDouble(), ui.waiting.names,
                 meter = StatMeter(ui.waiting.total, chart.amber), large = large,
             )
         },
-        HomeTileSpec(TileSize.Stat) {
+        tile("idle", "待機中", TileSize.Stat) {
             StatCard(
                 "待機中", Lucide.Moon, ui.idle.count.toDouble(), ui.idle.names,
                 meter = StatMeter(ui.idle.total, chart.emerald), large = large,
             )
         },
-        HomeTileSpec(TileSize.Stat) {
+        tile("sent", "送った指示", TileSize.Stat) {
             StatCard(
                 "送った指示", Lucide.Send, ui.sent.total.toDouble(), "過去24時間",
                 trend = ui.sent.trend.map { it.toDouble() },
@@ -156,10 +172,10 @@ private fun Tiles(ui: HomeUiState, actions: HomeActions, columns: Int, gap: Dp, 
                 large = large,
             )
         },
-        HomeTileSpec(TileSize.Large) {
+        tile("sessions", "セッション", TileSize.Large) {
             Tile("セッション", Lucide.Layers) { Sessions(ui.sessions, actions.onOpen, actions.onLaunch) }
         },
-        HomeTileSpec(TileSize.Small, tall = true) {
+        tile("notifications", "通知", TileSize.Small, tall = true) {
             Tile(null, null) {
                 NotificationStack(
                     ui.notifications,
@@ -171,7 +187,7 @@ private fun Tiles(ui: HomeUiState, actions: HomeActions, columns: Int, gap: Dp, 
                 )
             }
         },
-        HomeTileSpec(TileSize.Small) {
+        tile("tokens", "トークン", TileSize.Small) {
             StatCard(
                 "トークン", Lucide.Cpu, ui.tokens.total.toDouble(), "過去24時間（サブエージェントを含む）",
                 trend = ui.tokens.trend.map { it.toDouble() },
@@ -184,13 +200,25 @@ private fun Tiles(ui: HomeUiState, actions: HomeActions, columns: Int, gap: Dp, 
                 large = large,
             )
         },
-        HomeTileSpec(TileSize.Medium) { Tile("トークンの内訳（過去24時間）", Lucide.Cpu) { TokenBreakdown(ui.tokens) } },
-        HomeTileSpec(TileSize.Large) { Tile("トークンのヒートマップ", Lucide.CalendarDays) { TokenHeatmap(ui.heatmap) } },
-        HomeTileSpec(TileSize.Medium) { Tile("最近の操作", Lucide.CircleDot) { Operations(ui.operations, actions.onOpen) } },
-        HomeTileSpec(TileSize.Small) { Tile("working server", Lucide.Server) { Machines(ui.machines) } },
-        HomeTileSpec(TileSize.Small) { Tile("メモリ", Lucide.MemoryStick) { MemoryMeters(ui.memory) } },
-    )
-    BentoGrid(tiles.map { tileSpan(it.size, it.tall, columns) }, columns, gap) {
-        for (t in tiles) BentoItem { t.content() }
-    }
+        tile("tokenBreakdown", "トークンの内訳", TileSize.Medium) {
+            Tile("トークンの内訳（過去24時間）", Lucide.Cpu) { TokenBreakdown(ui.tokens) }
+        },
+        tile("tokenHeatmap", "トークンのヒートマップ", TileSize.Large) {
+            Tile("トークンのヒートマップ", Lucide.CalendarDays) { TokenHeatmap(ui.heatmap) }
+        },
+        tile("operations", "最近の操作", TileSize.Medium) {
+            Tile("最近の操作", Lucide.CircleDot) { Operations(ui.operations, actions.onOpen) }
+        },
+        tile("machines", "working server", TileSize.Small) { Tile("working server", Lucide.Server) { Machines(ui.machines) } },
+        tile("memory", "メモリ", TileSize.Small) { Tile("メモリ", Lucide.MemoryStick) { MemoryMeters(ui.memory) } },
+    ).associateBy { it.id }
+    val tiles = remember(tileOrder) { arrangeTiles(TILE_IDS, tileOrder) }.mapNotNull { byId[it] }
+    BentoGrid(
+        tiles,
+        columns,
+        gap,
+        // 既定の並びに戻したら、何も置かない（あとで Gasho が足すタイルが、決まった場所に入る）。
+        onReorder = { ids -> actions.onTileOrder(if (sameOrder(ids, TILE_IDS)) null else ids) },
+        scrollState = scrollState,
+    ) { tile, lifted -> BentoItem(tile, lifted) }
 }

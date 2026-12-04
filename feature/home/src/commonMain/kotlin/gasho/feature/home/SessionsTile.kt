@@ -278,12 +278,12 @@ private fun NoSessions(onLaunch: () -> Unit) {
             color = GashoTheme.colors.mutedForeground,
             textAlign = TextAlign.Center,
         )
-        HomeButton("セッションを起動する", Lucide.Rocket, onLaunch, primary = false)
+        HomeButton("セッションを起動する", Lucide.Rocket, onLaunch, HomeButtonLook.Outline)
     }
 }
 
 /** 1dp の点線の枠（CSS の `border-dashed`）。線は 3dp ずつ描いて空ける。 */
-private fun Modifier.dashedBorder(color: Color, radius: Dp): Modifier = drawBehind {
+internal fun Modifier.dashedBorder(color: Color, radius: Dp): Modifier = drawBehind {
     val w = 1.dp.toPx()
     val dash = 3.dp.toPx()
     drawRoundRect(
@@ -295,30 +295,43 @@ private fun Modifier.dashedBorder(color: Color, radius: Dp): Modifier = drawBehi
     )
 }
 
-/**
- * ホームのボタン（`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm`、絵は 16dp）。[primary] なら白の地に
- * 黒い字（「新しいセッション」）、そうでなければ枠だけ（「セッションを起動する」）。
- */
+/** ホームのボタンの見た目。 */
+internal enum class HomeButtonLook {
+    /** 白の地に黒い字（「新しいセッション」。`bg-primary px-3 font-medium`）。 */
+    Primary,
+
+    /** 枠だけ（「セッションを起動する」。`border px-3`）。 */
+    Outline,
+
+    /** 地も枠も無い薄い字（「並びを元に戻す」。`px-2.5 text-muted-foreground`）。 */
+    Plain,
+}
+
+/** ホームのボタン（`inline-flex items-center gap-1.5 rounded-lg py-1.5 text-sm`、絵は 16dp）。 */
 @Composable
-internal fun HomeButton(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, primary: Boolean) {
+internal fun HomeButton(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, look: HomeButtonLook) {
     val colors = GashoTheme.colors
     val shape = RoundedCornerShape(Radius.lg)
-    val look = if (primary) {
-        Modifier.background(colors.primary, shape)
-    } else {
-        Modifier.cssBorder(colors.border, shape)
+    val surface = when (look) {
+        HomeButtonLook.Primary -> Modifier.background(colors.primary, shape)
+        HomeButtonLook.Outline -> Modifier.cssBorder(colors.border, shape)
+        HomeButtonLook.Plain -> Modifier
     }
-    val color = if (primary) colors.primaryForeground else GashoTheme.tailwind.neutral300
+    val color = when (look) {
+        HomeButtonLook.Primary -> colors.primaryForeground
+        HomeButtonLook.Outline -> GashoTheme.tailwind.neutral300
+        HomeButtonLook.Plain -> colors.mutedForeground
+    }
     Row(
         Modifier
             .clip(shape)
-            .then(look)
+            .then(surface)
             .tappable(onClick = onClick)
-            .padding(horizontal = Space.s3, vertical = Space.s1_5),
+            .padding(horizontal = if (look == HomeButtonLook.Plain) Space.s2_5 else Space.s3, vertical = Space.s1_5),
         horizontalArrangement = Arrangement.spacedBy(Space.s1_5),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, size = 16.dp, tint = color)
-        Text(text, style = if (primary) GashoTheme.type.sm.medium else GashoTheme.type.sm, color = color, maxLines = 1)
+        Text(text, style = if (look == HomeButtonLook.Primary) GashoTheme.type.sm.medium else GashoTheme.type.sm, color = color, maxLines = 1)
     }
 }

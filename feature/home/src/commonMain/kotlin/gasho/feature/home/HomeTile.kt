@@ -28,6 +28,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.role
+import gasho.core.designsystem.ring
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -85,19 +92,50 @@ internal fun Tile(title: String?, icon: ImageVector?, modifier: Modifier = Modif
 
 /**
  * 格子の 1 つの場所（Web の `BentoItem`）。タイルを置き、上の辺の真ん中に、動かすときにつかむつまみを描く（タッチの画面では
- * 常に出す。`h-6 w-12 rounded-b-lg pt-0.5`、GripHorizontal 16dp）。
- * 回 3 ではつまみを描くだけにし、押して動かすのは回 4 で足す（docs/screens.md）。それまでは読み上げにも出さない。
+ * 常に出す。`h-6 w-12 rounded-b-lg pt-0.5`、GripHorizontal 16dp）。つまみを押して動かすと、タイルを並べ替える（[BentoGrid]）。
+ * 読み上げでは「「名前」を移動」のボタンとして読み、前・後ろ・先頭・最後に移す操作を持つ。
+ *
+ * 動かしている間（[lifted]）は、影と白の 20% の枠を付け、置く場所に破線の枠を出す。
  */
 @Composable
-internal fun BentoItem(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(modifier) {
-        content()
+internal fun TileSortScope.BentoItem(tile: BentoTile, lifted: Boolean) {
+    val white = GashoTheme.tailwind.white
+    Box(
+        if (lifted) {
+            Modifier
+                .shadow(24.dp, TileShape, clip = false, ambientColor = GashoTheme.tailwind.black, spotColor = GashoTheme.tailwind.black)
+                .ring(white.copy(alpha = 0.2f), Radius.xxl)
+        } else {
+            Modifier
+        },
+    ) {
+        if (lifted) {
+            // 置く場所は、タイルが指について動いても、そこに残す。
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        val o = liftOffset(tile.id)
+                        translationX = -o.x
+                        translationY = -o.y
+                    }
+                    .dashedBorder(white.copy(alpha = 0.2f), Radius.xxl),
+            )
+        }
+        tile.content()
+        val name = "「${tile.name}」を移動"
+        val actions = moveActions(tile.id)
         Box(
             Modifier
                 .align(Alignment.TopCenter)
                 .size(width = 48.dp, height = 24.dp)
-                .padding(top = Space.s0_5)
-                .clearAndSetSemantics { },
+                .dragHandle(tile.id)
+                .clearAndSetSemantics {
+                    contentDescription = name
+                    role = Role.Button
+                    customActions = actions
+                }
+                .padding(top = Space.s0_5),
             contentAlignment = Alignment.TopCenter,
         ) {
             Icon(Lucide.GripHorizontal, contentDescription = null, size = 16.dp, tint = GashoTheme.tailwind.neutral500)
