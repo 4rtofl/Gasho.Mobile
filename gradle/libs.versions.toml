@@ -15,6 +15,7 @@ navigationevent = "1.1.0"
 robolectric = "4.18.1"
 markdown = "0.7.18"
 coil = "3.6.3"
+filekit = "0.17.1"
 junit = "4.13.2"
 # Compose 1.13.0 の androidx の部品は 37.1 以上を求める。
 android-compileSdk = "37"
@@ -45,6 +46,7 @@ ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
 ktor-server-websockets = { module = "io.ktor:ktor-server-websockets", version.ref = "ktor" }
 jetbrains-markdown = { module = "org.jetbrains:markdown", version.ref = "markdown" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "filekit" }
 coil-network-ktor = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
 coil-test = { module = "io.coil-kt.coil3:coil-test", version.ref = "coil" }
 multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatform-settings" }
