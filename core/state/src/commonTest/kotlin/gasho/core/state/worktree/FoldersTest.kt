@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 // Web の `apps/web/test/folders.test.ts` の写し（Gasho.Web de26cba）。gasho-daemon が受け取るフォルダーの名前とリポジトリを、
-// 新しいセッションの欄も受け取り、clone のフォルダーに同じ名前を付ける。
+// 新しいセッションの欄と clone のダイアログも受け取り、clone のフォルダーに同じ名前を付ける。
 private const val OWNER_NAME = "リポジトリは「owner/name」か、GitHub のリポジトリの URL で指定してください。"
 
 class FoldersTest {
@@ -62,5 +62,30 @@ class FoldersTest {
         assertEquals(listOf("/srv/x", "/x"), folderChoices(listOf("/srv/x", "/x")))
         assertEquals("/home/rg/repos/ws", childPath("/home/rg/repos/", "ws"))
         assertEquals("/ws", childPath("/", "ws"))
+    }
+
+    @Test
+    fun clone_にはリポジトリと絶対パスのフォルダーと_フォルダーになれる名前が要る() {
+        assertEquals(null, cloneProblem("/srv", "cli/cli", ""))
+        assertEquals(null, cloneProblem("/srv", "cli/cli", "gh"))
+        assertEquals(repoProblem(""), cloneProblem("/srv", "", ""))
+        assertEquals(repoProblem("not a repo"), cloneProblem("/srv", "not a repo", ""))
+        assertEquals("clone 先のフォルダーを入れてください。", cloneProblem("", "cli/cli", ""))
+        assertEquals("clone 先のフォルダーを絶対パスで入れてください。", cloneProblem("srv/code", "cli/cli", ""))
+        assertEquals(folderNameProblem("a/b"), cloneProblem("/srv", "cli/cli", "a/b"))
+        // 「.git」だけでは、リポジトリから取れる名前が無い。
+        assertEquals("フォルダーの名前を入れてください。", cloneProblem("/srv", "owner/.git", ""))
+        assertEquals(null, cloneProblem("/srv", "owner/.git", "named"))
+    }
+
+    @Test
+    fun clone_が入る所は_付けた名前か_リポジトリの名前() {
+        assertEquals("/srv/code/go-gh", clonePath("/srv/code", "cli/go-gh", ""))
+        assertEquals("/srv/code/go-gh", clonePath("/srv/code/", "https://github.com/cli/go-gh.git", ""))
+        assertEquals("/srv/code/gh", clonePath("/srv/code", "cli/go-gh", "gh"))
+        assertEquals("/go-gh", clonePath("/", "cli/go-gh", ""))
+        assertEquals("/srv/code/…", clonePath("/srv/code", "", ""))
+        assertEquals(null, clonePath("srv/code", "cli/go-gh", ""))
+        assertEquals(null, clonePath("", "cli/go-gh", ""))
     }
 }

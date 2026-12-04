@@ -1,9 +1,11 @@
 package gasho.core.state.worktree
 
+import gasho.core.protocol.FolderRepo
 import gasho.core.protocol.GashoNotification
 import gasho.core.protocol.GitHubRepo
 import gasho.core.protocol.Hibernation
 import gasho.core.protocol.MachineInfo
+import gasho.core.protocol.RegisteredRepo
 import gasho.core.protocol.SessionInfo
 import gasho.core.protocol.SessionStatus
 import gasho.core.state.NAME_ORDER
@@ -136,6 +138,12 @@ fun worktreeKey(machine: String, path: String): String = "$machine\u001f$path"
 
 /** リポジトリの名前: GitHub のリポジトリの名前か、フォルダーの名前（bare のリポジトリは `.git` を除く）。 */
 private fun repoName(folder: String, github: GitHubRepo?): String = github?.name ?: basename(folder).removeSuffix(".git")
+
+/** 登録したリポジトリの名前。 */
+fun registeredRepoName(r: RegisteredRepo): String = repoName(r.path, r.github)
+
+/** 登録できるリポジトリの名前: フォルダーの名前。 */
+fun folderRepoName(r: FolderRepo): String = repoName(r.path, null)
 
 /** 組み立てている途中の worktree（Web は `WorktreeSessions` の object をそのまま書き換える）。 */
 private class Building(

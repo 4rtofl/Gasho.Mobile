@@ -214,7 +214,7 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
 private fun launchActions(graph: AppGraph) = LaunchActions(
     launch = { machine, cwd, name, trust, agent -> launchSession(graph.store, machine, cwd, agent, name, trust) },
     createFolder = { machine, parent, name -> createFolder(graph.store, machine, parent, name) },
-    clone = { machine, parent, repo, name -> cloneRepo(graph.store, machine, parent, repo, name) },
+    clone = { machine, parent, repo, name -> cloneRepo(graph.store, machine, parent, repo, name).result },
     open = { machine, sessionId -> graph.navigator.go(Route.Session(machine, sessionId)) },
 )
 
