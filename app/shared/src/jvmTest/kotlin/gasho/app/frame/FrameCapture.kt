@@ -3,6 +3,7 @@ package gasho.app.frame
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import com.russhwolf.settings.MapSettings
 import gasho.app.testGraph
 import gasho.core.state.AppState
 import gasho.core.state.route.Route
@@ -25,12 +26,18 @@ private val ShotClock = object : Clock {
 private val ShotZone = TimeZone.of("Asia/Tokyo")
 
 /**
- * 登録したあとの画面の枠を [state] で描き、[before] の操作のあとを撮る。時刻は Web の見本と同じ時計と時間帯で数える
+ * 登録したあとの画面の枠を [state] と端末の設定 [settings] で描き、[before] の操作のあとを撮る。時刻は Web の見本と同じ時計と時間帯で数える
  * （「3 分前」「昨日」が見本と同じになる）。
  */
 @OptIn(ExperimentalTestApi::class)
-internal fun captureFrame(name: String, state: AppState, start: Route = Route.Home, before: ComposeUiTest.() -> Unit = {}) {
-    val graph = testGraph(CoroutineScope(Dispatchers.Unconfined), start = start)
+internal fun captureFrame(
+    name: String,
+    state: AppState,
+    start: Route = Route.Home,
+    settings: MapSettings = MapSettings(),
+    before: ComposeUiTest.() -> Unit = {},
+) {
+    val graph = testGraph(CoroutineScope(Dispatchers.Unconfined), start = start, settings = settings)
     capturePhoneScreen(name, before) {
         CompositionLocalProvider(LocalClock provides ShotClock, LocalTimeZone provides ShotZone) {
             AppFrame(graph, state)

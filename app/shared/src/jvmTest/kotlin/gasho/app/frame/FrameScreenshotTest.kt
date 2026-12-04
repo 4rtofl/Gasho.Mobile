@@ -77,7 +77,7 @@ class FrameScreenshotTest {
     }
 
     private fun frame(name: String, state: AppState, start: Route = Route.Home, before: ComposeUiTest.() -> Unit = {}) =
-        captureFrame(name, state, start, before)
+        captureFrame(name, state, start, before = before)
 }
 
 @OptIn(ExperimentalTestApi::class)

@@ -1,0 +1,14 @@
+# 回 4: アプリの画面のテストの画像（app/shared/screenshots/）と、並べる Web の見本（.reference/web/）。
+# Web の見本は、トークンが 0・内訳が空・操作が 0 件の状態だけ（11-home-scroll-2〜4）。値があるときと、並べ替えの途中と後は、
+# Web の見本が無いので、同じタイルが写る見本と並べる。
+home_scroll_2 11-home-scroll-2
+home_scroll_3 11-home-scroll-3
+home_scroll_4 11-home-scroll-4
+home_tokens 11-home-scroll-2
+home_heatmap_selected 11-home-scroll-3
+home_heatmap_loading 11-home-scroll-3
+home_heatmap_not_reported 11-home-scroll-3
+home_heatmap_empty 11-home-scroll-3
+home_operations 11-home-scroll-4
+home_reordering 11-home-scroll-1
+home_reordered 11-home
