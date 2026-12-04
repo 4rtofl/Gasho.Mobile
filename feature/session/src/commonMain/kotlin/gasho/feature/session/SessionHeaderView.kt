@@ -31,6 +31,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,17 +42,23 @@ import gasho.core.designsystem.component.PopoverAlign
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.icon.Lucide
+import gasho.core.designsystem.isDesktop
 import gasho.core.designsystem.medium
+import gasho.core.designsystem.semibold
+import gasho.core.designsystem.tight
 import gasho.core.protocol.SessionRepo
 import gasho.core.state.route.SessionPanel
 import gasho.core.ui.AgentMark
 import gasho.core.ui.BackLink
+import gasho.core.ui.SessionState
 
 // Web の `views/session.tsx` の `SessionView` のヘッダーと `components/repo-picker.tsx` の写し（Gasho.Web de26cba）。
 
 /**
  * セッションのヘッダー（`space-y-2 border-b border-border px-4 py-3`）: ホームへ戻る所、どの working server のどのフォルダーか、
  * そのあとに確認待ち・リポジトリ・ブランチ・ファイル・PR・最終更新・費用を折り返して並べる。スマホでは、名前と状態は上のバーに出す。
+ * 幅の広い形（`md:`）では上のバーが無いので、名前（`text-lg font-semibold tracking-tight`）を場所の上に、状態を右に出し、
+ * 左右を 24dp 空ける（`md:px-6`）。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -60,6 +67,8 @@ internal fun SessionHeaderView(header: SessionHeader, onHome: () -> Unit, onOpen
     val muted = colors.mutedForeground
     val xs = GashoTheme.type.xs
     val uri = LocalUriHandler.current
+    val desktop = isDesktop()
+    val inset = if (desktop) 24.dp else 16.dp
     Column(
         Modifier
             .fillMaxWidth()
@@ -67,14 +76,34 @@ internal fun SessionHeaderView(header: SessionHeader, onHome: () -> Unit, onOpen
                 val px = 1.dp.toPx()
                 drawRect(colors.border, Offset(0f, size.height - px), Size(size.width, px))
             }
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 13.dp),
+            .padding(start = inset, end = inset, top = 12.dp, bottom = 13.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // まわりの文字は 16px・行の高さ 24px。下の 8px は `space-y-2` の空きが行に入るので、上だけ空く（Web の見本で測った）。
         BackLink(onHome, Modifier.padding(top = 3.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            header.agent?.let { AgentMark(it) }
-            Text(header.where, style = xs, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val where = @Composable {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                header.agent?.let { AgentMark(it) }
+                Text(header.where, style = xs, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (desktop) {
+            // `flex items-start justify-between gap-3`
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        header.title,
+                        Modifier.semantics { heading() },
+                        style = GashoTheme.type.lg.semibold.tight,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    where()
+                }
+                SessionState(header.status, header.hibernation)
+            }
+        } else {
+            where()
         }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),

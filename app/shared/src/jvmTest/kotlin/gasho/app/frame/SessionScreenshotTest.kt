@@ -27,6 +27,7 @@ import gasho.core.state.TranscriptState
 import gasho.core.state.route.Route
 import gasho.core.testing.SampleWorld
 import gasho.core.testing.SampleWorld.Ids
+import gasho.core.testing.Screen
 import kotlin.test.Test
 
 private const val MAC = SampleWorld.MAC_STUDIO
@@ -72,16 +73,32 @@ class SessionScreenshotTest {
         change: (AppState) -> AppState = { it },
         prepare: (AppGraph) -> Unit = {},
         answer: ((SessionCommand) -> CommandResult?)? = null,
+        screen: Screen = Screen.Phone,
         before: ComposeUiTest.() -> Unit = {},
     ) {
         val world = SampleWorld.appState(now, offline = offline, connected = connected, readSessions = setOf(id), transcriptsFrom = from)
         val state = world.copy(usage = world.usage.mapValues { (_, u) -> u.copy(usage = u.usage?.copy(at = clock)) })
-        captureFrame(name, change(state), start = Route.Session(machine, id), clock = clock, prepare = prepare, answer = answer, before = before)
+        captureFrame(name, change(state), start = Route.Session(machine, id), clock = clock, prepare = prepare, answer = answer, screen = screen, before = before)
     }
 
     /** 作業中のセッション。見本の 20-session-busy は、撮る前に同じ worker で発言を 81 個作っていた。 */
     private fun busy(name: String, at: Long, before: ComposeUiTest.() -> Unit = {}) =
         shot(name, Ids.BUSY, WEB_NOW + at, from = 81, before = before)
+
+    /**
+     * 幅の広い形（見本の 71-session-ipad・71-session-ipad-land）。名前と状態をヘッダーに出し、ヘッダーは初めから出す。見出しを隠すと
+     * 71-session-no-header-ipad-land。
+     */
+    @Test
+    fun 作業中のセッション_iPad() = shot("session_ipad", Ids.BUSY, WEB_NOW + 37 * SECOND, screen = Screen.Tablet)
+
+    @Test
+    fun 作業中のセッション_iPad_横() = shot(
+        "session_ipad_land",
+        Ids.BUSY,
+        WEB_NOW + 37 * SECOND,
+        screen = Screen.TabletLand,
+    )
 
     @Test
     fun 作業中のセッション() = busy("session_busy", 37 * SECOND)

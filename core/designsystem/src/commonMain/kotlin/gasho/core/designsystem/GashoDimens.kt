@@ -1,9 +1,14 @@
 package gasho.core.designsystem
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 
 /**
  * 間隔と大きさ。CSS の 1px を 1dp にする（Web の iPhone での 393px と、アプリの 393dp が同じ幅になる）。
@@ -48,9 +53,20 @@ object Size {
     /** セッションのタブの行と下の欄（`h-9`）。 */
     val tabRow = 36.dp
 
+    /** Tailwind の `sm:`（窓の幅 640px 以上）。 */
+    val smMinWidth = 640.dp
+
     /** これより狭いとスマホの形にする（`lib/media.ts` の `(min-width: 768px)`）。 */
     val desktopMinWidth = 768.dp
 }
+
+/** 窓の幅と高さ（Web の `window.innerWidth`・`innerHeight`。Tailwind の `sm:`・`md:` が比べる幅）。 */
+@Composable
+fun windowSize(): DpSize = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
+
+/** 窓の幅が [Size.desktopMinWidth] 以上か（Web の `useMediaQuery(DESKTOP)`。Tailwind の `md:`）。 */
+@Composable
+fun isDesktop(): Boolean = windowSize().width >= Size.desktopMinWidth
 
 /** 親の余白の中で、左右へ [amount] ずつはみ出して広げる（Tailwind の `-mx-*`）。 */
 fun Modifier.bleedX(amount: Dp): Modifier = layout { measurable, constraints ->

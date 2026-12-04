@@ -1,12 +1,28 @@
 package gasho.app.frame
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import gasho.app.AppGraph
+import gasho.core.designsystem.GashoTheme
+import gasho.core.designsystem.component.LocalPanelDocked
 import gasho.core.state.AppState
 import gasho.core.state.FileKey
 import gasho.core.state.files.Eol
@@ -18,10 +34,10 @@ import gasho.core.ui.LocalTimeZone
 import gasho.core.ui.rememberNow
 import gasho.feature.files.FileActions
 import gasho.feature.files.FilePanel
+import gasho.feature.files.FileUiState
 import gasho.feature.files.FolderActions
 import gasho.feature.files.FolderPanel
 import gasho.feature.files.FolderUiState
-import gasho.feature.files.FileUiState
 import gasho.feature.files.fileUiState
 import gasho.feature.files.folderUiState
 import gasho.feature.graph.GraphActions
@@ -145,4 +161,69 @@ private fun Graph(graph: AppGraph, state: AppState, route: Route.Session, repo: 
             onBranchList = graph.panels.branchList::set,
         ),
     )
+}
+
+// Web の `lib/widths.ts` の、セッションの横のパネルの幅。
+private val PANEL_WIDTH_MIN = 380.dp
+private val PANEL_WIDTH_MAX = 620.dp
+
+/** パネルを会話の上に重ねるとき、左に見えたままにする会話の幅（いちばん狭い 768dp の窓で、サイドバーとパネルが残す幅）。 */
+private val CONVERSATION_MIN = 140.dp
+
+/** パネルの横に並べた会話が、読める幅の下限（スマホの画面ほど）。 */
+private val CONVERSATION_READABLE = 360.dp
+
+/** [room]（会話とパネルで分ける幅: 窓からサイドバーを除いた幅）では、会話が読めないので、パネルを会話の上に重ねるか。 */
+private fun panelOverlays(room: Dp): Boolean = room - PANEL_WIDTH_MIN < CONVERSATION_READABLE
+
+/** [width] を、パネルの幅の範囲と、[room] で会話に残す幅に収める（Web の `clampPanelWidth`）。 */
+private fun clampPanelWidth(width: Dp, room: Dp = Dp.Infinity): Dp {
+    val left = if (room != Dp.Infinity && panelOverlays(room)) CONVERSATION_MIN else CONVERSATION_READABLE
+    return maxOf(PANEL_WIDTH_MIN, minOf(PANEL_WIDTH_MAX, room - left, width))
+}
+
+/**
+ * 幅の広い形で、[main]（セッションの画面）の右に [panel] を出す（Web の `App.tsx` の `DockedPanel`。`border-l border-border
+ * bg-background`）。パネルの幅は窓の 40% を範囲に収めたもの（Web の `defaultPanelWidth`）。会話が読めない幅になるときは、
+ * 会話の上に重ねて影を付け（`absolute right-0 shadow-2xl shadow-black/50`）、左に会話を少し見せる。[panel] が無ければ
+ * [main] だけを出す。パネルを開き閉じしても [main] は作り直さない（スクロールと入力欄を残す）。
+ */
+@Composable
+internal fun DockedPanel(windowWidth: Dp, panel: (@Composable () -> Unit)?, modifier: Modifier = Modifier, main: @Composable () -> Unit) {
+    BoxWithConstraints(modifier) {
+        val room = maxWidth
+        val overlays = panelOverlays(room)
+        val width = clampPanelWidth(clampPanelWidth(windowWidth * 0.4f), room)
+        val border = GashoTheme.colors.border
+        Layout(
+            content = {
+                Box { main() }
+                if (panel != null) {
+                    Box(
+                        Modifier
+                            .then(if (overlays) Modifier.shadow(25.dp, ambientColor = Color.Black, spotColor = Color.Black) else Modifier)
+                            .background(GashoTheme.colors.background)
+                            .drawWithContent {
+                                drawContent()
+                                drawLine(border, Offset(0.5.dp.toPx(), 0f), Offset(0.5.dp.toPx(), size.height), 1.dp.toPx())
+                            }
+                            .padding(start = 1.dp),
+                    ) {
+                        CompositionLocalProvider(LocalPanelDocked provides true) { panel() }
+                    }
+                }
+            },
+        ) { measurables, constraints ->
+            val w = constraints.maxWidth
+            val h = constraints.maxHeight
+            val panelW = if (measurables.size > 1) width.roundToPx().coerceAtMost(w) else 0
+            val mainW = if (overlays) w else w - panelW
+            val m = measurables[0].measure(Constraints.fixed(mainW, h))
+            val p = measurables.getOrNull(1)?.measure(Constraints.fixed(panelW, h))
+            layout(w, h) {
+                m.place(0, 0)
+                p?.place(w - panelW, 0)
+            }
+        }
+    }
 }

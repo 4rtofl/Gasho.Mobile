@@ -15,6 +15,7 @@ import gasho.core.protocol.SessionCommand
 import gasho.core.state.route.Route
 import gasho.core.state.worktree.RememberedWorktree
 import gasho.core.testing.SampleWorld
+import gasho.core.testing.Screen
 import kotlin.test.Test
 
 private const val NOW = SHOT_NOW
@@ -38,8 +39,13 @@ class WorktreeScreenshotTest {
         path: String = NO_SESSION_YET,
         prepare: (AppGraph) -> Unit = {},
         answer: ((SessionCommand) -> CommandResult?)? = null,
+        screen: Screen = Screen.Phone,
         before: ComposeUiTest.() -> Unit = {},
-    ) = captureFrame(name, SampleWorld.appState(NOW, offline = true), start = Route.Worktree(MAC, path), prepare = prepare, answer = answer, before = before)
+    ) = captureFrame(name, SampleWorld.appState(NOW, offline = true), start = Route.Worktree(MAC, path), prepare = prepare, answer = answer, screen = screen, before = before)
+
+    /** 幅の広い形（見本の 73-worktree-ipad-land）。 */
+    @Test
+    fun セッションの無い_worktree_iPad_横() = shot("worktree_ipad_land", screen = Screen.TabletLand)
 
     @Test
     fun セッションの無い_worktree() = shot("worktree")

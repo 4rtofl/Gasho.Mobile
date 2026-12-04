@@ -24,6 +24,7 @@ import gasho.core.protocol.SessionStatus
 import gasho.core.state.AppState
 import gasho.core.state.Auth
 import gasho.core.testing.SampleWorld
+import gasho.core.testing.Screen
 import kotlin.test.Test
 
 private const val NOW = SHOT_NOW
@@ -39,6 +40,13 @@ private const val DAY = 24 * HOUR
  */
 @OptIn(ExperimentalTestApi::class)
 class HomeScreenshotTest {
+    /** 幅の広い形（見本の 70-home-ipad・70-home-ipad-land）。サイドバーが左に出る。 */
+    @Test
+    fun ホーム_iPad() = captureFrame("home_ipad", SampleWorld.appState(NOW, offline = true), screen = Screen.Tablet)
+
+    @Test
+    fun ホーム_iPad_横() = captureFrame("home_ipad_land", SampleWorld.appState(NOW, offline = true), screen = Screen.TabletLand)
+
     @Test
     fun ホーム() = captureFrame("home", SampleWorld.appState(NOW, offline = true))
 
@@ -174,7 +182,7 @@ internal fun ComposeUiTest.scrollHomeTo(matcher: SemanticsMatcher, margin: Float
     val home = homeScroll()
     val node = onNode(matcher).fetchSemanticsNode()
     val top = home.fetchSemanticsNode().boundsInRoot.top
-    // 画面は Phone.SCALE の密度で描くので、テストの窓の密度でなく、部品の密度で dp を px にする。
+    // 画面は Screen.Phone の密度で描くので、テストの窓の密度でなく、部品の密度で dp を px にする。
     val px = margin * node.layoutInfo.density.density
     home.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, node.positionInRoot.y - top - px) }
 }

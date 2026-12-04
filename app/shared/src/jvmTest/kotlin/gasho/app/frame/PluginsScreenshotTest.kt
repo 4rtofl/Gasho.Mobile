@@ -21,6 +21,7 @@ import gasho.core.state.route.SessionPanel
 import gasho.core.state.route.WorktreeView
 import gasho.core.state.worktree.PLUGIN_API
 import gasho.core.testing.SampleWorld
+import gasho.core.testing.Screen
 import kotlin.test.Test
 
 private const val NOW = SHOT_NOW
@@ -32,6 +33,10 @@ private const val NOW = SHOT_NOW
  */
 @OptIn(ExperimentalTestApi::class)
 class PluginsScreenshotTest {
+    /** 幅の広い形（見本の 76-plugins-ipad-land）。 */
+    @Test
+    fun プラグイン_iPad_横() = plugins("plugins_ipad_land", SampleWorld.appState(NOW), screen = Screen.TabletLand)
+
     @Test
     fun プラグイン() = plugins("plugins", SampleWorld.appState(NOW))
 
@@ -79,8 +84,8 @@ class PluginsScreenshotTest {
     )
 }
 
-private fun plugins(name: String, state: AppState, before: ComposeUiTest.() -> Unit = {}) =
-    captureFrame(name, state, start = Route.Plugins, before = before)
+private fun plugins(name: String, state: AppState, screen: Screen = Screen.Phone, before: ComposeUiTest.() -> Unit = {}) =
+    captureFrame(name, state, start = Route.Plugins, screen = screen, before = before)
 
 /** 入れたプラグインのある状態（カタログに 3 つ。ubuntu-gpu はオフライン）。 */
 private fun installed(): AppState {

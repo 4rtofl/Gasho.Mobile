@@ -10,8 +10,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.Badge
 import gasho.core.designsystem.component.BadgeTone
+import gasho.core.designsystem.component.Text
 import gasho.core.protocol.Hibernation
 import gasho.core.protocol.SessionStatus
 import gasho.core.state.format.statusLabel
@@ -45,4 +47,17 @@ fun StatusBadge(status: SessionStatus, hibernation: Hibernation? = null, modifie
         else -> BadgeTone.Neutral
     }
     Badge(statusLabel(status), modifier, tone = tone, dot = true, pulse = status == SessionStatus.Waiting)
+}
+
+/**
+ * セッションの状態（Web の `views/session.tsx` の `SessionState`）。[status] が null なら、working server がオフライン
+ * （`shrink-0 text-xs text-muted-foreground` の「オフライン」）。スマホでは上のバーに、幅の広い形ではヘッダーに出す。
+ */
+@Composable
+fun SessionState(status: SessionStatus?, hibernation: Hibernation?, modifier: Modifier = Modifier) {
+    if (status != null) {
+        StatusBadge(status, hibernation, modifier)
+    } else {
+        Text("オフライン", modifier, style = GashoTheme.type.xs, color = GashoTheme.colors.mutedForeground, maxLines = 1)
+    }
 }

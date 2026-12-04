@@ -25,12 +25,12 @@ import gasho.core.testing.FakeHub
 import gasho.core.testing.SampleWorld
 import gasho.core.testing.SampleWorld.Ids
 import gasho.core.testing.SampleWorld.MAC_STUDIO
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlinx.datetime.LocalDate
 
 /**
  * 回 4 のホームのタイル（ヒートマップ・最近の操作・並べ替え）を、偽の hub（FakeHub）を相手にスマホの大きさで動かす。
@@ -42,7 +42,7 @@ class HomeTilesTest {
     private val back = BackInput()
     private val settings = MapSettings()
 
-    private fun withHome(test: ComposeUiTest.(AppGraph) -> Unit) = runFrame(hub, back, settings = settings, phone = true, test = test)
+    private fun withHome(test: ComposeUiTest.(AppGraph) -> Unit) = runFrame(hub, back, settings = settings, test = test)
 
     private fun handle(name: String): SemanticsMatcher = hasContentDescription("「$name」を移動")
 

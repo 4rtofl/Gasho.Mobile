@@ -14,6 +14,7 @@ import gasho.core.state.prefs.CHAT_TEXT_KEY
 import gasho.core.state.prefs.SETTINGS_OPEN_KEY
 import gasho.core.state.route.Route
 import gasho.core.testing.SampleWorld
+import gasho.core.testing.Screen
 import kotlin.test.Test
 
 private const val NOW = SHOT_NOW
@@ -24,6 +25,10 @@ private const val NOW = SHOT_NOW
  */
 @OptIn(ExperimentalTestApi::class)
 class SettingsScreenshotTest {
+    /** 幅の広い形（見本の 75-settings-ipad-land）。 */
+    @Test
+    fun 設定_iPad_横() = settings("settings_ipad_land", screen = Screen.TabletLand)
+
     @Test
     fun 設定() = settings("settings")
 
@@ -58,12 +63,13 @@ private fun settings(
     state: AppState = SampleWorld.appState(NOW),
     open: List<String> = emptyList(),
     chatText: Int? = null,
+    screen: Screen = Screen.Phone,
     before: ComposeUiTest.() -> Unit = {},
 ) {
     val prefs = MapSettings()
     if (open.isNotEmpty()) prefs.putString(SETTINGS_OPEN_KEY, open.joinToString(",", "[", "]") { "\"$it\"" })
     chatText?.let { prefs.putString(CHAT_TEXT_KEY, it.toString()) }
-    captureFrame(name, state, start = Route.Settings(), settings = prefs, before = before)
+    captureFrame(name, state, start = Route.Settings(), settings = prefs, screen = screen, before = before)
 }
 
 /** Web の見本と同じく、設定の画面を、見えている高さの 0.85 × [times] だけ下へ動かす（62-settings-scroll-N）。 */

@@ -17,15 +17,20 @@ import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.LayerHost
 import io.github.takahirom.roborazzi.captureRoboImage
 
-/** Web の見本と同じ iPhone の大きさ（393×852、3 倍）。 */
-object Phone {
-    const val WIDTH_DP = 393
-    const val HEIGHT_DP = 852
-    const val SCALE = 3f
+/** 画面を描く大きさ（dp）と密度。Web の見本と同じにする。 */
+enum class Screen(val widthDp: Int, val heightDp: Int, val scale: Float) {
+    /** iPhone（393×852、3 倍）。 */
+    Phone(393, 852, 3f),
+
+    /** iPad の縦（820×1180、2 倍。幅の広い形の見本 `-ipad`）。 */
+    Tablet(820, 1180, 2f),
+
+    /** iPad の横（1180×820、2 倍。`-ipad-land`）。 */
+    TabletLand(1180, 820, 2f),
 }
 
 /**
- * 画面を iPhone の大きさで描き、`screenshots/<name>.png`（モジュールの中）と比べる。メニュー・ダイアログ（`Layer`）も一緒に撮る。
+ * 画面を [screen] の大きさ（ふだんは iPhone）で描き、`screenshots/<name>.png`（モジュールの中）と比べる。メニュー・ダイアログ（`Layer`）も一緒に撮る。
  * [before] は撮る前の操作（ドロワーを開く、行を長押しする）。動きは、終わるまで進めてから撮る。動きの途中を撮るときは
  * [reduceMotion] を false にし、[before] で時計を止めて進める。
  * 同じ画面の続きを撮るときは、[then] に撮る名前とその前の操作を並べる（組み立て直す時間を省く。CI では 1 コマ描くのに
@@ -38,13 +43,14 @@ fun capturePhoneScreen(
     before: ComposeUiTest.() -> Unit = {},
     reduceMotion: Boolean = true,
     then: List<Pair<String, ComposeUiTest.() -> Unit>> = emptyList(),
+    screen: Screen = Screen.Phone,
     content: @Composable () -> Unit,
 ) {
-    val width = (Phone.WIDTH_DP * Phone.SCALE).toInt()
-    val height = (Phone.HEIGHT_DP * Phone.SCALE).toInt()
+    val width = (screen.widthDp * screen.scale).toInt()
+    val height = (screen.heightDp * screen.scale).toInt()
     runDesktopComposeUiTest(width = width, height = height) {
         setContent {
-            CompositionLocalProvider(LocalDensity provides Density(Phone.SCALE)) {
+            CompositionLocalProvider(LocalDensity provides Density(screen.scale)) {
                 // Web の見本は動きを止めて撮るので、ふだんは動きを減らす設定で描く（波紋・揺れが止まる）。
                 GashoTheme(reduceMotion = reduceMotion) {
                     LayerHost(Modifier.fillMaxSize().background(GashoTheme.colors.background)) { content() }

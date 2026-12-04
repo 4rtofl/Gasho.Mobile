@@ -41,7 +41,8 @@ import gasho.core.designsystem.icon.Lucide
 import gasho.core.designsystem.semibold
 import gasho.core.protocol.Hibernation
 import gasho.core.protocol.SessionStatus
-import gasho.core.ui.StatusBadge
+import gasho.core.ui.SessionHeaderToggle
+import gasho.core.ui.SessionState
 
 /** 上のバーの真ん中に出すもの（Web の `App.tsx` の `<header>`）。 */
 internal sealed interface TopBarTitle {
@@ -98,12 +99,7 @@ internal fun TopBar(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.layoutId(TopBarPart.Title).semantics { heading() },
                     )
-                    val status = title.status
-                    if (status != null) {
-                        StatusBadge(status, title.hibernation)
-                    } else {
-                        Text("オフライン", style = GashoTheme.type.xs, color = GashoTheme.colors.mutedForeground, maxLines = 1)
-                    }
+                    SessionState(title.status, title.hibernation)
                 }
                 TopBarTitle.Panel -> {
                     val heading = LocalPanelBar.current.heading
@@ -114,7 +110,7 @@ internal fun TopBar(
                 Text("再接続中…", Modifier.layoutId(TopBarPart.Right), style = GashoTheme.type.xs, color = GashoTheme.tailwind.red400, maxLines = 1)
             }
             if (headerShown != null) {
-                HeaderToggle(headerShown, onToggleHeader, Modifier.layoutId(if (connected) TopBarPart.RightEdge else TopBarPart.Edge))
+                SessionHeaderToggle(headerShown, onToggleHeader, Modifier.layoutId(if (connected) TopBarPart.RightEdge else TopBarPart.Edge))
             }
         },
         modifier = modifier
@@ -199,24 +195,3 @@ private val TopBarLayout = MeasurePolicy { measurables, constraints ->
     }
 }
 
-/**
- * セッションの画面のヘッダーを出し入れする（Web の `components/session-header-toggle.tsx`: `size-8 rounded-lg
- * text-muted-foreground`、右へ 4dp はみ出す `-mr-1`）。出しているあいだは `PanelTopClose`、隠しているあいだは `PanelTopOpen`。
- */
-@Composable
-private fun HeaderToggle(shown: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
-    val label = if (shown) "ヘッダーを隠す" else "ヘッダーを表示"
-    Box(
-        modifier
-            .size(32.dp)
-            .clip(RoundedCornerShape(Radius.lg))
-            .tappable(onClick = onToggle)
-            .semantics {
-                contentDescription = label
-                stateDescription = if (shown) "表示中" else "非表示"
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        MorphingIcon(Lucide.PanelTopClose, Lucide.PanelTopOpen, active = !shown, tint = GashoTheme.colors.mutedForeground)
-    }
-}

@@ -2,6 +2,7 @@ package gasho.feature.session
 
 import gasho.core.protocol.AgentKind
 import gasho.core.protocol.ContextWindow
+import gasho.core.protocol.Hibernation
 import gasho.core.protocol.MachineInfo
 import gasho.core.protocol.MachineMemory
 import gasho.core.protocol.MachineUsage
@@ -30,6 +31,8 @@ import gasho.core.state.prefs.dismissedOf
 import gasho.core.state.worktree.WorktreeSessions
 import gasho.core.state.worktree.daemonAtLeast
 import gasho.core.state.worktree.sessionAgent
+import gasho.core.state.worktree.sessionLabel
+import gasho.core.state.worktree.shownStatus
 import gasho.core.state.worktree.showsAgents
 import gasho.core.state.worktree.unreadSessions
 import gasho.core.state.worktree.worktreeId
@@ -72,6 +75,11 @@ sealed interface SessionUiState {
 
 /** ヘッダー（`border-b px-4 py-3`）に出すもの。 */
 data class SessionHeader(
+    /** 名前（`sessionLabel`）。幅の広い形で出す（スマホでは上のバーに出す）。 */
+    val title: String,
+    /** 状態（Web の `SessionState`）。null なら working server がオフライン。幅の広い形で出す。 */
+    val status: SessionStatus?,
+    val hibernation: Hibernation?,
     val agent: AgentKind?,
     /** 「mac-studio · /Users/me/work/…」 */
     val where: String,
@@ -207,6 +215,9 @@ private fun sessionHeader(m: MachineInfo, s: SessionInfo, marks: Boolean, now: L
         else -> repoLabel(s)
     }
     return SessionHeader(
+        title = sessionLabel(s),
+        status = if (m.connected) shownStatus(s) else null,
+        hibernation = s.hibernation,
         agent = if (marks) sessionAgent(s) else null,
         where = "${m.name} · ${s.cwd}",
         waiting = if (s.status == SessionStatus.Waiting) waitingLabel(s.waitingFor) ?: "確認待ち" else null,

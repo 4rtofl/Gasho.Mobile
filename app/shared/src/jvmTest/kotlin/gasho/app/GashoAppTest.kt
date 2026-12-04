@@ -1,5 +1,6 @@
 package gasho.app
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -10,8 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.runComposeUiTest
-import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
 import gasho.core.client.MemoryRegistrationStore
 import gasho.core.client.Registration
@@ -20,13 +20,14 @@ import gasho.core.state.Auth
 import gasho.core.testing.FakeHub
 import gasho.core.testing.FakeHub.Companion.machine
 import gasho.core.testing.FakeHub.Companion.snapshot
+import gasho.core.testing.Screen
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
-import kotlin.test.Test
-import kotlin.test.assertEquals
 
 /**
  * アプリ全体を、偽の hub（FakeHub）を相手に動かす。`AppStore` は本物を、アプリと同じく画面の thread（Swing）で動かす。
@@ -40,7 +41,7 @@ class GashoAppTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         val store = AppStore(registrations, hub, scope)
         try {
-            runComposeUiTest {
+            runDesktopComposeUiTest(width = Screen.Phone.widthDp, height = Screen.Phone.heightDp) {
                 setContent { GashoApp(testGraph(scope, hub, store = store)) }
                 runOnUiThread { store.start() }
                 test(store)

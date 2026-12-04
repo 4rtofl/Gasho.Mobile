@@ -20,7 +20,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.russhwolf.settings.MapSettings
 import gasho.app.AppGraph
@@ -40,20 +39,20 @@ import gasho.core.state.AppStore
 import gasho.core.state.route.Route
 import gasho.core.state.route.SessionPanel
 import gasho.core.state.worktree.RememberedWorktree
+import gasho.core.state.worktree.worktreeKey
 import gasho.core.testing.BackInput
 import gasho.core.testing.FakeHub
-import gasho.core.testing.Phone
 import gasho.core.testing.SampleWorld
-import gasho.core.state.worktree.worktreeKey
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import gasho.core.testing.Screen
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 internal const val FRAME_NOW = 1_796_353_200_000L
 private const val NOW = FRAME_NOW
@@ -63,7 +62,7 @@ private const val SORT_ORDER_PATH = "${SampleWorld.REPO}-issue-38"
 
 /**
  * 登録してある状態からアプリを動かし、[hub] が見本の一覧（SampleWorld。ubuntu-gpu はオフライン）を送ったあとに [test] を流す。
- * 戻る操作は [back] から送る。端末の設定は [settings] に置く。[phone] なら、窓をスマホの大きさ（393 × 852dp）にする。
+ * 戻る操作は [back] から送る。端末の設定は [settings] に置く。窓はスマホの大きさ（393 × 852dp）、[wide] なら iPad の縦の大きさ（820 × 1180dp）にする。
  * [leave] は、履歴の一番前から戻ったときに Gasho を離れる処理（Android の Activity が渡すもの）。
  */
 @OptIn(ExperimentalTestApi::class)
@@ -72,7 +71,7 @@ internal fun runFrame(
     back: BackInput,
     start: Route = Route.Home,
     settings: MapSettings = MapSettings(),
-    phone: Boolean = false,
+    wide: Boolean = false,
     leave: (() -> Unit)? = null,
     test: ComposeUiTest.(AppGraph) -> Unit,
 ) {
@@ -91,7 +90,8 @@ internal fun runFrame(
         test(graph)
     }
     try {
-        if (phone) runDesktopComposeUiTest(width = Phone.WIDTH_DP, height = Phone.HEIGHT_DP) { body() } else runComposeUiTest { body() }
+        val screen = if (wide) Screen.Tablet else Screen.Phone
+        runDesktopComposeUiTest(width = screen.widthDp, height = screen.heightDp) { body() }
     } finally {
         scope.cancel()
     }
@@ -121,6 +121,28 @@ class AppFrameTest {
 
         assertEquals(Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.EMPTY), graph.navigator.current, "notes のセッションを開く")
         assertTrue(!drawerOpen())
+    }
+
+    /**
+     * 幅の広い形では、サイドバーを押したら worktree の並びを止め（押そうとした行が動かない。Gasho#109）、外を押したら最後に
+     * 使った順に戻す。Web はマウスがサイドバーの上にあるあいだ止める。
+     */
+    @Test
+    fun 幅の広い形で_サイドバーを押すと並びを止め_外を押すと戻す() = runFrame(hub, back, Route.Plugins, wide = true) {
+        fun top(text: String) = onNode(hasText(text)).fetchSemanticsNode().boundsInRoot.top
+        assertTrue(top("notes") < top("spike/api"))
+        onNode(hasText("worktree")).performClick()
+        val spikeUsed = macStudioChanged { m ->
+            m.copy(sessions = m.sessions.map { s -> if (s.sessionId == SampleWorld.Ids.HIBERNATED) s.copy(lastActivityAt = NOW) else s })
+        }
+        runOnUiThread { hub.say(spikeUsed) }
+        waitForIdle()
+        assertTrue(top("notes") < top("spike/api"), "サイドバーを押したあとは、並びを止める")
+
+        val width = onRoot().fetchSemanticsNode().size.width
+        onRoot().performTouchInput { click(Offset(width - 4f, centerY)) }
+        waitForIdle()
+        assertTrue(top("spike/api") < top("notes"), "外を押したら、最後に使った順に戻す")
     }
 
     @Test
@@ -213,7 +235,7 @@ class AppFrameTest {
 
     /** セッションの画面から、スマホの大きさで動かす。 */
     private fun withSession(id: String, test: ComposeUiTest.(AppGraph) -> Unit) =
-        runFrame(hub, back, Route.Session(SampleWorld.MAC_STUDIO, id), phone = true, test = test)
+        runFrame(hub, back, Route.Session(SampleWorld.MAC_STUDIO, id), test = test)
 
     /** 開いているセッションのタブ（[name]）を長押しして、メニューを開く。 */
     private fun ComposeUiTest.openTabMenu(name: String) {
@@ -272,7 +294,7 @@ class AppFrameTest {
     }
 
     /** ホームの「新しいセッション」で欄を開く（スマホの大きさ）。 */
-    private fun withLaunch(test: ComposeUiTest.(AppGraph) -> Unit) = runFrame(hub, back, phone = true) { graph ->
+    private fun withLaunch(test: ComposeUiTest.(AppGraph) -> Unit) = runFrame(hub, back) { graph ->
         onNodeWithText("新しいセッション").performClick()
         waitForIdle()
         test(graph)
@@ -312,7 +334,7 @@ class AppFrameTest {
     }
 
     @Test
-    fun セッションのある_worktree_の画面はセッションに置き換わり_覚えている_worktree_はサイドバーから外せる() = runFrame(hub, back, phone = true) { graph ->
+    fun セッションのある_worktree_の画面はセッションに置き換わり_覚えている_worktree_はサイドバーから外せる() = runFrame(hub, back) { graph ->
         runOnUiThread { graph.navigator.go(Route.Worktree(SampleWorld.MAC_STUDIO, SORT_ORDER_PATH)) }
         waitUntil(timeoutMillis = 5_000) { graph.navigator.current is Route.Session }
         assertEquals(listOf(Route.Home, Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.IDLE)), graph.navigator.history.value)
@@ -339,7 +361,7 @@ class AppFrameTest {
 
     /** Gasho.Web の App.tsx の `onCloned` の写し。 */
     @Test
-    fun clone_して登録したら閉じ_ほかのリポジトリに絞り込んでいれば_新しいリポジトリも出す() = runFrame(hub, back, phone = true) { graph ->
+    fun clone_して登録したら閉じ_ほかのリポジトリに絞り込んでいれば_新しいリポジトリも出す() = runFrame(hub, back) { graph ->
         val gashoApp = worktreeKey(SampleWorld.MAC_STUDIO, SampleWorld.REPO)
         runOnUiThread { graph.worktreeList.setRepoKeys(listOf(gashoApp)) }
         startClone()
@@ -356,7 +378,7 @@ class AppFrameTest {
     }
 
     @Test
-    fun clone_の途中で_Gasho_サーバーとの接続が切れたら_clone_できたか分からないと出す() = runFrame(hub, back, phone = true) {
+    fun clone_の途中で_Gasho_サーバーとの接続が切れたら_clone_できたか分からないと出す() = runFrame(hub, back) {
         startClone()
         waitSent { it is SessionCommand.RepoClone }
         runOnUiThread { hub.drop() }
@@ -472,7 +494,7 @@ class AppFrameTest {
 
     /** 作業中のセッションのパネル [panel] を、スマホの大きさで開く。 */
     private fun withPanel(panel: SessionPanel, test: ComposeUiTest.(AppGraph) -> Unit) =
-        runFrame(hub, back, Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY, panel), phone = true, test = test)
+        runFrame(hub, back, Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY, panel), test = test)
 
     @Test
     fun 新しいファイルは空で作ってから開き_書いたものを作った版の上に保存する() = withPanel(SessionPanel.Files(null)) { graph ->
@@ -524,7 +546,7 @@ class AppFrameTest {
 
     @Test
     fun 戻る操作で前の画面に戻っても_書きかけのファイルは残る() =
-        runFrame(hub, back, Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY), phone = true) { graph ->
+        runFrame(hub, back, Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY)) { graph ->
             val file = Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY, SessionPanel.File("a.ts"))
             runOnUiThread { graph.navigator.go(file) }
             editA("b")
@@ -543,7 +565,7 @@ class AppFrameTest {
     @Test
     fun 保存していないファイルがあれば_履歴の一番前から戻ってGashoを離れる前に聞く() {
         var left = 0
-        runFrame(hub, back, Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY, SessionPanel.File("a.ts")), phone = true, leave = { left++ }) {
+        runFrame(hub, back, Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY, SessionPanel.File("a.ts")), leave = { left++ }) {
             editA("b")
             runOnUiThread { back.complete() }
             waitUntil(timeoutMillis = 5_000) { shows("Gasho を離れますか？") }

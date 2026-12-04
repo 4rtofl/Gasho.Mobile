@@ -23,6 +23,7 @@ import gasho.core.state.files.FileDraft
 import gasho.core.state.route.Route
 import gasho.core.state.route.SessionPanel
 import gasho.core.testing.SampleWorld
+import gasho.core.testing.Screen
 import kotlin.test.Test
 
 private const val NOW = SHOT_NOW
@@ -45,8 +46,19 @@ class PanelsScreenshotTest {
         state: AppState = STATE,
         prepare: (AppGraph) -> Unit = {},
         answer: ((SessionCommand) -> CommandResult?)? = null,
+        screen: Screen = Screen.Phone,
         before: ComposeUiTest.() -> Unit = {},
-    ) = captureFrame(name, state, start = Route.Session(MAC, BUSY, panel), prepare = prepare, answer = answer, before = before)
+    ) = captureFrame(name, state, start = Route.Session(MAC, BUSY, panel), prepare = prepare, answer = answer, screen = screen, before = before)
+
+    /**
+     * 幅の広い形（見本の 72-files-ipad・72-files-ipad-land）。縦では会話の上に重ね、横では会話の横に並べる。見本は mac-studio だけを
+     * つないで撮ったので、サイドバーにオフラインの working server を出さない。
+     */
+    @Test
+    fun フォルダー_iPad() = shot("files_ipad", SessionPanel.Files(null), state = SampleWorld.appState(NOW), screen = Screen.Tablet)
+
+    @Test
+    fun フォルダー_iPad_横() = shot("files_ipad_land", SessionPanel.Files(null), state = SampleWorld.appState(NOW), screen = Screen.TabletLand)
 
     @Test
     fun フォルダー() = shot("files", SessionPanel.Files(null))

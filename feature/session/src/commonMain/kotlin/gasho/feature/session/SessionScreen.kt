@@ -67,17 +67,24 @@ class SessionActions(
 /**
  * セッションの画面（Web の `views/session.tsx` の `SessionView`）。上から「Gasho の外で…」の帯、タブの行、ヘッダー
  * （[headerShown] のときだけ）、会話、下の欄。[visible]: アプリが見えているか（見えているあいだだけ、使用量を頼む）。
+ * [headerToggle] は、タブの行の右端に出す、ヘッダーを出し入れするボタン（幅の広い形。スマホでは上のバーにある）。
  */
 @Composable
-fun SessionScreen(ui: SessionUiState, actions: SessionActions, headerShown: Boolean, visible: Boolean = true) {
+fun SessionScreen(
+    ui: SessionUiState,
+    actions: SessionActions,
+    headerShown: Boolean,
+    visible: Boolean = true,
+    headerToggle: (@Composable () -> Unit)? = null,
+) {
     when (ui) {
         is SessionUiState.NotShown -> SessionNotShown(ui, actions.onHome)
-        is SessionUiState.Shown -> Shown(ui, actions, headerShown, visible)
+        is SessionUiState.Shown -> Shown(ui, actions, headerShown, visible, headerToggle)
     }
 }
 
 @Composable
-private fun Shown(ui: SessionUiState.Shown, actions: SessionActions, headerShown: Boolean, visible: Boolean) {
+private fun Shown(ui: SessionUiState.Shown, actions: SessionActions, headerShown: Boolean, visible: Boolean, headerToggle: (@Composable () -> Unit)?) {
     val worktree = ui.worktree
     val launch = rememberWorktreeLaunch(worktree.id)
     Column(Modifier.fillMaxSize()) {
@@ -111,6 +118,7 @@ private fun Shown(ui: SessionUiState.Shown, actions: SessionActions, headerShown
             onAction = actions.onAction,
             onRemove = actions.onRemove,
             onNotice = actions.onNotice,
+            trailing = headerToggle,
         )
         if (headerShown) SessionHeaderView(ui.header, actions.onHome, actions.onOpenPanel)
         Box(Modifier.fillMaxWidth().weight(1f)) {

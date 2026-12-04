@@ -9,13 +9,14 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -30,6 +31,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -51,7 +57,8 @@ import gasho.core.designsystem.medium
 import gasho.core.designsystem.semibold
 
 // Web の `components/side-panel.tsx` の写し（Gasho.Web de26cba）。スマホでは、パネルはセッションの画面の代わりに出し、
-// 見出し（戻るボタン・題・ボタン）を上のバーに出す（Web の `PanelBarContext`。バーを 2 段にしない）。
+// 見出し（戻るボタン・題・ボタン）を上のバーに出す（Web の `PanelBarContext`。バーを 2 段にしない）。幅の広い形では、
+// セッションの横に出し（[LocalPanelDocked]）、見出しをパネルの中に出す。
 
 /** パネルの見出し: 題と、その下の小さい文字（場所）、上のバーの右に並べるボタン、戻るボタンの名前と押したとき。 */
 class PanelHeading(
@@ -86,9 +93,13 @@ class PanelBar {
 /** [SidePanel] が見出しを置く上のバー。アプリの枠が渡す。 */
 val LocalPanelBar = staticCompositionLocalOf<PanelBar> { error("パネルの見出しを出す上のバーがありません") }
 
+/** パネルをセッションの横に出しているか（Web の `docked`。幅の広い形）。アプリの枠が渡す。 */
+val LocalPanelDocked = staticCompositionLocalOf { false }
+
 /**
  * セッションのパネル（ブランチのグラフ・ファイル）の枠。見出しを上のバー（[LocalPanelBar]）に置き、中身を縦にスクロールして
  * 描く（`px-4 py-4`）。呼び出し元が描き直すたびに見出しを置き直す（ボタンの中身だけが変わったときも、上のバーを描き直す）。
+ * セッションの横に出しているとき（[LocalPanelDocked]）は、見出しを中身の上に描き、右上の閉じるボタンと Esc で閉じる。
  */
 @NonSkippableComposable
 @Composable
@@ -100,12 +111,59 @@ fun SidePanel(
     actions: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalPanelDocked.current) {
+        Column(
+            Modifier.fillMaxSize().onKeyEvent { e ->
+                // 中の欄で押した Esc も、ここまで上がってくる（Web の `closesPanel`）。
+                (e.type == KeyEventType.KeyDown && e.key == Key.Escape).also { if (it) onClose() }
+            },
+        ) {
+            DockedHeading(title, subtitle, actions, onClose)
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(Space.s4), content = content)
+        }
+        return
+    }
     val bar = LocalPanelBar.current
     val owner = remember { Any() }
     val heading = PanelHeading(title, subtitle, backLabel, onClose, actions)
     SideEffect { bar.show(owner, heading) }
     DisposableEffect(bar) { onDispose { bar.hide(owner) } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.s4), content = content)
+}
+
+/**
+ * セッションの横に出したパネルの見出し（`border-b border-border px-4 py-3`、中は `flex items-start gap-2`）。題（`text-base
+ * font-semibold tracking-tight`）とその下の場所（`text-xs text-muted-foreground`）、ボタン（`gap-1.5`）、閉じるボタン（`-mr-1
+ * size-7 text-muted-foreground`、`X` 16dp）。
+ */
+@Composable
+private fun DockedHeading(title: String, subtitle: String?, actions: (@Composable RowScope.() -> Unit)?, onClose: () -> Unit) {
+    val colors = GashoTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val px = 1.dp.toPx()
+                drawRect(colors.border, Offset(0f, size.height - px), Size(size.width, px))
+            }
+            .padding(start = Space.s4, end = Space.s4 - 4.dp, top = Space.s3, bottom = Space.s3 + 1.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.s2),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                Modifier.semantics { heading() },
+                style = GashoTheme.type.base.semibold.copy(letterSpacing = (-0.025).em),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            subtitle?.let { Text(it, style = GashoTheme.type.xs, color = colors.mutedForeground, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        if (actions != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s1_5), verticalAlignment = Alignment.CenterVertically, content = actions)
+        }
+        IconButton(Lucide.X, label = "閉じる", onClick = onClose, tint = colors.mutedForeground, size = 28.dp, iconSize = 16.dp)
+    }
 }
 
 /**

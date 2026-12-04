@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -23,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -30,6 +34,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.paneTitle
@@ -122,5 +127,41 @@ internal fun Drawer(open: Boolean, onClose: () -> Unit, content: @Composable () 
                 content()
             }
         }
+    }
+}
+
+/** 幅の広い形のサイドバーの幅（Web の `lib/widths.ts` の `SIDEBAR_WIDTH_DEFAULT`）。 */
+private val SIDEBAR_WIDTH = 248.dp
+
+/**
+ * 幅の広い形のサイドバー（Web の `ui/sidebar.tsx` の `aside`。`border-r border-neutral-800 bg-neutral-950 pt-(--safe-top)`）。
+ * 左の切り欠きの下も同じ色で塗り、中身はその右に置く。中を押し始めたら [onPress] を呼ぶ（中の部品も押す）。
+ */
+@Composable
+internal fun SidebarAside(onPress: () -> Unit, content: @Composable () -> Unit) {
+    val edge = GashoTheme.tailwind.neutral800
+    val press by rememberUpdatedState(onPress)
+    Box(
+        Modifier
+            .fillMaxHeight()
+            .background(GashoTheme.tailwind.neutral950)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
+            .width(SIDEBAR_WIDTH)
+            .drawWithContent {
+                drawContent()
+                val x = size.width - 0.5.dp.toPx()
+                drawLine(edge, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    press()
+                }
+            }
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+            // 右の 1dp は縁の線。
+            .padding(end = 1.dp),
+    ) {
+        content()
     }
 }

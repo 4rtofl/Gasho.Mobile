@@ -26,6 +26,7 @@ import gasho.core.state.route.DevicesSection
 import gasho.core.state.route.Route
 import gasho.core.testing.FakeHub
 import gasho.core.testing.SampleWorld
+import gasho.core.testing.Screen
 import java.io.IOException
 import kotlin.test.Test
 
@@ -38,6 +39,10 @@ private const val NOW = SHOT_NOW
  */
 @OptIn(ExperimentalTestApi::class)
 class DevicesScreenshotTest {
+    /** 幅の広い形（見本の 74-devices-ipad-land）。 */
+    @Test
+    fun 端末_iPad_横() = devices("devices_ipad_land", screen = Screen.TabletLand)
+
     @Test
     fun 端末() = devices("devices")
 
@@ -114,8 +119,9 @@ private fun devices(
     state: AppState = SampleWorld.appState(NOW, offline = true),
     start: Route = Route.Devices(),
     hub: FakeHub = listed(),
+    screen: Screen = Screen.Phone,
     before: ComposeUiTest.() -> Unit = {},
-) = captureFrame(name, state, start = start, hub = hub, before = before)
+) = captureFrame(name, state, start = start, hub = hub, screen = screen, before = before)
 
 /** 端末の画面の縦の一覧（説明の文を持つ、動かせる所）。 */
 @OptIn(ExperimentalTestApi::class)

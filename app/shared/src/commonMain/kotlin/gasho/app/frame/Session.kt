@@ -40,12 +40,12 @@ import gasho.feature.session.SessionActions
 import gasho.feature.session.SessionScreen
 import gasho.feature.session.SessionUiState
 import gasho.feature.session.sessionUiState
-import kotlinx.coroutines.flow.update
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.update
 
 /**
  * セッションの画面（Web の `views/session.tsx` の `SessionView` と、`App.tsx` の `useReadWhileOpen`）。会話は、開いたときと
- * working server がつながったときに読む。開くたびにヘッダーを閉じ、worktree で最後に開いたセッションを覚える。アプリが
+ * working server がつながったときに読む。スマホと低い窓では開くたびにヘッダーを閉じ、worktree で最後に開いたセッションを覚える。アプリが
  * 見えているあいだは、このセッションの通知を読んだことにする（来たものも）。
  */
 @Composable
@@ -53,6 +53,8 @@ internal fun Session(
     graph: AppGraph,
     state: AppState,
     route: Route.Session,
+    headerShown: Boolean,
+    headerToggle: (@Composable () -> Unit)?,
     onAction: (SessionActionRequest) -> Unit,
     onAskTrust: (LaunchInitial) -> Unit,
 ) {
@@ -63,7 +65,6 @@ internal fun Session(
     val now = rememberNow()
     val zone = LocalTimeZone.current
     val dismissed by graph.outsideDismissed.list.collectAsState()
-    val headerShown by graph.sessionHeaderShown.collectAsState()
     val life by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     val visible = life.isAtLeast(Lifecycle.State.STARTED)
     val composer = graph.composer
@@ -101,7 +102,7 @@ internal fun Session(
     LaunchedEffect(machine, sessionId, online) {
         if (online) store.loadTranscript(machine, sessionId)
     }
-    LaunchedEffect(machine, sessionId) { graph.sessionHeaderShown.value = false }
+    LaunchedEffect(machine, sessionId) { graph.sessionHeader.closeSmall() }
     val worktree = shown?.worktree?.id
     LaunchedEffect(worktree, sessionId) {
         if (worktree != null) graph.lastOpened.update { it + (worktree to sessionId) }
@@ -116,6 +117,7 @@ internal fun Session(
         ui = ui,
         headerShown = headerShown,
         visible = visible,
+        headerToggle = headerToggle,
         actions = SessionActions(
             onHome = { navigator.go(Route.Home) },
             onOpenSession = { id -> navigator.go(Route.Session(machine, id)) },

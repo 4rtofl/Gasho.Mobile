@@ -36,8 +36,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import gasho.core.designsystem.GashoTheme
@@ -52,6 +52,7 @@ import gasho.core.designsystem.component.Spinner
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.icon.Lucide
+import gasho.core.designsystem.isDesktop
 import gasho.core.protocol.AgentKind
 import gasho.core.protocol.AgentOperation
 import gasho.core.protocol.MachineInfo
@@ -86,6 +87,7 @@ data class LaunchButton(val canLaunch: Boolean, val launching: Boolean)
  * ときは [onAction] の削除で先に聞き、それ以外はすぐ [onRemove] で消す。消せなかった理由は、行に場所が無いことがあるので
  * [onNotice] で画面の上に出す。「＋」は既定のエージェントで始め（[onLaunch] に null）、Codex を使える working server では
  * 長押しでエージェントを選ぶ。[connected]: Gasho サーバーにつながっているか（過去の会話の一覧が、つながり直したら読み直す）。
+ * [trailing] は、タブを横に動かしても見えたままにする行の右端のもの（幅の広い形の、ヘッダーを出し入れするボタン。`mr-2`）。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -104,9 +106,12 @@ fun SessionTabs(
     onRemove: suspend (SessionInfo) -> String?,
     onNotice: (String) -> Unit,
     modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = GashoTheme.colors
     val machine = worktree.machine
+    // `px-2 md:px-4`
+    val inset = if (isDesktop()) 16.dp else 8.dp
     Row(
         modifier
             .fillMaxWidth()
@@ -120,23 +125,26 @@ fun SessionTabs(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // タブが行に入らなければ、横に動かす。理由の文は、その右の残りの幅に収め、入らない所を「…」にする（Web の
-        // `truncate` は、タブの並びの残りの幅まで縮む）。
-        Row(
-            Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(start = 8.dp, end = if (error == null) 8.dp else 0.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SessionHistory(worktree, connected, history)
-            for (s in worktree.sessions) {
-                key(s.sessionId) {
-                    Tab(machine, s, open = s.sessionId == current, unread, marks, onOpen, onAction, onRemove, onNotice)
+        // `truncate` は、タブの並びの残りの幅まで縮む）。[trailing] は、その右に置く（Web の `nav` の `flex-1` の外）。
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = inset, end = if (error == null) inset else 0.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SessionHistory(worktree, connected, history)
+                for (s in worktree.sessions) {
+                    key(s.sessionId) {
+                        Tab(machine, s, open = s.sessionId == current, unread, marks, onOpen, onAction, onRemove, onNotice)
+                    }
                 }
+                NewSessionButton(machine, launch, onLaunch)
             }
-            NewSessionButton(machine, launch, onLaunch)
+            error?.let { ErrorLine(it, Modifier.weight(1f, fill = false).padding(start = 4.dp, end = inset)) }
         }
-        error?.let { ErrorLine(it, Modifier.weight(1f, fill = false).padding(start = 4.dp, end = 8.dp)) }
+        trailing?.let { Box(Modifier.padding(end = 8.dp)) { it() } }
     }
 }
 

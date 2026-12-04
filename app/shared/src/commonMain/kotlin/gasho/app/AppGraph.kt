@@ -10,11 +10,12 @@ import gasho.core.state.composer.Composer
 import gasho.core.state.files.FileDrafts
 import gasho.core.state.prefs.BackgroundListPrefs
 import gasho.core.state.prefs.ChatTextPrefs
-import gasho.core.state.prefs.SettingsSectionPrefs
 import gasho.core.state.prefs.DevicePrefs
 import gasho.core.state.prefs.HomeTilePrefs
 import gasho.core.state.prefs.OutsideDismissedPrefs
 import gasho.core.state.prefs.PanelPrefs
+import gasho.core.state.prefs.SessionHeaderPrefs
+import gasho.core.state.prefs.SettingsSectionPrefs
 import gasho.core.state.prefs.WorktreeListPrefs
 import gasho.core.state.route.Navigator
 import kotlinx.coroutines.CoroutineScope
@@ -64,11 +65,8 @@ class AppGraph(
     /** ファイルのパネルで書いているファイル。ほかの画面へ行っても残す。 */
     val fileDrafts = FileDrafts()
 
-    /**
-     * セッションの画面のヘッダーを出しているか。スマホでは保存せず、セッションの画面を開くたびに閉じる（Web の
-     * `lib/session-header.ts` の `smallShown`）。
-     */
-    val sessionHeaderShown = MutableStateFlow(false)
+    /** セッションの画面のヘッダーを出すか（広い窓では端末に置き、スマホではセッションの画面を開くたびに閉じる）。 */
+    val sessionHeader = SessionHeaderPrefs(prefs)
 
     /** worktree ごとに最後に開いたセッション（`rememberOpened`。Web と同じく保存しない）。セッションの画面（回 5）が書く。 */
     val lastOpened = MutableStateFlow<Map<String, String>>(emptyMap())
