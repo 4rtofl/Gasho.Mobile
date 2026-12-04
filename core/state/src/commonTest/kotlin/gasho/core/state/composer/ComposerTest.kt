@@ -151,6 +151,8 @@ class ComposerTest {
         assertTrue(recorded("画像を見て", 3, entries, 0))
         assertTrue(recorded("!ls -la", 0, entries, 0))
         assertEquals("画像_.png", savedName("../「画像」.png"))
+        assertEquals("a__b-c_d.txt", savedName("C:\\x\\a_「b-c😀😀d.txt"))
+        assertEquals("file", savedName("._😀"))
     }
 
     @Test

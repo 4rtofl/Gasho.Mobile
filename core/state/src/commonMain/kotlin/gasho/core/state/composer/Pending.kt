@@ -89,11 +89,31 @@ fun recorded(text: String, after: Int, entries: List<TranscriptEntry>, start: In
 /** 発言と一緒に送ったファイルを、gasho-daemon が文の後ろに書いたもの: 「@<添付のフォルダー>/<セッション>/<時刻>-<番号>-<名前>」。 */
 private val ATTACHED_RE = Regex("@([^$JS_SPACE]*/gasho/attachments/[^$JS_SPACE]+)")
 
-/** gasho-daemon がファイルを置くときの名前（gasho-daemon の managed.ts の `safeFileName`）。 */
+private val LETTER_OR_NUMBER = Regex("\\p{L}|\\p{N}")
+
+/**
+ * gasho-daemon がファイルを置くときの名前（gasho-daemon の managed.ts の `safeFileName`。JavaScript の
+ * `replace(/[^\p{L}\p{N}._-]+/gu, "_")`）。正規表現の `[^\p{L}\p{N}._-]` は、iOS（Kotlin/Native）では `.` を残さないので、
+ * 1 文字ずつ見る。サロゲートの組は、JavaScript の `u` と同じく 1 文字として見る。
+ */
 fun savedName(name: String): String {
-    val base = name.split('/', '\\').last()
-    val cleaned = base.normalizeNfc().replace(Regex("[^\\p{L}\\p{N}._-]+"), "_").replace(Regex("^[._]+"), "")
-    return cleaned.takeLast(100).ifEmpty { "file" }
+    val base = name.split('/', '\\').last().normalizeNfc()
+    val out = StringBuilder()
+    var replacing = false
+    var i = 0
+    while (i < base.length) {
+        val n = if (base[i].isHighSurrogate() && i + 1 < base.length && base[i + 1].isLowSurrogate()) 2 else 1
+        val ch = base.substring(i, i + n)
+        if (ch == "." || ch == "_" || ch == "-" || LETTER_OR_NUMBER.matches(ch)) {
+            out.append(ch)
+            replacing = false
+        } else if (!replacing) {
+            out.append('_')
+            replacing = true
+        }
+        i += n
+    }
+    return out.toString().trimStart('.', '_').takeLast(100).ifEmpty { "file" }
 }
 
 /** ここから送った発言の、送ったときの形: そのときの会話の発言の数と、時刻（この端末の時計）。 */
