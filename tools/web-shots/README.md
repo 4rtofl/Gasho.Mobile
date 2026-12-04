@@ -5,6 +5,7 @@ Web の画面を iPhone の幅（393×852、WebKit、3 倍）で撮り、アプ�
 - `world.ts`: 見本のデータ（working server 2 台、作業中・確認待ち・質問・計画・休止・送信待ち・長い名前・オフラインのセッション、通知、メモリ、トークン）。アプリの `core/testing` の `SampleWorld` は、これと同じデータにする。
 - `shots.spec.ts`: 画面を開いて撮る Playwright のテスト。
 - `shots.config.ts`: 撮るときの設定（iPhone 15、393×852、時間帯は Asia/Tokyo、ja-JP）。
+- `wide.spec.ts`・`wide.config.ts`: 幅の広い形（768px 以上）を iPad の大きさ（820×1180 と 1180×820、2 倍）で撮る。名前のあとに `-ipad`・`-ipad-land` を付ける。
 - `sheet.py`: 撮った画像とアプリの画像を縮めて横に並べる。
 
 ## 撮り方
@@ -18,6 +19,8 @@ cp <Gasho.Mobile>/tools/web-shots/{world.ts,shots.spec.ts} e2e/shots/
 cp <Gasho.Mobile>/tools/web-shots/shots.config.ts e2e/
 npm ci && npm run web:build
 SHOTS_DIR=<Gasho.Mobile>/.reference/web npx playwright test -c e2e/shots.config.ts
+# 幅の広い形: wide.spec.ts を e2e/shots/ に、wide.config.ts を e2e/ に写して
+SHOTS_DIR=<Gasho.Mobile>/.reference/web npx playwright test -c e2e/wide.config.ts
 ```
 
 並べる:
