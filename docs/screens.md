@@ -153,7 +153,17 @@ Web の画面（4rtofl/Gasho.Web の `apps/web/src`）と同じものをアプ�
 
 ### 9. リポジトリの登録、clone
 
-- 状態: 登録済みの一覧、絞り込み、登録と解除の途中、clone の途中（最大 660 秒待つ）、失敗。
+- 状態: 登録のダイアログ（登録済みの一覧・登録する候補・オフラインの working server・登録できなかった・登録した）、clone のダイアログ（clone の途中・clone できなかった・clone できたが登録できなかった）。
+- 決めたこと:
+  - 登録のダイアログ（Web の `components/repos-dialog.tsx`）はドロワーの絞り込みのメニューの「リポジトリを登録・解除…」で、clone のダイアログ（Web の `components/clone-repo-dialog.tsx`）は絞り込みの横のボタンで、アプリの枠が開く。Web のコマンドパレットから開くのは回 12。
+  - 候補の一覧（Web の `components/ui/combobox-list.tsx`）は、登録のダイアログでだけ使うので `feature/repos` に置く。打った語と一致した所の下線（`underline-offset-[3px]`）は、字の下の線から 3dp 下に自分で引く（Compose の下線は位置を変えられない）。
+  - clone は最大 660 秒、登録と解除は 20 秒待つ（Web と同じ）。clone のダイアログで、答えの前に Gasho サーバーとの接続が切れたら、Web の `answerUnlessLost` と同じく「clone できたか分かりません」「clone できましたが、登録できたか分かりません」と出す（`core/client` の `SentResult.unknown`）。
+  - clone して登録したら、ドロワーをリポジトリで絞り込んでいるときだけ、新しいリポジトリも絞り込みに足す（Web の `App.tsx` の `onCloned`）。
+  - 長いパスと理由の文は、ダイアログの幅の中で折り返す（Gasho.Web c59fe76 の `break-words`）。Compose は、幅に入らない長い語をそのまま折り返す。Web が `break-all` にしているパス（登録した・clone される場所・clone したフォルダー）は `breakAnywhere` で、どの字の間でも折り返す。
+- Web と違うところ:
+  - 選ぶ欄の高さ（回 8 と同じ）。clone のダイアログでは選ぶ欄が 2 つあるので、その下が見本より 34dp 下に来る。
+  - 候補の一覧を、つないだキーボードの上下の矢印で選ぶ動きと、マウスを載せた行を光らせる動き（Web の `onMouseMove`）は作っていない。行を押すと、その行を光らせて登録する。キーボードの操作は回 14 で足す。
+  - Gasho.Web e6e34b0（clone のダイアログを閉じたら、開いたボタンへフォーカスを戻す）は、つないだキーボードの操作なので回 14 で写す（回 14 の一覧にある）。
 
 ### 10. ファイル、ブランチのグラフ
 

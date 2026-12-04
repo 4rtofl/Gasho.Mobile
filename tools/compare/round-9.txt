@@ -1,0 +1,10 @@
+# 回 9: リポジトリの登録と clone のダイアログ（app/shared/screenshots/repos*.png・clone*.png）と、並べる Web の見本（.reference/web/）。
+# 登録する候補・登録できなかった・登録した・clone の途中・clone できなかった・登録できなかったは Web の見本が無いので、同じダイアログの見本と並べる。
+repos_dialog 53-repos-dialog
+repos_dialog_choices 53-repos-dialog
+repos_register_error 53-repos-dialog
+repos_registered 53-repos-dialog
+clone_dialog 54-clone-dialog
+clone_running 54-clone-dialog
+clone_error 54-clone-dialog
+clone_unfinished 54-clone-dialog

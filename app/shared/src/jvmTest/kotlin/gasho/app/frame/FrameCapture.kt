@@ -12,6 +12,7 @@ import gasho.core.client.MemoryRegistrationStore
 import gasho.core.client.Registration
 import gasho.core.protocol.ClientToHub
 import gasho.core.protocol.CommandResult
+import gasho.core.protocol.HubToClient
 import gasho.core.protocol.SessionCommand
 import gasho.core.state.AppStore
 import gasho.core.testing.FakeHub
@@ -41,7 +42,8 @@ private val ShotZone = TimeZone.of("Asia/Tokyo")
  * （working server から読んだスキルなど）。
  *
  * [answer] があれば、偽の hub（FakeHub）につないで描き、画面が working server に送った操作に、それが返すもので答える
- * （null なら答えない）。画面に出すのは、つないでも [state] のまま。
+ * （null なら答えない）。画面に出すのは、つないでも [state] のまま。`AppStore` には [state] の working server を snapshot で送る
+ * （操作の処理が、今の working server を `AppStore` から読むため）。
  */
 @OptIn(ExperimentalTestApi::class)
 internal fun captureFrame(
@@ -73,6 +75,8 @@ internal fun captureFrame(
     val connect: ComposeUiTest.() -> Unit = {
         runOnUiThread { store.start() }
         waitUntil(timeoutMillis = 5_000) { runOnUiThread { hub.socket != null } }
+        runOnUiThread { hub.say(HubToClient.Snapshot(machines = state.machines, notifications = state.notifications, events = emptyList())) }
+        waitUntil(timeoutMillis = 5_000) { runOnUiThread { store.state.value.synced } }
         before()
     }
     try {

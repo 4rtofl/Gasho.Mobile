@@ -41,6 +41,7 @@ import gasho.core.testing.BackInput
 import gasho.core.testing.FakeHub
 import gasho.core.testing.Phone
 import gasho.core.testing.SampleWorld
+import gasho.core.state.worktree.worktreeKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -320,6 +321,42 @@ class AppFrameTest {
         waitUntil(timeoutMillis = 5_000) { graph.navigator.current == Route.Home }
         assertEquals(3, graph.navigator.history.value.size)
         assertTrue(graph.worktreeList.saved.value.remembered.none { it.path == old.path })
+    }
+
+    /** ドロワーの絞り込みの横のボタンで clone のダイアログを開き、cli/cli を clone する（clone 先は最初の候補の /Users/me/notes）。 */
+    private fun ComposeUiTest.startClone() {
+        openDrawer()
+        onNodeWithContentDescription("リポジトリを clone").performClick()
+        waitForIdle()
+        onNodeWithContentDescription("clone するリポジトリ").performTextInput("cli/cli")
+        onNodeWithText("clone する").performClick()
+    }
+
+    /** Gasho.Web の App.tsx の `onCloned` の写し。 */
+    @Test
+    fun clone_して登録したら閉じ_ほかのリポジトリに絞り込んでいれば_新しいリポジトリも出す() = runFrame(hub, back, phone = true) { graph ->
+        val gashoApp = worktreeKey(SampleWorld.MAC_STUDIO, SampleWorld.REPO)
+        runOnUiThread { graph.worktreeList.setRepoKeys(listOf(gashoApp)) }
+        startClone()
+        val cloned = waitSent { it is SessionCommand.RepoClone }
+        assertEquals(SessionCommand.RepoClone(parent = "/Users/me/notes", repo = "cli/cli"), cloned.command)
+
+        runOnUiThread { hub.answer(CommandResult(ok = true, path = "/Users/me/notes/cli"), cloned) }
+        val registered = waitSent { it is SessionCommand.RepoRegister }
+        assertEquals(SessionCommand.RepoRegister("/Users/me/notes/cli"), registered.command)
+
+        runOnUiThread { hub.answer(CommandResult(ok = true, path = "/Users/me/notes/cli"), registered) }
+        waitUntil(timeoutMillis = 5_000) { !shows("clone する") }
+        assertEquals(listOf(gashoApp, worktreeKey(SampleWorld.MAC_STUDIO, "/Users/me/notes/cli")), graph.worktreeList.saved.value.repoKeys)
+    }
+
+    @Test
+    fun clone_の途中で_Gasho_サーバーとの接続が切れたら_clone_できたか分からないと出す() = runFrame(hub, back, phone = true) {
+        startClone()
+        waitSent { it is SessionCommand.RepoClone }
+        runOnUiThread { hub.drop() }
+        waitUntil(timeoutMillis = 5_000) { shows("clone できたか分かりません") }
+        assertTrue(showsPart("clone の途中で Gasho サーバーとの接続が切れました。"))
     }
 
     @Test
