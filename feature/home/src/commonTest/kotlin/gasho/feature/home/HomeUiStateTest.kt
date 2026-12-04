@@ -5,6 +5,9 @@ import gasho.core.protocol.MachineHookEvent
 import gasho.core.protocol.MachineMemory
 import gasho.core.protocol.NotificationKind
 import gasho.core.protocol.SessionStatus
+import gasho.core.protocol.TokenDay
+import gasho.core.protocol.TokenHour
+import gasho.core.protocol.TokenUsage
 import gasho.core.state.MAX_OPERATIONS
 import gasho.core.state.format.MemoryLevel
 import gasho.core.state.route.Route
@@ -182,5 +185,79 @@ class HomeUiStateTest {
         assertEquals(SessionStatus.Busy, cards.getValue(Ids.BUSY).status)
         assertEquals(1, ui.busy.count)
         assertEquals(gasho.core.protocol.Hibernation.Hibernated, cards.getValue(Ids.HIBERNATED).hibernation)
+    }
+    /** mac-studio のセッションに、1 時間ごとのトークン（[byId]。時刻は [now] から何時間前か）を持たせる。ほかのセッションは持たない。 */
+    private fun withHours(byId: Map<String, List<Pair<Int, TokenUsage>>>): gasho.core.state.AppState {
+        val s = SampleWorld.appState(now)
+        return s.copy(
+            machines = s.machines.map { m ->
+                m.copy(
+                    sessions = m.sessions.map { x ->
+                        x.copy(tokenHours = byId[x.sessionId]?.map { (ago, u) -> TokenHour(now - ago * hour, u) })
+                    },
+                )
+            },
+        )
+    }
+
+    @Test
+    fun トークンは過去24時間を2時間ごとに数え_種類ごとの割合と_セッションごとに多い順() {
+        val state = withHours(
+            mapOf(
+                Ids.BUSY to listOf(
+                    0 to TokenUsage(input = 10, output = 20, cacheWrite = 30, cacheRead = 40),
+                    23 to TokenUsage(input = 1, output = 1, cacheWrite = 1, cacheRead = 1),
+                    // その前の 24 時間。
+                    24 to TokenUsage(input = 5, output = 5, cacheWrite = 5, cacheRead = 5),
+                    // 48 時間前は数えない。
+                    48 to TokenUsage(input = 1_000, output = 0, cacheWrite = 0, cacheRead = 0),
+                ),
+                Ids.WAITING to listOf(1 to TokenUsage(input = 0, output = 0, cacheWrite = 0, cacheRead = 300)),
+            ),
+        )
+        val t = ui(state).tokens
+        assertEquals(404, t.total)
+        assertEquals(listOf(4L) + List(10) { 0L } + listOf(400L), t.trend)
+        // NOW は日本時間の 12 月 4 日 12:00。今の時（12 時台）とその前の 23 時間。
+        assertEquals("13時〜15時", t.labels.first())
+        assertEquals("11時〜13時", t.labels.last())
+        assertEquals(
+            listOf(
+                TokenKindLine(TokenKind.Input, 11, "11", "2.7%"),
+                TokenKindLine(TokenKind.Output, 21, "21", "5.2%"),
+                TokenKindLine(TokenKind.CacheWrite, 31, "31", "7.7%"),
+                TokenKindLine(TokenKind.CacheRead, 341, "341", "84.4%"),
+            ),
+            t.kinds,
+        )
+        assertEquals(listOf("$MAC_STUDIO/${Ids.WAITING}", "$MAC_STUDIO/${Ids.BUSY}"), t.sessions.map { it.key })
+        assertEquals(listOf(300L, 104L), t.sessions.map { it.total })
+        assertEquals(20, t.previous)
+    }
+
+    @Test
+    fun トークンを使っていなければ_割合は_0_で_前の24時間は出さない() {
+        val t = ui(withHours(emptyMap())).tokens
+        assertEquals(0, t.total)
+        assertEquals(listOf("0%", "0%", "0%", "0%"), t.kinds.map { it.share })
+        assertEquals(emptyList(), t.sessions)
+        assertNull(t.previous)
+    }
+
+    @Test
+    fun ヒートマップは_答え待ち_送る_gasho_daemon_が無い_0件_日ごとの量を分ける() {
+        val base = SampleWorld.appState(now)
+        assertEquals(TokenHeatmapState.Loading, ui(base.copy(tokenDays = null)).heatmap)
+        assertEquals(TokenHeatmapState.NotReported, ui(base.copy(tokenDays = emptyMap(), tokenDaysReported = false)).heatmap)
+        assertEquals(TokenHeatmapState.Empty, ui(base.copy(tokenDays = mapOf(MAC_STUDIO to emptyList()), tokenDaysReported = true)).heatmap)
+        val days = mapOf(
+            MAC_STUDIO to listOf(TokenDay("2026-12-03", 5)),
+            UBUNTU_GPU to listOf(TokenDay("2026-12-03", 7), TokenDay("2026-12-01", 1)),
+        )
+        // 送る gasho-daemon が無いと言われていても、量が届いていれば出す。今日は日本時間で数える。
+        assertEquals(
+            TokenHeatmapState.Days(listOf(TokenDay("2026-12-01", 1), TokenDay("2026-12-03", 12)), "2026-12-04"),
+            ui(base.copy(tokenDays = days, tokenDaysReported = false)).heatmap,
+        )
     }
 }

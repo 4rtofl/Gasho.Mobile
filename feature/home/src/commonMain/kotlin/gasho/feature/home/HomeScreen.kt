@@ -34,6 +34,7 @@ import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.icon.Lucide
 import gasho.core.designsystem.semibold
 import gasho.core.designsystem.tight
+import gasho.core.state.format.compactNumber
 import gasho.core.state.route.Route
 
 /** ホームの操作。 */
@@ -51,7 +52,7 @@ private val MaxWidth = 1280.dp
 
 /**
  * ホーム（Web の `views/home.tsx` の `HomeView`）。見出しの行の下に、タイルの格子を置く。タイルは、作業中・確認待ち・待機中・
- * 送った指示の数、セッション、通知、working server、メモリの順。列の数はホームの幅で決まり（393dp なら 2 列）、
+ * 送った指示の数、セッション、通知、トークン、トークンの内訳、ヒートマップ、最近の操作、working server、メモリの順。列の数はホームの幅で決まり（393dp なら 2 列）、
  * 数のタイルは 1 列、ほかは 2 列を取る。
  */
 @Composable
@@ -108,7 +109,7 @@ private fun Header(summary: String, onLaunch: () -> Unit) {
 }
 
 /** 子の間を少なくとも [gap] 空け、余りは子の間に分ける（`justify-between` と `gap`）。1 つだけなら左に置く。 */
-private class SpaceBetweenWithGap(private val gap: Dp) : Arrangement.Horizontal {
+internal class SpaceBetweenWithGap(private val gap: Dp) : Arrangement.Horizontal {
     override val spacing: Dp get() = gap
 
     override fun Density.arrange(totalSize: Int, sizes: IntArray, layoutDirection: LayoutDirection, outPositions: IntArray) {
@@ -170,7 +171,22 @@ private fun Tiles(ui: HomeUiState, actions: HomeActions, columns: Int, gap: Dp, 
                 )
             }
         },
-        // トークン・トークンの内訳・ヒートマップ・最近の操作のタイルは、回 4 でここに入れる（docs/screens.md）。
+        HomeTileSpec(TileSize.Small) {
+            StatCard(
+                "トークン", Lucide.Cpu, ui.tokens.total.toDouble(), "過去24時間（サブエージェントを含む）",
+                trend = ui.tokens.trend.map { it.toDouble() },
+                trendLabels = ui.tokens.labels,
+                previous = ui.tokens.previous?.toDouble(),
+                deltaLabel = "前の24時間と比べて",
+                goodWhen = GoodWhen.Neither,
+                format = ::compactNumber,
+                color = chart.blue,
+                large = large,
+            )
+        },
+        HomeTileSpec(TileSize.Medium) { Tile("トークンの内訳（過去24時間）", Lucide.Cpu) { TokenBreakdown(ui.tokens) } },
+        HomeTileSpec(TileSize.Large) { Tile("トークンのヒートマップ", Lucide.CalendarDays) { TokenHeatmap(ui.heatmap) } },
+        HomeTileSpec(TileSize.Medium) { Tile("最近の操作", Lucide.CircleDot) { Operations(ui.operations, actions.onOpen) } },
         HomeTileSpec(TileSize.Small) { Tile("working server", Lucide.Server) { Machines(ui.machines) } },
         HomeTileSpec(TileSize.Small) { Tile("メモリ", Lucide.MemoryStick) { MemoryMeters(ui.memory) } },
     )

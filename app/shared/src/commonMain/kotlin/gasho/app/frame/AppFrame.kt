@@ -191,12 +191,18 @@ private fun topBarTitle(state: AppState, route: Route): TopBarTitle {
     return if (session?.managed == true) TopBarTitle.Session(sessionLabel(session)) else TopBarTitle.Brand
 }
 
-/** ホーム。時刻で変わる表示（「3 分前」）は、30 秒ごとに描き直す。 */
+/**
+ * ホーム。時刻で変わる表示（「3 分前」）は、30 秒ごとに描き直す。開いたときと、Gasho サーバーにつなぎ直したときに、日ごとのトークンを
+ * 頼む（Web の `TokenHeatmap` の `requestTokenDays` と `onConnected`）。
+ */
 @Composable
 private fun Home(graph: AppGraph, state: AppState) {
     val now = rememberNow()
     val zone = LocalTimeZone.current
     val ui = remember(state, now, zone) { homeUiState(state, now, zone) }
+    LaunchedEffect(state.connected) {
+        if (state.connected) graph.store.requestTokenDays()
+    }
     HomeScreen(
         ui = ui,
         actions = remember(graph) {

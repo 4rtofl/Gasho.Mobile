@@ -117,7 +117,7 @@ internal fun percentText(x: Double): String {
 internal data class StatMeter(val total: Int, val color: Color)
 
 /** Web の `EASE_OUT`（cubic-bezier(0.23, 1, 0.32, 1)）。 */
-private val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+internal val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
 /** 線のグラフの高さと、上下の空き（Web の `H`・`padT`・`padB`）。 */
 private const val SPARK_H = 52f

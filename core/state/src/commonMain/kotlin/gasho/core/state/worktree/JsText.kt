@@ -7,7 +7,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-// Web の TypeScript と同じ答えにするための、JavaScript の文字列と JSON の決まり。このパッケージの中だけで使う。
+// Web の TypeScript と同じ答えにするための、JavaScript の文字列と JSON の決まり。[jsTrim] はホームの「最近の操作」の文でも使う。
 
 /** JavaScript で真になる文字列（空でない）なら、そのまま。null と空の文字列は null（Web の `if (s)`・`s || …`）。 */
 internal fun String?.truthy(): String? = if (isNullOrEmpty()) null else this
@@ -20,7 +20,7 @@ internal fun Char.isJsWhitespace(): Boolean = when (this) {
 }
 
 /** JavaScript の `trim()`。Kotlin の `trim()` は U+001C〜U+001F も消し、U+FEFF を消さないので使わない。 */
-internal fun String.jsTrim(): String = trim { it.isJsWhitespace() }
+fun String.jsTrim(): String = trim { it.isJsWhitespace() }
 
 /** JavaScript の `trimEnd()`。 */
 internal fun String.jsTrimEnd(): String = trimEnd { it.isJsWhitespace() }

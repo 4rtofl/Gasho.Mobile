@@ -4,9 +4,7 @@ import gasho.core.protocol.EffortLevel
 import gasho.core.protocol.GashoNotification
 import gasho.core.protocol.Hibernation
 import gasho.core.protocol.MachineHookEvent
-import gasho.core.protocol.MachineInfo
 import gasho.core.protocol.NotificationKind
-import gasho.core.protocol.SessionInfo
 import gasho.core.protocol.SessionStatus
 import gasho.core.protocol.TokenUsage
 import gasho.core.state.AppState
@@ -43,6 +41,11 @@ data class HomeUiState(
     val sessions: List<SessionCard>,
     /** 読んでいない通知。 */
     val notifications: List<NotificationCard>,
+    /** 過去 24 時間のトークン（「トークン」と「トークンの内訳」のタイル）。 */
+    val tokens: TokenTile,
+    val heatmap: TokenHeatmapState,
+    /** 最近 Gasho に頼んだ操作（新しい順に 6 件まで）。 */
+    val operations: List<OperationLine>,
     val machines: List<MachineLine>,
     val memory: List<MemoryLine>,
 )
@@ -123,14 +126,12 @@ private fun statusOrder(status: SessionStatus): Int = when (status) {
     else -> 3
 }
 
-private data class Row(val machine: MachineInfo, val s: SessionInfo)
-
 /** ホームに出す値を作る。[now] は今の時刻、[zone] は「昨日」と時刻を数える時間帯。 */
 fun homeUiState(state: AppState, now: Long, zone: TimeZone): HomeUiState {
     val rows = state.machines
-        .flatMap { m -> shownSessions(m).map { Row(m, it) } }
+        .flatMap { m -> shownSessions(m).map { SessionRow(m, it) } }
         .sortedWith(
-            compareBy<Row> { statusOrder(if (it.machine.connected) shownStatus(it.s) else SessionStatus.Unknown) }
+            compareBy<SessionRow> { statusOrder(if (it.machine.connected) shownStatus(it.s) else SessionStatus.Unknown) }
                 .thenByDescending { it.s.lastActivityAt ?: 0L },
         )
     val online = rows.filter { it.machine.connected }
@@ -145,6 +146,9 @@ fun homeUiState(state: AppState, now: Long, zone: TimeZone): HomeUiState {
         idle = tile(SessionStatus.Idle),
         sent = sentTile(state.operations, now, zone),
         sessions = rows.map { sessionCard(it, now, zone) },
+        tokens = tokenTile(rows, now, zone),
+        heatmap = tokenHeatmap(state, now),
+        operations = operationLines(state.operations, state.machines, now, zone),
         notifications = state.notifications
             .filter { !it.read && notificationShown(it, state.machines) }
             .map { notificationCard(it, now, zone) },
@@ -203,7 +207,7 @@ internal fun sentTile(operations: List<MachineHookEvent>, now: Long, zone: TimeZ
     return SentTile(total = trend.sum(), trend = trend, labels = labels, previous = previous)
 }
 
-private fun sessionCard(row: Row, now: Long, zone: TimeZone): SessionCard {
+private fun sessionCard(row: SessionRow, now: Long, zone: TimeZone): SessionCard {
     val (machine, s) = row
     val waiting = machine.connected && s.status == SessionStatus.Waiting
     val tokens = s.tokens?.let(::sumUsage)?.takeIf { it > 0 }
