@@ -5,8 +5,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.pressKey
 import gasho.core.protocol.CommandResult
 import gasho.core.protocol.FolderRepo
 import gasho.core.protocol.SessionCommand
@@ -33,6 +36,15 @@ class ReposScreenshotTest {
     /** Claude Code が信頼しているフォルダーに、まだ登録していないリポジトリがある。オフラインの working server もある。 */
     @Test
     fun 登録する候補() = repos("repos_dialog_choices", withChoices(SampleWorld.appState(NOW, offline = true)))
+
+    /** 絞り込む欄で ↑ を押すと、光る行が最初の行から最後の行へ動く（Web の `combobox-list.tsx`。回 14）。 */
+    @Test
+    fun 登録する候補を_上の矢印で選ぶ() = repos("repos_dialog_choices_key", withChoices(SampleWorld.appState(NOW, offline = true))) {
+        val search = onNodeWithContentDescription("mac-studio に登録するリポジトリ")
+        search.performClick()
+        search.performKeyInput { pressKey(Key.DirectionUp) }
+        waitForIdle()
+    }
 
     @Test
     fun 登録できなかった() = repos(

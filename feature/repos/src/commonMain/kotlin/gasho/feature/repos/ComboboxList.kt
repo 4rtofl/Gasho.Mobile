@@ -34,6 +34,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -75,8 +80,9 @@ private fun filterOptions(options: List<ComboboxOption>, q: String): List<Combob
 
 /**
  * 絞り込む欄と一覧（`overflow-hidden rounded-xl border border-border bg-background`）。行を押すと [onPick] を呼ぶ。キーボードの
- * 「完了」は、光っている行を選ぶ（Web の Enter）。[busy] のあいだはどれも選べず、その値の行には回る輪を、ほかの行は半分の濃さで出す。
- * [label] は読み上げの名前。
+ * 「完了」と Enter は、光っている行を選ぶ。つないだキーボードの ↑↓ は光る行を 1 つずつ動かし（端からは反対の端へ）、Home・End は
+ * 最初と最後の行へ動かし、動かした行が一覧の外なら見える所までスクロールする。[busy] のあいだはどれも選べず、その値の行には
+ * 回る輪を、ほかの行は半分の濃さで出す。[label] は読み上げの名前。
  */
 @Composable
 internal fun ComboboxList(
@@ -100,6 +106,30 @@ internal fun ComboboxList(
     fun pick(o: ComboboxOption?) {
         if (o != null && !blocked) onPick(o.value)
     }
+    val scroll = rememberScrollState()
+    // 行の上端（一覧の中の位置）と高さ。
+    val rows = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    val moved = remember { KeyMove() }
+    fun moveTo(i: Int) {
+        moved.pending = true
+        activeAt = i
+    }
+    val density = LocalDensity.current
+    LaunchedEffect(active, items) {
+        if (!moved.pending) return@LaunchedEffect
+        moved.pending = false
+        val (y, h) = rows[active] ?: return@LaunchedEffect
+        with(density) {
+            val top = Space.s1.toPx() + y
+            val margin = 4.dp.toPx()
+            val view = scroll.viewportSize
+            if (top < scroll.value) {
+                scroll.scrollTo((top - margin).roundToInt())
+            } else if (top + h > scroll.value + view) {
+                scroll.scrollTo((top + h - view + margin).roundToInt())
+            }
+        }
+    }
 
     val shape = RoundedCornerShape(Radius.xl)
     Column(Modifier.fillMaxWidth().background(colors.background, shape).cssBorder(colors.border, shape)) {
@@ -115,7 +145,20 @@ internal fun ComboboxList(
             Icon(Lucide.Search, contentDescription = null, size = 16.dp, tint = colors.mutedForeground)
             BasicTextField(
                 state = query,
-                modifier = Modifier.weight(1f).height(40.dp).semantics { contentDescription = label },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .semantics { contentDescription = label }
+                    .onPreviewKeyEvent { e ->
+                        val n = items.size
+                        if (e.type != KeyEventType.KeyDown || n == 0) return@onPreviewKeyEvent false
+                        when (e.key) {
+                            Key.DirectionDown, Key.DirectionUp -> moveTo((active + (if (e.key == Key.DirectionDown) 1 else -1) + n) % n)
+                            Key.MoveHome, Key.MoveEnd -> moveTo(if (e.key == Key.MoveHome) 0 else n - 1)
+                            else -> return@onPreviewKeyEvent false
+                        }
+                        true
+                    },
                 textStyle = type.sm.copy(color = colors.foreground),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                 onKeyboardAction = { pick(items.getOrNull(active)) },
@@ -131,8 +174,7 @@ internal fun ComboboxList(
         }
 
         // `max-h-64 overflow-y-auto`
-        Box(Modifier.fillMaxWidth().heightIn(max = 256.dp).verticalScroll(rememberScrollState()).padding(Space.s1)) {
-            val rows = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
+        Box(Modifier.fillMaxWidth().heightIn(max = 256.dp).verticalScroll(scroll).padding(Space.s1)) {
             Highlight(rows[active].takeIf { items.isNotEmpty() })
             Column {
                 items.forEachIndexed { i, o ->
@@ -182,6 +224,11 @@ internal fun ComboboxList(
             }
         }
     }
+}
+
+/** 光る行をキーで動かしたか（動かした行を見える所までスクロールする。描き直しには使わない）。 */
+private class KeyMove {
+    var pending = false
 }
 
 /** 光っている行の地（`absolute inset-x-1 rounded-lg bg-surface-raised`）。[at] は行の上端と高さ。最初は動かさずに置く。 */
