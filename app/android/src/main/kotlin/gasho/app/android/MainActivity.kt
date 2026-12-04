@@ -16,6 +16,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        setContent { GashoApp((application as GashoApplication).graph) }
+        // 履歴の一番前から戻ったら、Android 12 からの戻るボタンと同じく、Activity を閉じずに前のアプリへ移る。
+        setContent { GashoApp((application as GashoApplication).graph, leaveApp = { moveTaskToBack(true) }) }
     }
 }

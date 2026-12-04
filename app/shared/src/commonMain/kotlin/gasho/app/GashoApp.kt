@@ -29,9 +29,10 @@ import gasho.feature.pair.pairUiState
  * アプリ全体。iOS・Android・デスクトップで同じものを出す。登録の前は、Web の `App.tsx` と同じく `AppState.auth` で表示を
  * 切り替え（読み込み中・つながらない・登録の画面）、登録したあとはアプリの枠（[AppFrame]）を出す。
  * アプリが前に出たか、裏に回ったかを `AppStore` に伝える（Web の `visibilitychange`）。
+ * [leaveApp] は、履歴の一番前から戻る操作で Gasho を離れる処理（Android）。その操作で離れない端末（iOS・デスクトップ）は null。
  */
 @Composable
-fun GashoApp(graph: AppGraph) {
+fun GashoApp(graph: AppGraph, leaveApp: (() -> Unit)? = null) {
     val store = graph.store
     // Claude が送った画像を読む（登録の Cookie を付ける）。
     setSingletonImageLoaderFactory { context -> mediaImageLoader(context, graph.registrations) }
@@ -67,7 +68,7 @@ fun GashoApp(graph: AppGraph) {
                     )
                     PairScreen(pairUiState(state, guessDeviceName()), onPair = store::pair)
                 }
-                Auth.Registered -> AppFrame(graph, state)
+                Auth.Registered -> AppFrame(graph, state, leaveApp)
             }
         }
     }

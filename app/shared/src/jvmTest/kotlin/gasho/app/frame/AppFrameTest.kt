@@ -64,6 +64,7 @@ private const val SORT_ORDER_PATH = "${SampleWorld.REPO}-issue-38"
 /**
  * 登録してある状態からアプリを動かし、[hub] が見本の一覧（SampleWorld。ubuntu-gpu はオフライン）を送ったあとに [test] を流す。
  * 戻る操作は [back] から送る。端末の設定は [settings] に置く。[phone] なら、窓をスマホの大きさ（393 × 852dp）にする。
+ * [leave] は、履歴の一番前から戻ったときに Gasho を離れる処理（Android の Activity が渡すもの）。
  */
 @OptIn(ExperimentalTestApi::class)
 internal fun runFrame(
@@ -72,6 +73,7 @@ internal fun runFrame(
     start: Route = Route.Home,
     settings: MapSettings = MapSettings(),
     phone: Boolean = false,
+    leave: (() -> Unit)? = null,
     test: ComposeUiTest.(AppGraph) -> Unit,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -80,7 +82,7 @@ internal fun runFrame(
     val body: ComposeUiTest.() -> Unit = {
         setContent {
             back.Attach()
-            GashoApp(graph)
+            GashoApp(graph, leave)
         }
         runOnUiThread { store.start() }
         waitUntil(timeoutMillis = 5_000) { runOnUiThread { hub.socket != null } }
@@ -507,6 +509,55 @@ class AppFrameTest {
         onNodeWithText("上書きして保存").performClick()
         val second = waitSent(after = first) { it is SessionCommand.FileWrite }
         assertEquals(SessionCommand.FileWrite(SampleWorld.Ids.BUSY, "a.ts", "a\r\nb", baseHash = null), second.command)
+    }
+
+    /** 作業中のセッションのファイル a.ts（`a` の 1 行）を送り、編集を押して [typed] を足す。 */
+    private fun ComposeUiTest.editA(typed: String) {
+        val file = FileContent(path = "a.ts", size = 2, mtime = NOW, hash = "h1", text = "a\n", writable = true)
+        runOnUiThread { hub.say(HubToClient.File(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY, "a.ts", file)) }
+        waitUntil(timeoutMillis = 5_000) { shows("編集") }
+        onNodeWithText("編集").performClick()
+        waitForIdle()
+        onNodeWithContentDescription("ファイルの内容").performTextInput(typed)
+        waitForIdle()
+    }
+
+    @Test
+    fun 戻る操作で前の画面に戻っても_書きかけのファイルは残る() =
+        runFrame(hub, back, Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY), phone = true) { graph ->
+            val file = Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY, SessionPanel.File("a.ts"))
+            runOnUiThread { graph.navigator.go(file) }
+            editA("b")
+            runOnUiThread { back.complete() }
+            waitForIdle()
+            assertEquals(Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY), graph.navigator.current)
+
+            runOnUiThread { graph.navigator.go(file) }
+            waitUntil(timeoutMillis = 5_000) { shows("未保存の変更があります") }
+            onNodeWithText("保存").performClick()
+            val save = waitSent { it is SessionCommand.FileWrite }
+            assertEquals(SessionCommand.FileWrite(SampleWorld.Ids.BUSY, "a.ts", "a\nb", baseHash = "h1"), save.command)
+        }
+
+    /** Android は、履歴の一番前から戻ると Gasho を離れる。保存していないファイルがあれば、Web の `beforeunload` と同じく聞く。 */
+    @Test
+    fun 保存していないファイルがあれば_履歴の一番前から戻ってGashoを離れる前に聞く() {
+        var left = 0
+        runFrame(hub, back, Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY, SessionPanel.File("a.ts")), phone = true, leave = { left++ }) {
+            editA("b")
+            runOnUiThread { back.complete() }
+            waitUntil(timeoutMillis = 5_000) { shows("Gasho を離れますか？") }
+            onNodeWithText("キャンセル").performClick()
+            waitForIdle()
+            assertEquals(0, left)
+            assertTrue(shows("未保存の変更があります"))
+
+            runOnUiThread { back.complete() }
+            waitUntil(timeoutMillis = 5_000) { shows("Gasho を離れますか？") }
+            onNodeWithText("離れる").performClick()
+            waitForIdle()
+            assertEquals(1, left)
+        }
     }
 
     @Test

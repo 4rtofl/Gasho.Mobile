@@ -26,12 +26,14 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import gasho.app.AppGraph
 import gasho.core.designsystem.GashoTheme
+import gasho.core.designsystem.component.ConfirmDialog
 import gasho.core.designsystem.component.LocalPanelBar
 import gasho.core.designsystem.component.PanelBar
 import gasho.core.designsystem.Space
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.markdown.LocalChatScale
 import gasho.core.state.AppState
+import gasho.core.state.files.isDirty
 import gasho.core.state.prefs.CHAT_TEXT_DEFAULT
 import gasho.core.state.route.Route
 import gasho.core.state.route.SessionPanel
@@ -90,9 +92,10 @@ private sealed interface WorktreeAction {
 /**
  * 登録したあとの画面の枠（Web の `App.tsx` の登録後の部分）。上から、お知らせの帯、上のバー、今の画面を並べ、ドロワーと
  * 行のメニューのダイアログを重ねる。戻る操作は、開いているドロワー・ダイアログ・メニューを先に閉じ、無ければ前の画面に戻る。
+ * 履歴の一番前から戻ると [leaveApp] で Gasho を離れる。保存していないファイルがあれば、離れる前に聞く。
  */
 @Composable
-internal fun AppFrame(graph: AppGraph, state: AppState) {
+internal fun AppFrame(graph: AppGraph, state: AppState, leaveApp: (() -> Unit)? = null) {
     val navigator = graph.navigator
     val history by navigator.history.collectAsState()
     val route = history.last()
@@ -137,6 +140,27 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
         isBackEnabled = history.size > 1,
         onBackCompleted = { navigator.back() },
     )
+    // 書きかけのファイルはアプリの中を行き来しても残り、Gasho を離れると、そのあと端末がアプリを終えたときに消える。
+    // Web の `lib/file-drafts.ts` がページを離れる前に聞く（`beforeunload`）のと同じく聞く。文言はブラウザーの問いのもの。
+    val fileDrafts by graph.fileDrafts.drafts.collectAsState()
+    var askLeave by remember { mutableStateOf(false) }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = leaveApp != null && history.size <= 1 && fileDrafts.values.any { it.isDirty },
+        onBackCompleted = { askLeave = true },
+    )
+    if (askLeave && leaveApp != null) {
+        ConfirmDialog(
+            "Gasho を離れますか？",
+            detail = "行った変更が保存されない可能性があります。",
+            confirm = "離れる",
+            onConfirm = {
+                askLeave = false
+                leaveApp()
+            },
+            onDismiss = { askLeave = false },
+        )
+    }
 
     // パネルの見出しは、パネルが置き、上のバーが出す（Web の `PanelBarContext`）。
     val panelBar = remember { PanelBar() }
