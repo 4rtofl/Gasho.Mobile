@@ -63,6 +63,7 @@ import gasho.core.designsystem.semibold
  * （Web の AlertDialog）は、外を押しても閉じない。
  *
  * [maxWidth] で枠の幅の上限を変えられる。[header] を渡すと、[title] の行の代わりにそれを描く（[title] は読み上げで枠の名前に使う）。
+ * 中の欄にフォーカスを移すときは、[content] の中で求める（[content] は [LayerHost] があとで組み立てるので、外で求めると欄がまだ無い）。
  */
 @Composable
 fun Dialog(
@@ -203,8 +204,8 @@ fun ConfirmDialog(message: String, onConfirm: () -> Unit, onDismiss: () -> Unit,
 fun PromptDialog(message: String, initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     val state = rememberTextFieldState(initial, TextRange(0, initial.length))
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
     Dialog(title = message, onDismissRequest = onDismiss, dismissOnOutside = false, header = { Text(message, style = GashoTheme.type.sm) }) {
+        LaunchedEffect(Unit) { focus.requestFocus() }
         TextField(
             state,
             label = message,

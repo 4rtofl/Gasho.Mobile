@@ -75,11 +75,6 @@ fun SessionNameDialog(
     val muted = GashoTheme.colors.mutedForeground
     // 打ち直したら、前のエラーを消す。
     LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { error = null } }
-    // 開いたら、名前を選んだ状態で欄に入る（Web の `select()`）。
-    LaunchedEffect(Unit) {
-        field.setTextAndSelectAll(first)
-        focus.requestFocus()
-    }
     val submit = submit@{
         if (busy || unchanged) return@submit
         nameProblem(name)?.let {
@@ -103,6 +98,11 @@ fun SessionNameDialog(
         Unit
     }
     Dialog(title = if (fork) "フォーク" else "名前を変更", onDismissRequest = onClose, canDismiss = !busy) {
+        // 開いたら、名前を選んだ状態で欄に入る（Web の `select()`）。
+        LaunchedEffect(Unit) {
+            field.setTextAndSelectAll(first)
+            focus.requestFocus()
+        }
         val shownNotice = notice
         if (shownNotice != null) {
             Text(if (fork) "フォークしたセッションを開きました。" else "名前を変えました。", Modifier.padding(top = Space.s2), style = GashoTheme.type.sm, color = muted)
