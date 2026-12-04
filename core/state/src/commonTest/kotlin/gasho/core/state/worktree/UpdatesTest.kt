@@ -8,8 +8,10 @@ import gasho.core.protocol.HubUpdateStep
 import gasho.core.protocol.LatestVersions
 import gasho.core.protocol.PluginCatalog
 import gasho.core.protocol.PluginInfo
+import gasho.core.protocol.PermissionRequestInfo
 import gasho.core.protocol.PluginManifest
 import gasho.core.protocol.ServerInfo
+import gasho.core.protocol.UpdateFailure
 import gasho.core.protocol.UpdateRollback
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,8 +20,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * ドロワーの「端末」と「プラグイン」の札に使う計算。Web の `apps/web/test/daemon-update.test.ts`・`server-update.test.ts`・
- * `plugin-definition.test.ts` のうち、写した関数の分の写し。`plugin-catalog.ts` は Web にテストが無いので足した。
+ * ドロワーの「端末」と「プラグイン」の札と、端末の画面の更新の欄に使う計算。Web の `apps/web/test/daemon-update.test.ts`・
+ * `server-update.test.ts`・`plugin-definition.test.ts` のうち、写した関数の分の写し。`plugin-catalog.ts` は Web にテストが
+ * 無いので足した。
  */
 class UpdatesTest {
     private fun m(daemonVersion: String? = null, update: DaemonUpdateInfo? = null, connected: Boolean = true) =
@@ -52,6 +55,60 @@ class UpdatesTest {
         assertEquals("0.16.0", updateTo(m("0.15.0", back), latest))
         assertNull(updateToTell(m("0.15.0", back), latest))
         assertEquals("0.16.0", updateToTell(m("0.15.0", can), latest))
+    }
+
+    @Test
+    fun 確かめるあいだの文は_gasho_daemon_が決めた長さを言う() {
+        assertTrue("（1分ほど。" in trialLabel(60_000))
+        assertTrue("（20秒ほど。" in trialLabel(20_000))
+        // Gasho サーバーが伝えない長さ（1 時間を超える）は、違う長さを言わずに、長さを言わない。
+        assertFalse("ほど" in trialLabel(null))
+    }
+
+    @Test
+    fun 更新が触れる送る入力と権限の確認を数え_画面から読んだ質問は数えない() {
+        fun request(id: String) = PermissionRequestInfo(id = id, toolName = "Bash", input = "{}", at = 1)
+        val m = machine(
+            "m",
+            sessions = listOf(
+                session("a", pendingInputs = 2).copy(permissionRequests = listOf(request("p1"))),
+                session("b").copy(permissionRequests = listOf(request("question:1"))),
+            ),
+        )
+        assertEquals(PendingWork(inputs = 2, requests = 1), pendingWork(m))
+    }
+
+    @Test
+    fun 変更は0_xなら_Gasho_の_1_x_からはそれぞれのリポジトリの_またぐなら新しい方のリリース() {
+        assertEquals("https://github.com/4rtofl/Gasho/compare/daemon-v0.40.0...daemon-v0.41.0", changesUrl("0.40.0", "0.41.0"))
+        assertEquals("https://github.com/4rtofl/Gasho.Daemon/compare/daemon-v1.0.2...daemon-v1.1.0", changesUrl("1.0.2", "1.1.0"))
+        assertEquals("https://github.com/4rtofl/Gasho.Daemon/compare/daemon-v1.1.0...daemon-v1.0.2", changesUrl("1.1.0", "1.0.2"))
+        assertEquals("https://github.com/4rtofl/Gasho.Daemon/releases/tag/daemon-v1.0.2", changesUrl("0.41.0", "1.0.2"))
+        assertEquals("https://github.com/4rtofl/Gasho.Daemon/releases/tag/daemon-v1.0.2", changesUrl("1.0.2", "0.41.0"))
+        assertEquals("https://github.com/4rtofl/Gasho.Hub/compare/hub-v1.0.0...hub-v1.1.0", hubChangesUrl("1.0.0", "1.1.0"))
+        assertEquals("https://github.com/4rtofl/Gasho.Hub/releases/tag/hub-v1.0.0", hubChangesUrl("0.28.1", "1.0.0"))
+        assertEquals("https://github.com/4rtofl/Gasho/compare/hub-v0.28.0...hub-v0.28.1", hubChangesUrl("0.28.0", "0.28.1"))
+    }
+
+    @Test
+    fun すべて更新は_新しい版を動かすか_失敗するか_working_server_が無くなるまで待つ() {
+        fun progress(step: DaemonUpdateStep) = DaemonUpdateInfo(canUpdate = true, progress = DaemonUpdateInfo.Progress("0.16.0", step, 1))
+        val can = DaemonUpdateInfo(canUpdate = true)
+        // 様子が始めたと言うより前に答えが来た: まだ。
+        assertEquals(UpdateOutcome.Running, updateOutcome(m("0.15.0", can), "0.16.0", null, seen = false))
+        assertEquals(UpdateOutcome.Running, updateOutcome(m("0.15.0", progress(DaemonUpdateStep.Install)), "0.16.0", null, seen = true))
+        // 動かし直している: つながり直すまで。
+        assertEquals(UpdateOutcome.Running, updateOutcome(m("0.15.0", progress(DaemonUpdateStep.Restart), connected = false), "0.16.0", null, seen = true))
+        // 新しい版で戻った（確かめている途中か、そのあと）。
+        assertEquals(UpdateOutcome.Done, updateOutcome(m("0.16.0", progress(DaemonUpdateStep.Trial)), "0.16.0", null, seen = true))
+        assertEquals(UpdateOutcome.Done, updateOutcome(m("0.16.0", can), "0.16.0", null, seen = false))
+        // 進み具合を見たあと、それが消えた（ひとりでに戻ったときなど）。
+        assertEquals(UpdateOutcome.Done, updateOutcome(m("0.15.0", can), "0.16.0", null, seen = true))
+        // 始めてからの失敗。前から出ていた失敗は数えない。
+        val failed = DaemonUpdateInfo(canUpdate = true, failed = UpdateFailure(version = "0.16.0", error = "npm error", at = 5))
+        assertEquals(UpdateOutcome.Failed, updateOutcome(m("0.15.0", failed), "0.16.0", null, seen = false))
+        assertEquals(UpdateOutcome.Running, updateOutcome(m("0.15.0", failed), "0.16.0", 5, seen = false))
+        assertEquals(UpdateOutcome.Gone, updateOutcome(null, "0.16.0", null, seen = true))
     }
 
     private fun server(version: String = "0.1.0", update: HubUpdateInfo = HubUpdateInfo(canUpdate = true)) =

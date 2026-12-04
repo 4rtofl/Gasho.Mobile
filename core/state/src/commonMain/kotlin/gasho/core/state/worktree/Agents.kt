@@ -1,5 +1,6 @@
 package gasho.core.state.worktree
 
+import gasho.core.protocol.AgentInfo
 import gasho.core.protocol.AgentKind
 import gasho.core.protocol.AgentOperation
 import gasho.core.protocol.AgentStatus
@@ -15,6 +16,23 @@ fun agentName(agent: AgentKind): String = when (agent) {
     AgentKind.Codex -> "Codex"
     else -> agent.value
 }
+
+/** Gasho で確かめた Codex の版（Gasho の docs/research.md）。 */
+const val CODEX_CHECKED_VERSION: String = "0.170.0"
+
+/** ログインするために、working server で実行するコマンド（Web の `AGENT_LOGIN_COMMAND`）。 */
+fun agentLoginCommand(agent: AgentKind): String = if (agent == AgentKind.Codex) "codex login" else "claude auth login"
+
+/** エージェントの状態の言葉（Web の `AGENT_STATUS_LABEL`）。知らない状態は、Web と同じく何も出さない。 */
+fun agentStatusLabel(status: AgentStatus): String = when (status) {
+    AgentStatus.Available -> "使えます"
+    AgentStatus.LoginRequired -> "ログインしていません"
+    AgentStatus.Unknown -> "状態を確かめられませんでした"
+    else -> ""
+}
+
+/** この Codex が、Gasho で確かめた版より古いか。版が分からなければ、古いとは言わない。 */
+fun codexOutdated(codex: AgentInfo): Boolean = codex.version?.let { compareVersions(it, CODEX_CHECKED_VERSION) < 0 } ?: false
 
 /** セッションのエージェント。名乗らないセッションは Claude Code。 */
 fun sessionAgent(s: SessionInfo): AgentKind = s.agent ?: AgentKind.Claude

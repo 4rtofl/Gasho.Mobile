@@ -1,7 +1,9 @@
 package gasho.core.state
 
+import gasho.core.client.ApiException
 import gasho.core.client.GashoServer
 import gasho.core.client.HubAuth
+import gasho.core.client.HubApi
 import gasho.core.client.HubConnection
 import gasho.core.client.HubListener
 import gasho.core.client.HubTiming
@@ -12,19 +14,26 @@ import gasho.core.client.SentResult
 import gasho.core.client.apiErrorText
 import gasho.core.protocol.AgentKind
 import gasho.core.protocol.ClientToHub
+import gasho.core.protocol.DaemonUpdateStep
 import gasho.core.protocol.EffortLevel
 import gasho.core.protocol.FileContent
 import gasho.core.protocol.HubToClient
 import gasho.core.protocol.PluginCommand
 import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.SessionModel
+import gasho.core.state.worktree.UPDATE_ALL_WAIT
+import gasho.core.state.worktree.UpdateOutcome
+import gasho.core.state.worktree.updateOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Clock
@@ -115,6 +124,32 @@ class AppStore(
         registrations.clear()
         becomeUnregistered()
         return null
+    }
+
+    /**
+     * 今の登録で、Gasho サーバーの `/api/…` を呼ぶ（端末の画面。Web の `lib/api.ts`）。登録が無ければ、登録されていないとき（401）と
+     * 同じく失敗する。つながらないときと、答えの本文を読めないときも例外を出すので、画面は [apiErrorText] で言葉にする。
+     */
+    suspend fun api(): HubApi {
+        val registration = registrations.read() ?: throw ApiException(401, "unauthorized")
+        return transport.api(registration.server, registration.cookie)
+    }
+
+    /**
+     * 「すべて更新」が始めた、working server [machine] の gasho-daemon の [version] への更新を、終わるか、失敗するか、working server が
+     * 無くなるまで待つ（Web の `daemon-updates.tsx` の `waitForUpdate`）。[UPDATE_ALL_WAIT] たっても終わらなければ null。
+     * [failedBefore] は、始める前に行が出していた失敗の時刻。
+     */
+    suspend fun awaitDaemonUpdate(machine: String, version: String, failedBefore: Long?): UpdateOutcome? {
+        var seen = false
+        return withTimeoutOrNull(UPDATE_ALL_WAIT) {
+            state.map { s ->
+                val m = s.machines.find { it.id == machine }
+                val progress = m?.update?.progress
+                if (progress != null && progress.version == version && progress.step != DaemonUpdateStep.Trial) seen = true
+                updateOutcome(m, version, failedBefore, seen)
+            }.first { it != UpdateOutcome.Running }
+        }
     }
 
     /**
