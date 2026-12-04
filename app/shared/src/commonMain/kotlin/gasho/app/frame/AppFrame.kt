@@ -192,6 +192,8 @@ internal fun AppFrame(graph: AppGraph, state: AppState, leaveApp: (() -> Unit)? 
     // パネルの見出しは、パネルが置き、上のバーが出す（Web の `PanelBarContext`）。
     val panelBar = remember { PanelBar() }
     val windowWidth = windowSize().width
+    // 幅の広い形のサイドバーを畳んでいるか。Web と同じく覚えておかず、アプリを開くたびに開いた形で出す。
+    var sidebarCollapsed by rememberSaveable { mutableStateOf(false) }
     val sidebar = @Composable {
         val ui = sidebarUiState(state, saved, route, held, lastOpened)
         val prefs = graph.worktreeList
@@ -219,13 +221,15 @@ internal fun AppFrame(graph: AppGraph, state: AppState, leaveApp: (() -> Unit)? 
                 onLogoTap = { at, center, size -> gassho.tap(at) { GasshoFrom(center, size) } },
             ),
             logoAway = gassho.from != null,
+            collapsed = desktop && sidebarCollapsed,
+            onToggle = if (desktop) ({ sidebarCollapsed = !sidebarCollapsed }) else null,
         )
     }
     val holdState = rememberUpdatedState { if (held == null) held = shownOrder(state, saved, null) }
     CompositionLocalProvider(LocalPanelBar provides panelBar) {
         Row(Modifier.fillMaxSize()) {
             // サイドバーを押したら一覧を止め、外を押したら放す（iPad の Safari では、触った所にマウスが来て、外を触るまで残る）。
-            if (desktop) SidebarAside(onPress = { holdState.value() }, content = sidebar)
+            if (desktop) SidebarAside(sidebarCollapsed, onPress = { holdState.value() }, content = sidebar)
             Column(
                 Modifier
                     .weight(1f)

@@ -101,6 +101,13 @@ class SessionScreenshotTest {
     @Test
     fun 作業中のセッション_iPad_横() = shot("session_ipad_land", Ids.BUSY, WIDE_NOW + 5 * SECOND, now = WIDE_NOW, screen = Screen.TabletLand)
 
+    /** サイドバーの「畳む」を押した iPad の縦（回 16）。サイドバーは絵だけになり、会話が広がる。Web に見本は無い。 */
+    @Test
+    fun 作業中のセッション_iPad_サイドバーを畳む() =
+        shot("session_ipad_collapsed", Ids.BUSY, WIDE_NOW + 5 * SECOND, now = WIDE_NOW, screen = Screen.Tablet) {
+            onNode(hasContentDescription("サイドバーを畳む")).performClick()
+        }
+
     @Test
     fun 作業中のセッション() = busy("session_busy", 37 * SECOND)
 

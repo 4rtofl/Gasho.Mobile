@@ -102,29 +102,41 @@ private fun ReorderScope.RootRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             RowWithFold(row, activeId, actions, openMenu, Modifier.weight(1f), moveActions(row.id))
             // つまみ（`h-9 w-7`、GripVertical 16px）。押して動かすと並べ替える。読み上げでは行の「上に移す」「下に移す」を使う。
-            Box(
-                Modifier.size(width = 28.dp, height = 36.dp).dragHandle(row.id).clearAndSetSemantics { },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Lucide.GripVertical, contentDescription = null, size = 16.dp, tint = GashoTheme.tailwind.neutral500)
+            // サイドバーを畳んでいるあいだは出さない。
+            if (!LocalSidebarCollapsed.current) {
+                Box(
+                    Modifier.size(width = 28.dp, height = 36.dp).dragHandle(row.id).clearAndSetSemantics { },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Lucide.GripVertical, contentDescription = null, size = 16.dp, tint = GashoTheme.tailwind.neutral500)
+                }
             }
         }
         Nested(row, activeId, actions, openMenu)
     }
 }
 
-/** 入れ子の子（`ml-[19px] mt-0.5 border-l border-neutral-800 pl-1 space-y-0.5`）。子の子も同じに入れる。 */
+/**
+ * 入れ子の子（`ml-[19px] mt-0.5 border-l border-neutral-800 pl-1 space-y-0.5`）。子の子も同じに入れる。サイドバーを畳んで
+ * いるあいだは、ずらさずに親の下に並べる（`pt-0.5`）。
+ */
 @Composable
 private fun Nested(row: WorktreeRow, activeId: String?, actions: SidebarActions, openMenu: (WorktreeRow, Offset) -> Unit) {
     val nest = row.nest ?: return
     if (nest.rows.isEmpty()) return
     val line = GashoTheme.tailwind.neutral800
-    Column(
+    val indent = if (LocalSidebarCollapsed.current) {
+        Modifier.padding(top = Space.s0_5)
+    } else {
         Modifier
-            .fillMaxWidth()
             .padding(start = 19.dp, top = Space.s0_5)
             .drawBehind { drawRect(line, size = androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height)) }
             .padding(start = 1.dp + Space.s1)
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .then(indent)
             .semantics { contentDescription = "「${row.title}」の下" },
         verticalArrangement = Arrangement.spacedBy(Space.s0_5),
     ) {
@@ -157,7 +169,8 @@ private fun RowWithFold(
             actions = moveActions,
         )
         val nest = row.nest
-        if (nest != null) {
+        // サイドバーを畳んでいるあいだは、「畳む」ボタンを出さない。
+        if (nest != null && !LocalSidebarCollapsed.current) {
             // 開くと 90 度回す（`transition-transform duration-200`）。
             val angle by animateFloatAsState(if (nest.folded) 0f else 90f, tween(200, easing = FastOutSlowInEasing), label = "fold")
             val label = "「${row.title}」の下を${if (nest.folded) "開く" else "畳む"}"

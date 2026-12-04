@@ -1,5 +1,8 @@
 package gasho.feature.sidebar
 
+import androidx.compose.animation.core.EaseInOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -15,8 +18,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +30,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -36,6 +43,11 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.center
@@ -45,10 +57,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.zIndex
 import gasho.core.designsystem.GashoTheme
+import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
 import gasho.core.designsystem.component.IconButton
 import gasho.core.designsystem.component.LogoGlyph
 import gasho.core.designsystem.component.Text
+import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.icon.Lucide
 import gasho.core.designsystem.semibold
 import gasho.core.state.route.Route
@@ -84,10 +98,18 @@ private val LIST_MIN = 144.dp
 
 /**
  * ドロワーの中身（Web の `components/ui/sidebar.tsx` の `Panel`）。上にロゴ、その下にページの項目と worktree の見出しを固定し、
- * worktree の一覧だけをスクロールする。一覧をスクロールしたら、固定の部分の下に影を付ける。
+ * worktree の一覧だけをスクロールする。一覧をスクロールしたら、固定の部分の下に影を付ける。[onToggle] があれば（幅の広い形）、
+ * 下に「畳む」のボタンを置く。[collapsed] のあいだは、項目の絵だけを出す（ロゴは 🙏 だけ、見出しは線にする）。
  */
 @Composable
-fun SidebarScreen(ui: SidebarUiState, actions: SidebarActions, modifier: Modifier = Modifier, logoAway: Boolean = false) {
+fun SidebarScreen(
+    ui: SidebarUiState,
+    actions: SidebarActions,
+    modifier: Modifier = Modifier,
+    logoAway: Boolean = false,
+    collapsed: Boolean = false,
+    onToggle: (() -> Unit)? = null,
+) = CompositionLocalProvider(LocalSidebarCollapsed provides collapsed) {
     Column(modifier.fillMaxSize()) {
         // header: `h-14 px-2`。
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = Space.s2), contentAlignment = Alignment.CenterStart) {
@@ -118,6 +140,45 @@ fun SidebarScreen(ui: SidebarUiState, actions: SidebarActions, modifier: Modifie
                     WorktreeList(ui, actions, listScroll, Modifier.weight(1f).verticalScroll(listScroll))
                 }
             }
+        }
+        if (onToggle != null) CollapseButton(collapsed, onToggle)
+    }
+}
+
+/**
+ * 下の「畳む」のボタン（`border-t border-neutral-800 p-2` の中の `h-9 gap-3 rounded-lg px-2.5 text-sm text-neutral-400`、絵は
+ * PanelLeft 18px）。畳んでいるあいだは字を消し、押すと開く。Web の右の ⌘B の印は、アプリにキーボードのショートカットが無いので出さない。
+ */
+@Composable
+private fun CollapseButton(collapsed: Boolean, onToggle: () -> Unit) {
+    val tw = GashoTheme.tailwind
+    val textAlpha by animateFloatAsState(if (collapsed) 0f else 1f, tween(150, easing = EaseInOut), label = "label")
+    val line = tw.neutral800
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind { drawRect(line, size = Size(size.width, 1.dp.toPx())) }
+            .padding(start = Space.s2, end = Space.s2, top = 1.dp + Space.s2, bottom = Space.s2),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .clip(RoundedCornerShape(Radius.lg))
+                .tappable(role = Role.Button, onClick = onToggle)
+                .clearAndSetSemantics {
+                    contentDescription = if (collapsed) "サイドバーを開く" else "サイドバーを畳む"
+                    role = Role.Button
+                    onClick { onToggle(); true }
+                }
+                .padding(horizontal = Space.s2_5),
+            horizontalArrangement = Arrangement.spacedBy(Space.s3),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                gasho.core.designsystem.component.Icon(Lucide.PanelLeft, contentDescription = null, size = 18.dp, tint = tw.neutral400)
+            }
+            Text("畳む", Modifier.graphicsLayer { alpha = textAlpha }, style = GashoTheme.type.sm, color = tw.neutral400, maxLines = 1)
         }
     }
 }
@@ -153,7 +214,8 @@ private fun Brand(away: Boolean, onTap: (at: Long, center: Offset, size: Dp) -> 
             Modifier.size(20.dp).onGloballyPositioned { glyph = it }.graphicsLayer { alpha = if (away) 0f else 1f },
             contentAlignment = Alignment.Center,
         ) { LogoGlyph(LOGO_SIZE) }
-        Text("Gasho", style = GashoTheme.type.base.semibold.copy(letterSpacing = (-0.025).em), maxLines = 1)
+        // 畳んだサイドバーは、ロゴの 🙏 だけを出す。
+        if (!LocalSidebarCollapsed.current) Text("Gasho", style = GashoTheme.type.base.semibold.copy(letterSpacing = (-0.025).em), maxLines = 1)
     }
 }
 
@@ -196,6 +258,11 @@ private fun Icon(page: SidebarPage) {
  */
 @Composable
 private fun WorktreeHeading(section: WorktreeSection, actions: SidebarActions) {
+    if (LocalSidebarCollapsed.current) {
+        // 畳んだサイドバーは、見出しの代わりに線を引く（`mx-2.5 my-2 h-px bg-neutral-800`）。
+        Box(Modifier.padding(horizontal = Space.s2_5, vertical = Space.s2).fillMaxWidth().height(1.dp).background(GashoTheme.tailwind.neutral800))
+        return
+    }
     val muted = GashoTheme.tailwind.neutral500
     Row(
         Modifier.fillMaxWidth().padding(start = Space.s2_5, end = Space.s1, top = Space.s4, bottom = Space.s1),

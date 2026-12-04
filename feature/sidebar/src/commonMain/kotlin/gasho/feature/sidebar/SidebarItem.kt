@@ -2,6 +2,8 @@ package gasho.feature.sidebar
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.EaseInOut
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,8 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -36,6 +39,9 @@ import gasho.core.designsystem.Space
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.tappable
 
+/** サイドバーを畳んで、絵だけを出しているか（Web の `SidebarContext` の `collapsed`）。 */
+internal val LocalSidebarCollapsed = compositionLocalOf { false }
+
 /** 項目の字と絵の色（開いている項目は白、ほかは `neutral-400`）。絵が読む。 */
 internal val LocalItemColor = compositionLocalOf<Color> { error("LocalItemColor は SidebarItem の中で使う") }
 
@@ -43,7 +49,8 @@ internal val LocalItemColor = compositionLocalOf<Color> { error("LocalItemColor 
  * ドロワーの 1 項目（Web の `renderItem` の button: `h-9 gap-3 rounded-lg px-2.5 text-sm`。説明があれば `min-h-9 py-1`）。
  * 左の `size-5` の箱に [icon]、真ん中に [title] と [description]（`text-[11px] leading-4 text-neutral-500`）、右に [badge]
  * （`rounded-md bg-neutral-800 px-1.5 text-[11px] text-neutral-300`）。[active] なら背景を `neutral-800` にし、字を白くする。
- * 読み上げでは、開いている項目を「選択中」と読む（Web の `aria-current="page"`）。
+ * 読み上げでは、開いている項目を「選択中」と読む（Web の `aria-current="page"`）。サイドバーを畳んでいるあいだは、字を 0.15 秒で
+ * 消し（場所と読み上げは残す）、札を出さない。
  */
 @Composable
 internal fun SidebarItem(
@@ -60,6 +67,8 @@ internal fun SidebarItem(
     val tw = GashoTheme.tailwind
     val color = if (active) tw.white else tw.neutral400
     val shape = RoundedCornerShape(Radius.lg)
+    val collapsed = LocalSidebarCollapsed.current
+    val textAlpha by animateFloatAsState(if (collapsed) 0f else 1f, tween(150, easing = EaseInOut), label = "label")
     Row(
         modifier
             .fillMaxWidth()
@@ -77,7 +86,7 @@ internal fun SidebarItem(
         Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
             CompositionLocalProvider(LocalItemColor provides color) { icon() }
         }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).graphicsLayer { alpha = textAlpha }) {
             Text(title, style = GashoTheme.type.sm, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (description != null) {
                 Text(
@@ -89,7 +98,7 @@ internal fun SidebarItem(
                 )
             }
         }
-        if (badge != null) Badge(badge)
+        if (badge != null && !collapsed) Badge(badge)
     }
 }
 

@@ -1,6 +1,7 @@
 package gasho.app.frame
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -39,11 +41,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.Layer
 import gasho.core.designsystem.component.closeOnBackProgress
+import gasho.core.designsystem.webSpring
 
 /** Web の `spring`（stiffness 420、damping 36、mass 0.8）を、重さ 1 の値に直したもの。 */
 private val DrawerSpring = spring<Float>(dampingRatio = 0.982f, stiffness = 525f)
@@ -133,20 +137,29 @@ internal fun Drawer(open: Boolean, onClose: () -> Unit, content: @Composable () 
 /** 幅の広い形のサイドバーの幅（Web の `lib/widths.ts` の `SIDEBAR_WIDTH_DEFAULT`）。 */
 private val SIDEBAR_WIDTH = 248.dp
 
+/** 畳んだサイドバーの幅（Web の `COLLAPSED`）。 */
+private val SIDEBAR_COLLAPSED = 56.dp
+
+/** サイドバーの幅を変える動き（Web の `ui/sidebar.tsx` の `spring`）。 */
+private val WidthSpring = webSpring<Dp>(stiffness = 420f, damping = 36f, mass = 0.8f)
+
 /**
  * 幅の広い形のサイドバー（Web の `ui/sidebar.tsx` の `aside`。`border-r border-neutral-800 bg-neutral-950 pt-(--safe-top)`）。
- * 左の切り欠きの下も同じ色で塗り、中身はその右に置く。中を押し始めたら [onPress] を呼ぶ（中の部品も押す）。
+ * 左の切り欠きの下も同じ色で塗り、中身はその右に置く。中を押し始めたら [onPress] を呼ぶ（中の部品も押す）。[collapsed] なら、
+ * 幅を 56dp へ縮める。
  */
 @Composable
-internal fun SidebarAside(onPress: () -> Unit, content: @Composable () -> Unit) {
+internal fun SidebarAside(collapsed: Boolean, onPress: () -> Unit, content: @Composable () -> Unit) {
     val edge = GashoTheme.tailwind.neutral800
     val press by rememberUpdatedState(onPress)
+    val width by animateDpAsState(if (collapsed) SIDEBAR_COLLAPSED else SIDEBAR_WIDTH, WidthSpring, label = "sidebar")
     Box(
         Modifier
             .fillMaxHeight()
             .background(GashoTheme.tailwind.neutral950)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
-            .width(SIDEBAR_WIDTH)
+            .width(width)
+            .clipToBounds()
             .drawWithContent {
                 drawContent()
                 val x = size.width - 0.5.dp.toPx()
