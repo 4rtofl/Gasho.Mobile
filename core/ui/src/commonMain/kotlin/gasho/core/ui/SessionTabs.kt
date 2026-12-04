@@ -96,6 +96,8 @@ fun SessionTabs(
                 val px = 1.dp.toPx()
                 drawRect(colors.border, Offset(0f, size.height - px), Size(size.width, px))
             }
+            // 下の 1dp は縁の線（Web は、タブの並び `h-9` の外に `border-b` を引く）。
+            .padding(bottom = 1.dp)
             .horizontalScroll(rememberScrollState())
             .semantics { contentDescription = "この worktree のセッション" }
             .padding(horizontal = 8.dp),
@@ -187,7 +189,8 @@ private fun Tab(
 }
 
 /**
- * タブの右の「×」（EasyUI の Badge の `onRemove` の ×。`size-5 rounded-full opacity-60`）。削除が作業を止めるか送信待ちを
+ * タブの右の「×」（EasyUI の Badge の `onRemove` の ×。`size-5 rounded-full opacity-60`。指で触る画面では `pointer-coarse:size-8`
+ * で、× と回る輪も 14dp）。削除が作業を止めるか送信待ちを
  * 捨てるときは先に聞き、それ以外はすぐ消して、消えるまで回る。メニューの項目が使えるときに使える。
  */
 @Composable
@@ -209,7 +212,7 @@ private fun CloseTabButton(
     Box(
         Modifier
             .padding(end = 6.dp)
-            .size(20.dp)
+            .size(32.dp)
             .clip(CircleShape)
             .tappable(enabled = enabled) {
                 if (asks) {
@@ -228,7 +231,7 @@ private fun CloseTabButton(
             .alpha(if (removing || enabled) 0.6f else 0.25f),
         contentAlignment = Alignment.Center,
     ) {
-        if (removing) Spinner(12.dp, tint) else Icon(Lucide.X, contentDescription = null, size = 12.dp, tint = tint)
+        if (removing) Spinner(14.dp, tint) else Icon(Lucide.X, contentDescription = null, size = 14.dp, tint = tint)
     }
 }
 

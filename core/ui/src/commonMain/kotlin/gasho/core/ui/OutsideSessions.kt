@@ -118,12 +118,12 @@ fun OutsideSessions(
     }
 }
 
-/** EasyUI の Alert の閉じるボタンを、帯に合わせて小さくしたもの（`size-6 rounded-md` に 14dp の ×）。 */
+/** EasyUI の Alert の閉じるボタンを、帯に合わせて小さくしたもの（`size-6 rounded-md` に 14dp の ×。指で触る画面では `pointer-coarse:size-8`）。 */
 @Composable
 private fun DismissButton(onClick: () -> Unit) {
     Box(
         Modifier
-            .size(24.dp)
+            .size(32.dp)
             .clip(RoundedCornerShape(6.dp))
             .tappable(onClick = onClick)
             .semantics { contentDescription = "閉じる" },
