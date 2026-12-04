@@ -8,6 +8,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
  * ライセンスは ISC（composeResources/files/licenses/lucide_isc.txt）。
  */
 object Lucide {
+    /** `arrow-down` */
+    val ArrowDown: ImageVector by lazy {
+        lucide("ArrowDown") {
+            path("M12 5v14")
+            path("m19 12-7 7-7-7")
+        }
+    }
+
+    /** `arrow-left` */
+    val ArrowLeft: ImageVector by lazy {
+        lucide("ArrowLeft") {
+            path("m12 19-7-7 7-7")
+            path("M19 12H5")
+        }
+    }
+
     /** `bell` */
     val Bell: ImageVector by lazy {
         lucide("Bell") {
@@ -45,6 +61,13 @@ object Lucide {
             path("M8 17h.01")
             path("M12 17h.01")
             path("M16 17h.01")
+        }
+    }
+
+    /** `chevron-left` */
+    val ChevronLeft: ImageVector by lazy {
+        lucide("ChevronLeft") {
+            path("m15 18-6-6 6-6")
         }
     }
 
@@ -117,12 +140,69 @@ object Lucide {
         }
     }
 
+    /** `download` */
+    val Download: ImageVector by lazy {
+        lucide("Download") {
+            path("M12 15V3")
+            path("M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4")
+            path("m7 10 5 5 5-5")
+        }
+    }
+
+    /** `external-link` */
+    val ExternalLink: ImageVector by lazy {
+        lucide("ExternalLink") {
+            path("M15 3h6v6")
+            path("M10 14 21 3")
+            path("M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6")
+        }
+    }
+
     /** `file-pen` */
     val FilePen: ImageVector by lazy {
         lucide("FilePen") {
             path("M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34")
             path("M14 2v5a1 1 0 0 0 1 1h5")
             path("M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z")
+        }
+    }
+
+    /** `file-text` */
+    val FileText: ImageVector by lazy {
+        lucide("FileText") {
+            path("M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z")
+            path("M14 2v5a1 1 0 0 0 1 1h5")
+            path("M10 9H8")
+            path("M16 13H8")
+            path("M16 17H8")
+        }
+    }
+
+    /** `film` */
+    val Film: ImageVector by lazy {
+        lucide("Film") {
+            path("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z")
+            path("M7 3v18")
+            path("M3 7.5h4")
+            path("M3 12h18")
+            path("M3 16.5h4")
+            path("M17 3v18")
+            path("M17 7.5h4")
+            path("M17 16.5h4")
+        }
+    }
+
+    /** `fold-vertical` */
+    val FoldVertical: ImageVector by lazy {
+        lucide("FoldVertical") {
+            path("M12 22v-6")
+            path("M12 8V2")
+            path("M4 12H2")
+            path("M10 12H8")
+            path("M16 12h-2")
+            path("M22 12h-2")
+            path("m15 19-3-3-3 3")
+            path("m15 5-3 3-3-3")
         }
     }
 
@@ -153,6 +233,13 @@ object Lucide {
         }
     }
 
+    /** `folder-open` */
+    val FolderOpen: ImageVector by lazy {
+        lucide("FolderOpen") {
+            path("m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2")
+        }
+    }
+
     /** `folder-plus` */
     val FolderPlus: ImageVector by lazy {
         lucide("FolderPlus") {
@@ -171,6 +258,15 @@ object Lucide {
         }
     }
 
+    /** `git-branch` */
+    val GitBranch: ImageVector by lazy {
+        lucide("GitBranch") {
+            path("M15 6a9 9 0 0 0-9 9V3")
+            path("M15 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z")
+            path("M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z")
+        }
+    }
+
     /** `git-fork` */
     val GitFork: ImageVector by lazy {
         lucide("GitFork") {
@@ -179,6 +275,16 @@ object Lucide {
             path("M15 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z")
             path("M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9")
             path("M12 12v3")
+        }
+    }
+
+    /** `git-pull-request` */
+    val GitPullRequest: ImageVector by lazy {
+        lucide("GitPullRequest") {
+            path("M15 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z")
+            path("M3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z")
+            path("M13 6h3a2 2 0 0 1 2 2v7")
+            path("M6 9L6 21")
         }
     }
 
@@ -221,6 +327,27 @@ object Lucide {
         lucide("House") {
             path("M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8")
             path("M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z")
+        }
+    }
+
+    /** `image` */
+    val Image: ImageVector by lazy {
+        lucide("Image") {
+            path("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z")
+            path("M7 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z")
+            path("m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21")
+        }
+    }
+
+    /** `image-off` */
+    val ImageOff: ImageVector by lazy {
+        lucide("ImageOff") {
+            path("M2 2L22 22")
+            path("M10.41 10.41a2 2 0 1 1-2.83-2.83")
+            path("M13.5 13.5L6 21")
+            path("M18 12L21 15")
+            path("M3.59 3.59A1.99 1.99 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59")
+            path("M21 15V5a2 2 0 0 0-2-2H9")
         }
     }
 
@@ -270,6 +397,13 @@ object Lucide {
         }
     }
 
+    /** `loader-circle` */
+    val LoaderCircle: ImageVector by lazy {
+        lucide("LoaderCircle") {
+            path("M21 12a9 9 0 1 1-6.219-8.56")
+        }
+    }
+
     /** `memory-stick` */
     val MemoryStick: ImageVector by lazy {
         lucide("MemoryStick") {
@@ -299,6 +433,31 @@ object Lucide {
         lucide("PanelLeft") {
             path("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z")
             path("M9 3v18")
+        }
+    }
+
+    /** `panel-top-close` */
+    val PanelTopClose: ImageVector by lazy {
+        lucide("PanelTopClose") {
+            path("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z")
+            path("M3 9h18")
+            path("m9 16 3-3 3 3")
+        }
+    }
+
+    /** `panel-top-open` */
+    val PanelTopOpen: ImageVector by lazy {
+        lucide("PanelTopOpen") {
+            path("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z")
+            path("M3 9h18")
+            path("m15 14-3 3-3-3")
+        }
+    }
+
+    /** `paperclip` */
+    val Paperclip: ImageVector by lazy {
+        lucide("Paperclip") {
+            path("m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551")
         }
     }
 
@@ -351,6 +510,15 @@ object Lucide {
         }
     }
 
+    /** `rotate-ccw-clock` */
+    val RotateCcwClock: ImageVector by lazy {
+        lucide("RotateCcwClock") {
+            path("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8")
+            path("M3 3v5h5")
+            path("M12 7v5l4 2")
+        }
+    }
+
     /** `send` */
     val Send: ImageVector by lazy {
         lucide("Send") {
@@ -400,6 +568,22 @@ object Lucide {
             path("M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6")
             path("M3 6h18")
             path("M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2")
+        }
+    }
+
+    /** `triangle-exclamation-point` */
+    val TriangleExclamationPoint: ImageVector by lazy {
+        lucide("TriangleExclamationPoint") {
+            path("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3")
+            path("M12 9v4")
+            path("M12 17h.01")
+        }
+    }
+
+    /** `wrench` */
+    val Wrench: ImageVector by lazy {
+        lucide("Wrench") {
+            path("M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z")
         }
     }
 
