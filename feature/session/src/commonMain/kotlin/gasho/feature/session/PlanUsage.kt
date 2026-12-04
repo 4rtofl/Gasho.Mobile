@@ -7,10 +7,10 @@ import gasho.core.protocol.PlanUsageWindow
 import gasho.core.state.format.decimalNumber
 import gasho.core.state.format.jsRound
 import gasho.core.state.format.jsToFixed
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import kotlin.math.floor
 import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 // Web の `lib/plan-usage.ts` の写し（Gasho.Web de26cba）。セッションの画面の下の欄が出す、コンテキストと Claude.ai のプランの使用量の
 // 上限: 割合の色の段階、どの上限を出すか（gasho-daemon が get_usage で読んだもの、status line が伝えたもの、両方）、数と時刻の書き方。
@@ -127,12 +127,23 @@ fun resetLabel(resetsAt: Long, now: Long, zone: TimeZone): String {
     return "${d.month.ordinal + 1}月${d.day}日（${WEEKDAYS[d.dayOfWeek.ordinal.let { (it + 1) % 7 }]}）$time にリセット"
 }
 
-/** 下の欄の上限の名前（スマホ）: 「5h」「週」「Sonnet」「Fable」。 */
-fun shortLabel(row: LimitRow): String = when (row.kind) {
-    LimitKind.FiveHour -> "5h"
+/** 下の欄の上限の名前: 「5時間」「週」「Fable 週」（スマホでは「5h」「週」「Fable」）。 */
+fun shortLabel(row: LimitRow, phone: Boolean): String = when (row.kind) {
+    LimitKind.FiveHour -> if (phone) "5h" else "5時間"
     LimitKind.SevenDay -> "週"
-    LimitKind.SevenDaySonnet -> "Sonnet"
-    LimitKind.Model -> row.model.orEmpty()
+    LimitKind.SevenDaySonnet -> if (phone) "Sonnet" else "Sonnet 週"
+    LimitKind.Model -> if (phone) row.model.orEmpty() else "${row.model.orEmpty()} 週"
+}
+
+/** 下の欄の、上限が戻るまで: 5 時間の上限は残りの時間（「1:05 後」）、ほかは時刻（今日なら「17:00 まで」、あとなら「11/18 まで」）。 */
+fun shortReset(kind: LimitKind, resetsAt: Long, now: Long, zone: TimeZone): String {
+    if (kind == LimitKind.FiveHour) {
+        val minutes = jsRound((resetsAt - now) / 60_000.0).toLong().coerceAtLeast(0)
+        return "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')} 後"
+    }
+    val d = Instant.fromEpochMilliseconds(toMinute(resetsAt)).toLocalDateTime(zone)
+    if (d.date == Instant.fromEpochMilliseconds(now).toLocalDateTime(zone).date) return "${d.hour}:${d.minute.toString().padStart(2, '0')} まで"
+    return "${d.month.ordinal + 1}/${d.day} まで"
 }
 
 /** 下の欄が出す上限: 5 時間（プランにあれば）、週、モデルごと。 */

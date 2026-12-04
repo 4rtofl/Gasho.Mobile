@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -31,9 +33,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -46,16 +55,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.Popover
+import gasho.core.designsystem.component.PopoverAlign
 import gasho.core.designsystem.component.PopoverSide
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.cssBorder
+import gasho.core.designsystem.isDesktop
 import gasho.core.designsystem.medium
 import gasho.core.designsystem.tabularNums
+import gasho.core.ui.meterColor
 import gasho.core.ui.textColor
 import kotlinx.coroutines.delay
 
-// Web の `components/session-footer.tsx` のスマホの形の写し（Gasho.Web de26cba）。
+// Web の `components/session-footer.tsx` の写し（Gasho.Web de26cba）。
 
 /** 下の欄が使用量を頼みなおす間隔と、読んだ値をどれだけ古くてもよいとするか（欄だけ・詳しい表示を開いているあいだ）。 */
 internal const val ASK_EVERY_MS = 60_000L
@@ -109,8 +121,10 @@ private fun Ring(percent: Int) {
 }
 
 /**
- * 下の欄（スマホ: `h-9 text-[13px] px-2 tabular-nums`、`border-t`）。Gasho サーバーとの接続の点とメモリ、コンテキスト、
- * プランの使用量の上限を、区切って 1 行に。どれを押しても、詳しい表示を開く。入らない上限は出さない。
+ * 下の欄（`border-t px-2 tabular-nums`。スマホは `h-9 text-[13px]`、幅の広い形は `h-7 text-[11.5px]`）。Gasho サーバーとの接続と
+ * メモリ、コンテキスト、プランの使用量の上限を、区切って 1 行に。コンテキストと上限（スマホではメモリも）を押すと、詳しい表示を開く。
+ * スマホは数だけを出し、幅の広い形は名前と棒も出して右に寄せる。欄の幅が広いほど、トークンの数・メモリの量・上限が戻るまでも出す
+ * （Web の `@4xl`・`@5xl`・`@6xl`）。入らない上限は出さない。
  * [visible] のあいだ、working server に使用量を読み直させる（読んだ値が、欄だけなら 5 分、詳しい表示を開いていれば 1 分より古いとき）。
  */
 @Composable
@@ -124,55 +138,87 @@ internal fun SessionFooterView(ui: SessionFooterUi, onReadUsage: (maxAgeMs: Long
         }
     }
     var bounds by remember { mutableStateOf(Rect.Zero) }
+    val phone = !isDesktop()
     val colors = GashoTheme.colors
     val muted = colors.mutedForeground
-    val style = GashoTheme.type.xs.copy(fontSize = 13.sp, lineHeight = 18.sp).tabularNums
+    val label = if (open) colors.foreground else muted
+    val style = (if (phone) GashoTheme.type.xs.copy(fontSize = 13.sp, lineHeight = 18.sp) else GashoTheme.type.xs.copy(fontSize = 11.5.sp, lineHeight = 16.sp)).tabularNums
     val toggle = { open = !open }
-    Row(
+    val details = if (phone) "詳細を開く" else "使用量の詳細を開く"
+    BoxWithConstraints(
         Modifier
             .fillMaxWidth()
             .onGloballyPositioned { bounds = it.boundsInRoot() }
             .background(colors.background)
             .drawBehind { drawRect(colors.border, Offset.Zero, Size(size.width, 1.dp.toPx())) }
-            .padding(top = 1.dp)
-            .height(36.dp)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(top = 1.dp),
     ) {
-        val memoryWords = ui.memory?.let { "${ui.machineName} のメモリ ${it.percent}%、${it.amount}" }
-            ?: "${ui.machineName} のメモリ ${if (ui.machineConnected) "不明" else "オフライン"}"
-        Item(first = true) {
-            Opener(open, toggle, "${if (ui.connected) "接続中" else "再接続中"}。$memoryWords。詳細を開く") {
-                Dot(ui.connected)
-                Text("MEM", style = style, color = if (open) colors.foreground else muted)
-                val m = ui.memory
-                if (m != null) Percent(m.percent, style, m.level.textColor()) else Text(if (ui.machineConnected) "–" else "オフライン", style = style, color = muted)
-            }
-        }
-        ui.context?.let { c ->
-            val p = clampPercent(c.percent.toDouble())
-            Item {
-                Opener(open, toggle, "コンテキスト $p% 使用。詳細を開く") {
-                    Ring(p)
-                    Percent(p, style)
+        val width = maxWidth
+        Row(
+            Modifier.fillMaxWidth().height(if (phone) 36.dp else 28.dp).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (phone) {
+                Item(first = true) {
+                    Opener(open, toggle, "${if (ui.connected) "接続中" else "再接続中"}。${memoryWords(ui)}。詳細を開く") {
+                        Dot(ui.connected)
+                        Text("MEM", style = style, color = label)
+                        val m = ui.memory
+                        if (m != null) Percent(m.percent, style, m.level.textColor()) else Text(if (ui.machineConnected) "–" else "オフライン", style = style, color = muted)
+                    }
                 }
+            } else {
+                Item(first = true) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Dot(ui.connected)
+                        Text(
+                            (if (ui.connected) "接続中" else "再接続中…") + (ui.deviceName?.let { " · $it" } ?: ""),
+                            Modifier.widthIn(max = 192.dp),
+                            style = style,
+                            color = muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Item { MemoryItem(ui, style, showAmount = width >= 1024.dp) }
             }
-        }
-        if (ui.limits.isNotEmpty()) {
-            Box(Modifier.weight(1f, fill = false).fillMaxHeight().divider().padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
-                Opener(open, toggle, ui.limits.joinToString("、", postfix = "。詳細を開く") { (row, p) -> "${row.label} $p%" }) {
-                    FitRow {
-                        ui.limits.forEachIndexed { i, (row, p) ->
-                            Row(
-                                Modifier
-                                    .fillMaxHeight()
-                                    .then(if (i > 0) Modifier.divider().padding(start = 6.dp) else Modifier)
-                                    .padding(end = if (i < ui.limits.size - 1) 6.dp else 0.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(shortLabel(row), style = style, color = if (open) colors.foreground else muted, maxLines = 1)
-                                Percent(p, style)
+            Row(
+                Modifier.weight(1f).fillMaxHeight(),
+                horizontalArrangement = if (phone) Arrangement.Start else Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ui.context?.let { c ->
+                    val p = clampPercent(c.percent.toDouble())
+                    Item {
+                        Opener(open, toggle, "コンテキスト $p% 使用。$details") {
+                            Ring(p)
+                            if (!phone) Text("コンテキスト", style = style, color = label, maxLines = 1)
+                            Percent(p, style)
+                            if (!phone && width >= 896.dp) Text("${shortTokens(c.used)} / ${shortTokens(c.size)}", style = style, color = label, maxLines = 1)
+                        }
+                    }
+                }
+                if (ui.limits.isNotEmpty()) {
+                    Box(Modifier.weight(1f, fill = false).hideIfNarrow().fillMaxHeight().divider().padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
+                        Opener(open, toggle, ui.limits.joinToString("、", postfix = "。$details") { "${it.row.label} ${it.percent}%" }) {
+                            FitRow {
+                                ui.limits.forEachIndexed { i, limit ->
+                                    Row(
+                                        Modifier
+                                            .fillMaxHeight()
+                                            .then(if (i > 0) Modifier.divider().padding(start = 6.dp) else Modifier)
+                                            .padding(end = if (i < ui.limits.size - 1) 6.dp else 0.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(shortLabel(limit.row, phone), style = style, color = label, maxLines = 1)
+                                        if (!phone) Bar(limit.percent, toneBar(toneOf(limit.percent)))
+                                        Percent(limit.percent, style)
+                                        val reset = limit.reset
+                                        if (!phone && reset != null && width >= 1152.dp) Text(reset, style = style, color = label, maxLines = 1)
+                                    }
+                                }
                             }
                         }
                     }
@@ -181,10 +227,53 @@ internal fun SessionFooterView(ui: SessionFooterUi, onReadUsage: (maxAgeMs: Long
         }
     }
     if (open) {
-        Popover(anchor = bounds, onDismiss = { open = false }, side = PopoverSide.Top, label = "使用量") {
-            UsageDetailsView(ui, onRetry = { onReadUsage(0) })
+        Popover(anchor = bounds, onDismiss = { open = false }, side = PopoverSide.Top, align = if (phone) PopoverAlign.Center else PopoverAlign.End, label = "使用量") {
+            UsageDetailsView(ui, phone, onRetry = { onReadUsage(0) })
         }
     }
+}
+
+/** 「ubuntu のメモリ 62%（注意）、9.9 / 16.0 GB」（読み上げ）。 */
+private fun memoryWords(ui: SessionFooterUi): String {
+    val m = ui.memory ?: return "${ui.machineName} のメモリ ${if (ui.machineConnected) "不明" else "オフライン"}"
+    return "${ui.machineName} のメモリ ${m.percent}%${m.level.word?.let { "（$it）" } ?: ""}、${m.amount}"
+}
+
+/**
+ * 幅の広い形のメモリ（ホームのタイルと同じく、割合と量、段階を色で）。オフラインなら古い値を出さず、メモリを言わない gasho-daemon なら
+ * そう言う。
+ */
+@Composable
+private fun MemoryItem(ui: SessionFooterUi, style: TextStyle, showAmount: Boolean) {
+    val muted = GashoTheme.colors.mutedForeground
+    val m = ui.memory
+    Row(
+        if (m == null) Modifier else Modifier.semantics(mergeDescendants = true) { contentDescription = memoryWords(ui) },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("${ui.machineName} メモリ", Modifier.widthIn(max = 160.dp), style = style, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (m == null) {
+            Text(if (ui.machineConnected) "未対応" else "オフライン", style = style, color = muted, maxLines = 1)
+        } else {
+            Bar(m.percent, m.level.meterColor())
+            Percent(m.percent, style, m.level.textColor())
+            if (showAmount) Text(m.amount, style = style, color = muted, maxLines = 1)
+        }
+    }
+}
+
+/** 小さな割合の棒（`h-1 w-8 rounded-full bg-foreground/10`）。 */
+@Composable
+private fun Bar(percent: Int, color: Color) {
+    val track = GashoTheme.colors.foreground.copy(alpha = 0.1f)
+    Box(
+        Modifier
+            .size(32.dp, 4.dp)
+            .clip(CircleShape)
+            .background(track)
+            .drawBehind { drawRoundRect(color, size = Size(size.width * percent / 100f, size.height), cornerRadius = CornerRadius(size.height / 2)) },
+    )
 }
 
 /** 区切られた 1 つ（`flex h-full shrink-0 items-center px-1.5`）。 */
@@ -211,10 +300,30 @@ private fun Opener(open: Boolean, onToggle: () -> Unit, label: String, content: 
     ) { content() }
 }
 
-/** 中身を左から並べ、幅に入らないものは出さない（Web は折り返して、見えない 2 行目に送る）。最初の 1 つはいつも出す。 */
+/**
+ * 最初の上限も入らない幅なら、上限の欄ごと出さない（Web は、欄の最小の幅（`min-w-min`）が入らないと、見えない 2 行目に送る）。
+ * 欄の最小の幅は [FitRow] の最初の 1 つと、まわりの余白。
+ */
+private fun Modifier.hideIfNarrow(): Modifier = layout { measurable, constraints ->
+    if (measurable.minIntrinsicWidth(constraints.maxHeight) > constraints.maxWidth) {
+        layout(0, 0) {}
+    } else {
+        val p = measurable.measure(constraints)
+        layout(p.width, p.height) { p.placeRelative(0, 0) }
+    }
+}
+
+/**
+ * 中身を左から並べ、幅に入らないものは出さない（Web は折り返して、見えない 2 行目に送る）。最初の 1 つはいつも出す。最小の幅は
+ * 最初の 1 つの幅（[hideIfNarrow] が見る）。
+ */
 @Composable
 private fun FitRow(content: @Composable () -> Unit) {
-    Layout(content) { measurables, constraints ->
+    Layout(content, measurePolicy = FitRowPolicy)
+}
+
+private object FitRowPolicy : MeasurePolicy {
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val loose = constraints.copy(minWidth = 0)
         var x = 0
         val placed = mutableListOf<Pair<Placeable, Int>>()
@@ -225,10 +334,22 @@ private fun FitRow(content: @Composable () -> Unit) {
             x += p.width
         }
         val height = placed.maxOfOrNull { it.first.height } ?: 0
-        layout(x.coerceAtMost(constraints.maxWidth), height) {
+        return layout(x.coerceAtMost(constraints.maxWidth), height) {
             for ((p, at) in placed) p.placeRelative(at, (height - p.height) / 2)
         }
     }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+        measurables.firstOrNull()?.maxIntrinsicWidth(height) ?: 0
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+        measurables.sumOf { it.maxIntrinsicWidth(height) }
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int =
+        measurables.maxOfOrNull { it.minIntrinsicHeight(Constraints.Infinity) } ?: 0
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int =
+        measurables.maxOfOrNull { it.maxIntrinsicHeight(Constraints.Infinity) } ?: 0
 }
 
 /** 割合の棒（`h-1.5 rounded-full bg-foreground/10`）。 */
@@ -270,17 +391,21 @@ private fun Modifier.sectionLine(on: Boolean): Modifier {
     return drawBehind { drawRect(line, Offset.Zero, Size(size.width, 1.dp.toPx())) }.padding(top = 13.dp)
 }
 
-/** 詳しい表示（Web の `UsageDetails` のスマホの形）: 接続、メモリ、コンテキスト、プランの使用量の上限。 */
+/**
+ * 詳しい表示（Web の `UsageDetails`）: コンテキストとプランの使用量の上限。スマホでは、下の欄が点と割合だけで出す接続とメモリも出す。
+ */
 @Composable
-private fun UsageDetailsView(ui: SessionFooterUi, onRetry: () -> Unit) {
+private fun UsageDetailsView(ui: SessionFooterUi, phone: Boolean, onRetry: () -> Unit) {
     val d = ui.details
     val muted = GashoTheme.colors.mutedForeground
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Dot(ui.connected)
-            Small((if (ui.connected) "接続中" else "再接続中…") + (ui.deviceName?.let { " · $it" } ?: ""))
+        if (phone) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Dot(ui.connected)
+                Small((if (ui.connected) "接続中" else "再接続中…") + (ui.deviceName?.let { " · $it" } ?: ""))
+            }
         }
-        val memory = ui.memory
+        val memory = ui.memory?.takeIf { phone }
         if (memory != null) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Heading("${ui.machineName} のメモリ", memory.percent, memory.level.textColor())

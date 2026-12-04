@@ -121,14 +121,17 @@ data class SessionFooterUi(
     /** working server のメモリ（オフラインなら古い値を出さない）。 */
     val memory: MemoryUi?,
     val context: ContextWindow?,
-    /** 下の欄に出す上限と、その割合。 */
-    val limits: List<Pair<LimitRow, Int>>,
+    /** 下の欄に出す上限。 */
+    val limits: List<FooterLimit>,
     val details: UsageDetailsUi,
     /** 使用量を読めるか（`usage.get` を頼むか）。 */
     val canReadUsage: Boolean,
 )
 
 data class MemoryUi(val percent: Int, val level: MemoryLevel, val amount: String)
+
+/** 下の欄の上限の 1 つ: 割合と、幅が広いときに出す、戻るまで（[shortReset]）。 */
+data class FooterLimit(val row: LimitRow, val percent: Int, val reset: String?)
 
 /** 詳しい表示の上限の欄に、上から並べるもの。 */
 sealed interface LimitLine {
@@ -241,7 +244,9 @@ private fun sessionFooter(state: AppState, m: MachineInfo, s: SessionInfo, now: 
     val known = state.usage[m.id]
     val view = limitsView(known?.usage, latestStatusLineLimits(m))
     val memory = if (m.connected) state.memory[m.id]?.let(::memoryUi) else null
-    val limits = footerRows(view).mapNotNull { row -> shownPercent(row.window, now)?.let { row to it } }
+    val limits = footerRows(view).mapNotNull { row ->
+        shownPercent(row.window, now)?.let { FooterLimit(row, it, row.window.resetsAt?.let { at -> shortReset(row.kind, at, now, zone) }) }
+    }
     return SessionFooterUi(
         connected = state.connected,
         deviceName = state.me?.name,

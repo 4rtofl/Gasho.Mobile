@@ -6,11 +6,11 @@ import gasho.core.protocol.PlanUsage
 import gasho.core.protocol.PlanUsageWindow
 import gasho.core.protocol.UsageWindow
 import gasho.core.testing.SampleWorld
-import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
 
 /** Web の `test/plan-usage.test.ts` の写し（スマホの書き方だけ）。リセットの時刻は、日本の時間帯で読む。 */
 class PlanUsageTest {
@@ -123,6 +123,11 @@ class PlanUsageTest {
         assertEquals("11月21日（土）23:00 にリセット", resetLabel(at("2026-11-21T14:00:00Z"), now, tokyo))
         assertEquals("リセット済み", resetLabel(now - 1, now, tokyo))
         assertEquals("リセット済み", resetLabel(now, now, tokyo))
+        // 下の欄の短い書き方: 5 時間の上限は残り、ほかは今日なら時刻、あとなら日付。
+        assertEquals("1:05 後", shortReset(LimitKind.FiveHour, now + 65 * 60_000, now, tokyo))
+        assertEquals("0:00 後", shortReset(LimitKind.FiveHour, now - 1, now, tokyo))
+        assertEquals("17:00 まで", shortReset(LimitKind.SevenDay, at("2026-11-15T08:00:00Z"), now, tokyo))
+        assertEquals("11/21 まで", shortReset(LimitKind.Model, at("2026-11-21T13:59:59.707Z"), now, tokyo))
     }
 
     @Test
@@ -137,7 +142,8 @@ class PlanUsageTest {
     @Test
     fun 下の欄は_5_時間と週とモデルごとの上限を_短い名前で出す() {
         val rows = footerRows(limitsView(read, null))
-        assertEquals(listOf("5h", "週", "Fable"), rows.map(::shortLabel))
+        assertEquals(listOf("5h", "週", "Fable"), rows.map { shortLabel(it, phone = true) })
+        assertEquals(listOf("5時間", "週", "Fable 週"), rows.map { shortLabel(it, phone = false) })
         assertEquals(emptyList(), footerRows(limitsView(PlanUsage(at = 1, available = false, models = emptyList()), null)))
         assertEquals(emptyList(), footerRows(null))
     }

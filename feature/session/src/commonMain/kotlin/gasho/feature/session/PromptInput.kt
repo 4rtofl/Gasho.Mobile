@@ -181,6 +181,8 @@ internal fun PromptInput(
     onModelChange: (String) -> Unit,
     placeholder: String,
     maxLength: Int,
+    /** 欄の下に、字数の行を出す（Web の `showCount`。幅の広い形）。出さないときは、上限の近くで欄の中に出す。 */
+    showCount: Boolean,
     disabled: Boolean,
     shell: Boolean,
     commands: List<SkillInfo>?,
@@ -332,7 +334,7 @@ internal fun PromptInput(
                         actions()
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (text.length > maxLength * 0.85) {
+                        if (!showCount && text.length > maxLength * 0.85) {
                             Text(
                                 "${text.length}/$maxLength",
                                 style = GashoTheme.type.xs.copy(fontSize = 11.5.sp).tabularNums,
@@ -344,16 +346,21 @@ internal fun PromptInput(
                 }
             }
         }
-        // スマホの Web は、字数とキーの案内の行を出さない: 送れなかったときだけ出す。
-        flash.message?.let {
-            Text(
-                it,
+        // スマホの Web は、字数とキーの案内の行を出さない: 送れなかったときだけ出す。幅の広い形では、左に送れなかったときの一言、右に字数を
+        // 出す。キーの案内は、指で触る端末では出さない（Web の `[@media(pointer:coarse)]:hidden`）。
+        val message = flash.message
+        if (showCount || message != null) {
+            val lineStyle = GashoTheme.type.xs.copy(fontSize = 12.sp)
+            Row(
                 Modifier.fillMaxWidth().heightIn(min = 24.dp).padding(start = 12.dp, end = 12.dp, top = 8.dp),
-                style = GashoTheme.type.xs,
-                color = tw.rose500,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(message.orEmpty(), Modifier.weight(1f), style = lineStyle, color = tw.rose500, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (showCount) {
+                    Text("${text.length}/$maxLength", style = lineStyle.tabularNums, color = if (text.length > maxLength) tw.rose500 else tw.neutral500)
+                }
+            }
         }
     }
 }

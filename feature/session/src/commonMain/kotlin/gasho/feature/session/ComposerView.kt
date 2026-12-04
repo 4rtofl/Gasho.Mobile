@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.tappable
+import gasho.core.designsystem.isDesktop
 import gasho.core.designsystem.medium
 import gasho.core.protocol.AgentKind
 import gasho.core.protocol.AgentOperation
@@ -347,6 +348,7 @@ internal fun ComposerView(ui: ComposerUi, actions: ComposerActions) {
             },
             placeholder = "Agent への指示を入力…",
             maxLength = MAX_LENGTH,
+            showCount = isDesktop(),
             disabled = offline,
             shell = ui.shell,
             commands = ui.commands,
