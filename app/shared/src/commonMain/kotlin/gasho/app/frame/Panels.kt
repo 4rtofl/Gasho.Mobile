@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import gasho.app.AppGraph
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.LocalPanelDocked
+import gasho.core.designsystem.isDesktop
 import gasho.core.state.AppState
 import gasho.core.state.FileKey
 import gasho.core.state.files.Eol
@@ -118,8 +119,9 @@ private fun File(graph: AppGraph, state: AppState, route: Route.Session, path: S
     val source by graph.panels.source.saved.collectAsState()
     val now = panelNow(state)
     val zone = LocalTimeZone.current
-    val ui = remember(state, machine, sessionId, path, drafts[key], wrap, source, now, zone) {
-        fileUiState(state, machine, sessionId, path, drafts[key], graph.panels.wrap.isOn(wrap), graph.panels.source.isOn(source), now, zone)
+    val wrapDefault = !isDesktop()
+    val ui = remember(state, machine, sessionId, path, drafts[key], wrap, wrapDefault, source, now, zone) {
+        fileUiState(state, machine, sessionId, path, drafts[key], graph.panels.wrap.isOn(wrap, wrapDefault), graph.panels.source.isOn(source), now, zone)
     }
     val online = state.connected && (ui as? FileUiState.Shown)?.place?.online == true
     LaunchedEffect(machine, sessionId, path, online) { if (online) store.loadFile(machine, sessionId, path) }

@@ -10,11 +10,11 @@ class FlagPref(private val prefs: DevicePrefs, private val key: String, private 
     /** 置いてある値（画面で [isOn] を見直すため）。 */
     val saved: StateFlow<String?> = prefs.watch(key)
 
-    /** [saved] の値が表す選択。 */
-    fun isOn(saved: String? = prefs[key]): Boolean = when (saved) {
+    /** [saved] の値が表す選択。置いていなければ [default]（画面の幅で変わる既定のとき）。 */
+    fun isOn(saved: String? = prefs[key], default: Boolean = fallback): Boolean = when (saved) {
         "1" -> true
         "0" -> false
-        else -> fallback
+        else -> default
     }
 
     fun set(on: Boolean) {
@@ -24,7 +24,7 @@ class FlagPref(private val prefs: DevicePrefs, private val key: String, private 
 
 /** セッションのパネルで選んだもの（Web の `views/files.tsx`・`views/graph.tsx` の `useFlag`）。 */
 class PanelPrefs(prefs: DevicePrefs) {
-    /** ファイルの長い行を折り返すか。スマホでは、選ばなければ折り返す（Web の `!isDesktop()`）。 */
+    /** ファイルの長い行を折り返すか。選ばなければ、スマホでは折り返し、幅の広い形では横にスクロールする（Web の `!isDesktop()`。`isOn` に渡す）。 */
     val wrap = FlagPref(prefs, "gasho.files.wrap", fallback = true)
 
     /** Markdown と SVG を、表示したものでなく文字で出すか。 */
