@@ -27,9 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -47,6 +45,7 @@ import gasho.core.designsystem.component.Button
 import gasho.core.designsystem.component.ButtonKind
 import gasho.core.designsystem.component.Checkbox
 import gasho.core.designsystem.component.Dialog
+import gasho.core.designsystem.component.ErrorText
 import gasho.core.designsystem.component.DialogButtons
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.TextField
@@ -326,14 +325,4 @@ private fun Fields(ui: RemoveDialogUiState, modifier: Modifier) {
             Text(ui.machineName, style = GashoTheme.type.xs, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-}
-
-@Composable
-private fun ErrorText(text: String, modifier: Modifier) {
-    Text(
-        text,
-        style = GashoTheme.type.sm,
-        color = GashoTheme.tailwind.red400,
-        modifier = modifier.semantics { liveRegion = LiveRegionMode.Assertive },
-    )
 }
