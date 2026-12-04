@@ -28,4 +28,37 @@ class DevicePrefsTest {
         DevicePrefs(settings)["gasho.worktreeNesting"] = "true"
         assertEquals("true", DevicePrefs(settings)["gasho.worktreeNesting"])
     }
+
+    /** Web の `test/chat-text.test.ts` の写し。 */
+    @Test
+    fun 会話の文字の大きさは範囲の中の整数で_ほかのものは既定の大きさ() {
+        assertEquals(16, parseChatTextSize("16"))
+        assertEquals(16, parseChatTextSize("15.6"))
+        assertEquals(CHAT_TEXT_MAX, parseChatTextSize("99"))
+        assertEquals(CHAT_TEXT_MIN, parseChatTextSize("3"))
+        for (saved in listOf(null, "", " ", "large", "Infinity", "NaN")) assertEquals(CHAT_TEXT_DEFAULT, parseChatTextSize(saved), saved)
+        val settings = MapSettings()
+        val prefs = ChatTextPrefs(DevicePrefs(settings))
+        prefs.set(18)
+        assertEquals("18", settings.getStringOrNull(CHAT_TEXT_KEY))
+        assertEquals(18, prefs.size.value)
+        // 既定の大きさは置かない。
+        prefs.set(CHAT_TEXT_DEFAULT)
+        assertNull(settings.getStringOrNull(CHAT_TEXT_KEY))
+    }
+
+    @Test
+    fun 閉じた帯は_worktree_ごとに新しいものを先に覚え_形の違うものは読まない() {
+        val settings = MapSettings(OUTSIDE_DISMISSED_KEY to """[{"worktree":"m\u001f/a","sessions":["o1"]},{"worktree":3},{"worktree":"m\u001f/b","sessions":[1]}]""")
+        val prefs = OutsideDismissedPrefs(DevicePrefs(settings))
+        assertEquals(listOf("o1"), prefs.list.value.dismissedOf("m\u001f/a"))
+        prefs.dismiss("m\u001f/b", listOf("x"))
+        prefs.dismiss("m\u001f/a", listOf("o1", "o2"))
+        assertEquals(listOf("m\u001f/a", "m\u001f/b"), prefs.list.value.map { it.worktree })
+        assertEquals(listOf("o1", "o2"), OutsideDismissedPrefs(DevicePrefs(settings)).list.value.dismissedOf("m\u001f/a"))
+        assertEquals(emptyList(), prefs.list.value.dismissedOf("m\u001f/c"))
+        repeat(OUTSIDE_DISMISSED_MAX) { prefs.dismiss("w$it", emptyList()) }
+        assertEquals(OUTSIDE_DISMISSED_MAX, prefs.list.value.size)
+        assertEquals(emptyList(), prefs.list.value.dismissedOf("m\u001f/a"))
+    }
 }
