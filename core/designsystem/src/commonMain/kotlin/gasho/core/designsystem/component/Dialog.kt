@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -36,6 +40,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -185,6 +191,30 @@ fun ConfirmDialog(message: String, onConfirm: () -> Unit, onDismiss: () -> Unit,
         DialogButtons {
             Button("キャンセル", onClick = onDismiss, kind = ButtonKind.Secondary)
             Button(confirm, onClick = onConfirm)
+        }
+    }
+}
+
+/**
+ * 文字を 1 つ聞くダイアログ（Web の `window.prompt`。ブラウザーは [message] と、[initial] を選んだ入力欄と、「キャンセル」「OK」を
+ * 出す）。OK かキーボードの「完了」で、入力欄の文字をそのまま [onConfirm] に渡す。外を押しても閉じない。
+ */
+@Composable
+fun PromptDialog(message: String, initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberTextFieldState(initial, TextRange(0, initial.length))
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Dialog(title = message, onDismissRequest = onDismiss, dismissOnOutside = false, header = { Text(message, style = GashoTheme.type.sm) }) {
+        TextField(
+            state,
+            label = message,
+            modifier = Modifier.padding(top = Space.s3).focusRequester(focus),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            onKeyboardAction = { onConfirm(state.text.toString()) },
+        )
+        DialogButtons {
+            Button("キャンセル", onClick = onDismiss, kind = ButtonKind.Secondary)
+            Button("OK", onClick = { onConfirm(state.text.toString()) })
         }
     }
 }
