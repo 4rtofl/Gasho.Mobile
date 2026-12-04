@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -90,3 +91,24 @@ fun Button(
 
 /** [Button] の文字の色。[Button] の `leading` の中で、絵や回る輪をこの色で描く。 */
 val LocalButtonContent = staticCompositionLocalOf { Color.Unspecified }
+
+/**
+ * 小さい縁取りのボタン（Web の `SMALL_BUTTON`: `inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5
+ * text-xs disabled:opacity-50`。絵は `size-3.5`）。[spinning] なら絵を回す（`animate-spin`）。`py-1` のものは [height] を 26dp にする。
+ */
+@Composable
+fun SmallButton(text: String, icon: ImageVector, enabled: Boolean = true, spinning: Boolean = false, height: Dp = 30.dp, onClick: () -> Unit) {
+    Button(
+        text,
+        onClick = onClick,
+        kind = ButtonKind.Secondary,
+        enabled = enabled,
+        height = height,
+        paddingX = Space.s2_5,
+        style = GashoTheme.type.xs,
+        leading = {
+            val tint = LocalButtonContent.current
+            if (spinning) SpinningIcon(icon, 14.dp, tint) else Icon(icon, contentDescription = null, size = 14.dp, tint = tint)
+        },
+    )
+}

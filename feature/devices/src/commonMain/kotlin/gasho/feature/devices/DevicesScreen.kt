@@ -19,7 +19,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.heading
@@ -46,10 +45,14 @@ import gasho.core.designsystem.component.DataTableText
 import gasho.core.designsystem.component.ErrorText
 import gasho.core.designsystem.component.Icon
 import gasho.core.designsystem.component.PromptDialog
+import gasho.core.designsystem.component.Section
+import gasho.core.designsystem.component.SectionTitle
+import gasho.core.designsystem.component.SmallButton
 import gasho.core.designsystem.component.Text
+import gasho.core.designsystem.component.WrapAlign
+import gasho.core.designsystem.component.WrapBetween
 import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.icon.Lucide
-import gasho.core.designsystem.medium
 import gasho.core.designsystem.relaxed
 import gasho.core.designsystem.semibold
 import gasho.core.designsystem.tight
@@ -64,9 +67,9 @@ import gasho.core.state.format.relativeTime
 import gasho.core.state.worktree.UpdateOutcome
 import gasho.core.ui.LocalTimeZone
 import gasho.core.ui.rememberNow
+import kotlin.math.roundToLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlin.math.roundToLong
 
 // Web の `apps/web/src/views/devices.tsx` の写し（Gasho.Web de26cba）。
 
@@ -264,30 +267,6 @@ fun DevicesScreen(ui: DevicesUiState, actions: DevicesActions, openUpdates: Bool
                 act { it.revokeDevice(d.id) }
             }
         }, onDismiss = { revoking = null })
-    }
-}
-
-/** 囲んだ欄（`space-y-3 rounded-2xl border border-border bg-surface/40 p-4`）。 */
-@Composable
-internal fun Section(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val colors = GashoTheme.colors
-    val shape = RoundedCornerShape(Radius.xxl)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(colors.surface.copy(alpha = 0.4f), shape)
-            .cssBorder(colors.border, shape)
-            .padding(Space.s4),
-        verticalArrangement = Arrangement.spacedBy(Space.s3),
-    ) { content() }
-}
-
-/** 欄の題（`flex items-center gap-2 text-sm font-medium`、絵は `size-4`）。 */
-@Composable
-internal fun SectionTitle(icon: ImageVector, text: String) {
-    Row(Modifier.semantics { heading() }, horizontalArrangement = Arrangement.spacedBy(Space.s2), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, size = 16.dp, tint = GashoTheme.colors.foreground)
-        Text(text, style = GashoTheme.type.sm.medium)
     }
 }
 

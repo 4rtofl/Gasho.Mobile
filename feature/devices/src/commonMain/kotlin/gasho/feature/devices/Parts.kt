@@ -12,25 +12,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.AlignmentLine
-import androidx.compose.ui.layout.FirstBaseline
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
 import gasho.core.designsystem.component.Button
-import gasho.core.designsystem.component.ButtonKind
 import gasho.core.designsystem.component.Icon
-import gasho.core.designsystem.component.LocalButtonContent
-import gasho.core.designsystem.component.SpinningIcon
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.breakAnywhere
 import gasho.core.designsystem.component.tappable
@@ -39,90 +30,6 @@ import gasho.core.designsystem.icon.Lucide
 import gasho.core.designsystem.markdown.plainTextClip
 import gasho.core.designsystem.medium
 import kotlinx.coroutines.launch
-
-/** 2 つを同じ段に並べたときの縦の位置（Web の `items-start`・`items-center`・`items-end`・`items-baseline`）。 */
-internal enum class WrapAlign { Top, Center, Bottom, Baseline }
-
-/**
- * 2 つを、入れば同じ段の左右に、入らなければ上下に並べる（Web の `flex flex-wrap justify-between`）。入るかは、[first] の中身の幅
- * （[firstBasis] があればその幅。Web の `flex-1 basis-*` で、同じ段では残りの幅に広げる）と [gapX] と [second] の幅で決める。
- * 上下に並べたときは、あいだを [gapY] 空けて、どちらも左に置く。
- */
-@Composable
-internal fun WrapBetween(
-    gapX: Dp,
-    gapY: Dp,
-    align: WrapAlign,
-    modifier: Modifier = Modifier,
-    firstBasis: Dp? = null,
-    first: @Composable () -> Unit,
-    second: @Composable () -> Unit,
-) {
-    Layout(content = {
-        Box { first() }
-        Box { second() }
-    }, modifier = modifier.fillMaxWidth()) { measurables, constraints ->
-        val width = constraints.maxWidth
-        val gx = gapX.roundToPx()
-        val b = measurables[1].measure(Constraints(maxWidth = width))
-        val wanted = firstBasis?.roundToPx() ?: measurables[0].maxIntrinsicWidth(constraints.maxHeight)
-        val together = wanted + gx + b.width <= width
-        val firstMax = if (together) width - gx - b.width else width
-        val a = measurables[0].measure(Constraints(minWidth = if (firstBasis != null) firstMax else 0, maxWidth = firstMax))
-        if (!together) {
-            val gy = gapY.roundToPx()
-            return@Layout layout(width, a.height + gy + b.height) {
-                a.place(0, 0)
-                b.place(0, a.height + gy)
-            }
-        }
-        val height: Int
-        val ay: Int
-        val by: Int
-        if (align == WrapAlign.Baseline) {
-            val abase = a[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: a.height
-            val bbase = b[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: b.height
-            val base = maxOf(abase, bbase)
-            ay = base - abase
-            by = base - bbase
-            height = maxOf(ay + a.height, by + b.height)
-        } else {
-            height = maxOf(a.height, b.height)
-            fun y(h: Int) = when (align) {
-                WrapAlign.Top -> 0
-                WrapAlign.Center -> (height - h) / 2
-                else -> height - h
-            }
-            ay = y(a.height)
-            by = y(b.height)
-        }
-        layout(width, height) {
-            a.place(0, ay)
-            b.place(width - b.width, by)
-        }
-    }
-}
-
-/**
- * 小さい縁取りのボタン（Web の `SMALL_BUTTON`: `inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5
- * text-xs disabled:opacity-50`。絵は `size-3.5`）。[spinning] なら絵を回す（`animate-spin`）。
- */
-@Composable
-internal fun SmallButton(text: String, icon: ImageVector, enabled: Boolean = true, spinning: Boolean = false, onClick: () -> Unit) {
-    Button(
-        text,
-        onClick = onClick,
-        kind = ButtonKind.Secondary,
-        enabled = enabled,
-        height = 30.dp,
-        paddingX = Space.s2_5,
-        style = GashoTheme.type.xs,
-        leading = {
-            val tint = LocalButtonContent.current
-            if (spinning) SpinningIcon(icon, 14.dp, tint) else Icon(icon, contentDescription = null, size = 14.dp, tint = tint)
-        },
-    )
-}
 
 /** 小さい塗りのボタン（`rounded-lg bg-primary px-3 py-1.5 text-xs font-medium`）。 */
 @Composable
