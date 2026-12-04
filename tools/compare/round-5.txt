@@ -1,0 +1,18 @@
+# 回 5: セッションの画面（app/shared/screenshots/session_*.png）と、並べる Web の見本（.reference/web/）。
+# 入力欄とその上のカードは回 6 で作るので、Web の見本の下の方とは並びが違う。Gasho の外のセッションと、起動している途中は、
+# Web の見本が無いので、同じ所が写る見本と並べる。
+session_busy 20-session-busy
+session_busy_top 20-session-busy-top
+session_busy_scroll_1 20-session-busy-scroll-1
+session_busy_scroll_2 20-session-busy-scroll-2
+session_busy_scroll_3 20-session-busy-scroll-3
+session_busy_scroll_4 20-session-busy-scroll-4
+session_header 21-session-header
+session_usage 23-session-usage
+session_empty 29-session-empty
+session_loading 30-session-loading
+session_error 30-session-error
+session_offline 31-session-offline
+session_reconnecting 32-session-reconnecting
+session_not_shown 29-session-empty
+session_starting 29-session-empty
