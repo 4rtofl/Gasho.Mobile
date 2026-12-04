@@ -55,6 +55,9 @@ import gasho.core.ui.LocalTimeZone
 import gasho.core.ui.RemoveSessionDialog
 import gasho.core.ui.SessionNameDialog
 import gasho.core.ui.rememberNow
+import gasho.feature.gassho.GasshoFrom
+import gasho.feature.gassho.GasshoOverlay
+import gasho.feature.gassho.GasshoState
 import gasho.feature.home.HomeActions
 import gasho.feature.home.HomeScreen
 import gasho.feature.home.homeUiState
@@ -88,6 +91,9 @@ private sealed interface WorktreeAction {
     data class Remove(override val worktree: WorktreeSessions) : WorktreeAction
 }
 
+/** Gasho のサイト（Web の `App.tsx` の `SITE_URL`）。ロゴの合掌のあとに開く。 */
+private const val SITE_URL = "https://d15rkbm4ghff09.cloudfront.net/gasho/"
+
 /**
  * 登録したあとの画面の枠（Web の `App.tsx` の登録後の部分）。上から、お知らせの帯、上のバー、今の画面を並べ、ドロワーと
  * 行のメニューのダイアログを重ねる。戻る操作は、開いているドロワー・ダイアログ・メニューを先に閉じ、無ければ前の画面に戻る。
@@ -115,6 +121,8 @@ internal fun AppFrame(graph: AppGraph, state: AppState, leaveApp: (() -> Unit)? 
     // リポジトリの登録と clone のダイアログ（ドロワーの絞り込みのメニューと、その横のボタンから開く）。
     var reposOpen by remember { mutableStateOf(false) }
     var cloneOpen by remember { mutableStateOf(false) }
+    // ドロワーのロゴの隠し機能（Web の `App.tsx` の `gassho`）。
+    val gassho = remember { GasshoState() }
 
     // セッションのある worktree と、worktree を始めたフォルダーを覚える（セッションが無くなっても、一覧に残す）。
     LaunchedEffect(state.machines) { graph.worktreeList.rememberFrom(state.machines) }
@@ -224,9 +232,12 @@ internal fun AppFrame(graph: AppGraph, state: AppState, leaveApp: (() -> Unit)? 
                 onCloneRepo = { cloneOpen = true },
                 onRename = { id -> findWorktree(state, saved, id)?.let { action = WorktreeAction.Rename(it) } },
                 onRemove = { id -> findWorktree(state, saved, id)?.let { action = WorktreeAction.Remove(it) } },
+                onLogoTap = { at, center, size -> gassho.tap(at) { GasshoFrom(center, size) } },
             ),
+            logoAway = gassho.from != null,
         )
     }
+    gassho.from?.let { from -> GasshoOverlay(from, href = SITE_URL, onClose = gassho::close) }
 
     // 選び直したら、新しいダイアログにする。
     action?.let { a ->

@@ -1,6 +1,9 @@
 package gasho.feature.sidebar
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,7 +19,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,12 +30,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.center
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.zIndex
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Space
@@ -63,6 +75,8 @@ class SidebarActions(
     val onRename: (id: String) -> Unit,
     /** 行のメニューの「削除…」。 */
     val onRemove: (id: String) -> Unit,
+    /** ロゴを押した（Web の `Brand` の隠し機能）。押した時刻（ミリ秒）と、ロゴの 🙏 の真ん中（画面の根からの px）と字の大きさ。 */
+    val onLogoTap: (at: Long, center: Offset, size: Dp) -> Unit,
 )
 
 /** 固定の部分の下に、一覧がこれより狭くなるなら、全体を 1 つにスクロールする（Web の `LIST_MIN`、4 行ほど）。 */
@@ -73,11 +87,11 @@ private val LIST_MIN = 144.dp
  * worktree の一覧だけをスクロールする。一覧をスクロールしたら、固定の部分の下に影を付ける。
  */
 @Composable
-fun SidebarScreen(ui: SidebarUiState, actions: SidebarActions, modifier: Modifier = Modifier) {
+fun SidebarScreen(ui: SidebarUiState, actions: SidebarActions, modifier: Modifier = Modifier, logoAway: Boolean = false) {
     Column(modifier.fillMaxSize()) {
         // header: `h-14 px-2`。
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = Space.s2), contentAlignment = Alignment.CenterStart) {
-            Brand()
+            Brand(away = logoAway, onTap = actions.onLogoTap)
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val available = maxHeight
@@ -108,15 +122,37 @@ fun SidebarScreen(ui: SidebarUiState, actions: SidebarActions, modifier: Modifie
     }
 }
 
-/** ロゴ（Web の `Brand`: `h-9 gap-2 px-2.5 text-base font-semibold tracking-tight`、🙏 は `size-5` の中に `text-lg`）。 */
+/** ロゴの 🙏 の字の大きさ（`text-lg`）。 */
+private val LOGO_SIZE = 18.sp
+
+/**
+ * ロゴ（Web の `Brand`: `h-9 gap-2 px-2.5 text-base font-semibold tracking-tight`、🙏 は `size-5` の中に `text-lg`）。押すと [onTap] に、
+ * 押して離した時刻と 🙏 の場所を渡す。[away] のあいだは、🙏 が合掌の画面へ移っているので、ここの 🙏 を消す。
+ */
 @Composable
-private fun Brand() {
+private fun Brand(away: Boolean, onTap: (at: Long, center: Offset, size: Dp) -> Unit) {
+    val tap by rememberUpdatedState(onTap)
+    var glyph by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Row(
-        Modifier.fillMaxWidth().height(36.dp).padding(horizontal = Space.s2_5),
+        Modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                    val at = glyph?.takeIf { it.isAttached } ?: return@awaitEachGesture
+                    tap(up.uptimeMillis, at.localToRoot(at.size.center.toOffset()), LOGO_SIZE.toDp())
+                }
+            }
+            .padding(horizontal = Space.s2_5),
         horizontalArrangement = Arrangement.spacedBy(Space.s2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { LogoGlyph(18.sp) }
+        Box(
+            Modifier.size(20.dp).onGloballyPositioned { glyph = it }.graphicsLayer { alpha = if (away) 0f else 1f },
+            contentAlignment = Alignment.Center,
+        ) { LogoGlyph(LOGO_SIZE) }
         Text("Gasho", style = GashoTheme.type.base.semibold.copy(letterSpacing = (-0.025).em), maxLines = 1)
     }
 }

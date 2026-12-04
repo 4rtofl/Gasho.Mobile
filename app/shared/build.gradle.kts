@@ -14,6 +14,7 @@ kotlin {
             implementation(project(":core:ui"))
             implementation(project(":feature:devices"))
             implementation(project(":feature:files"))
+            implementation(project(":feature:gassho"))
             implementation(project(":feature:graph"))
             implementation(project(":feature:pair"))
             implementation(project(":feature:home"))
