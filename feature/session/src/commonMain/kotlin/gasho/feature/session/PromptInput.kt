@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.PromptGlowColors
+import gasho.core.designsystem.atLeastSm
 import gasho.core.designsystem.component.Icon
 import gasho.core.designsystem.component.Layer
 import gasho.core.designsystem.component.Popover
@@ -127,9 +128,9 @@ import kotlinx.coroutines.launch
 // Web の `components/ui/prompt-input.tsx` の写し（EasyUI の PromptInput を Gasho に合わせたもの、Gasho.Web de26cba）。スマホの
 // Web と同じく、Enter は改行で、送るのはボタン（キーボードを付けたときは ⌘ / Ctrl ＋ Enter）。
 
-/** 入力欄の文字（`text-[16px] leading-6`。スマホの Web は 16px）。 */
+/** 入力欄の文字（`text-[16px] leading-6 sm:text-[15px]`。iOS の Safari が欄を拡大しないよう、スマホの Web は 16px）。 */
 @Composable
-private fun boxText() = GashoTheme.type.base.copy(fontSize = 16.sp, lineHeight = 24.sp)
+private fun boxText() = GashoTheme.type.base.copy(fontSize = if (atLeastSm()) 15.sp else 16.sp, lineHeight = 24.sp)
 
 /** 入力欄が伸びる高さの上限（`maxHeight = 224`）。超えたらスクロールする。 */
 private val MAX_HEIGHT = 224.dp
@@ -494,7 +495,8 @@ private fun AttachButton(enabled: Boolean, onPick: (photos: Boolean) -> Unit) {
     var bounds by remember { mutableStateOf(Rect.Zero) }
     Box(
         Modifier
-            .size(40.dp)
+            // `h-10 w-10 sm:h-9 sm:w-9`
+            .size(if (atLeastSm()) 36.dp else 40.dp)
             .alpha(if (enabled) 1f else 0.4f)
             .clip(RoundedCornerShape(14.dp))
             .then(if (open) Modifier.background(tw.white.copy(alpha = 0.07f)) else Modifier)
@@ -540,7 +542,8 @@ private fun ModelPicker(models: List<PromptModel>, value: String, onChange: (Str
     val turn by animateFloatAsState(if (open) 180f else 0f, tween(200))
     Row(
         Modifier
-            .height(40.dp)
+            // `h-10 sm:h-9`
+            .height(if (atLeastSm()) 36.dp else 40.dp)
             .alpha(if (enabled) 1f else 0.4f)
             .clip(RoundedCornerShape(14.dp))
             .onGloballyPositioned { bounds = it.boundsInRoot() }
@@ -557,7 +560,8 @@ private fun ModelPicker(models: List<PromptModel>, value: String, onChange: (Str
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(current?.name.orEmpty(), Modifier.widthIn(max = 112.dp), style = toolText(), color = tw.neutral500, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // `max-w-[7rem] sm:max-w-[9.5rem]`
+        Text(current?.name.orEmpty(), Modifier.widthIn(max = if (atLeastSm()) 152.dp else 112.dp), style = toolText(), color = tw.neutral500, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Icon(PromptIcons.Chevron, contentDescription = null, modifier = Modifier.rotate(turn), size = 14.dp, tint = tw.neutral500)
     }
     if (open) {
@@ -652,7 +656,8 @@ private fun SlashPanel(anchor: Rect, matches: List<SlashMatch>, active: Int, typ
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 44.dp)
+                            // `min-h-[44px] sm:min-h-[38px]`
+                            .heightIn(min = if (atLeastSm()) 38.dp else 44.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .then(if (i == active) Modifier.background(tw.white.copy(alpha = 0.07f)) else Modifier)
                             .tappable(onClick = { onPick(command.name) })
@@ -715,12 +720,14 @@ private fun Chips(attachments: List<Attachment>, onRemove: (Attachment) -> Unit)
                         }
                     }
                     Column(Modifier.padding(end = 4.dp)) {
-                        Text(a.name, Modifier.widthIn(max = 168.dp), style = GashoTheme.type.xs.copy(fontSize = 12.5.sp, lineHeight = 15.sp).medium, color = tw.neutral200, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // `max-w-[10.5rem] sm:max-w-[13rem]`
+                        Text(a.name, Modifier.widthIn(max = if (atLeastSm()) 208.dp else 168.dp), style = GashoTheme.type.xs.copy(fontSize = 12.5.sp, lineHeight = 15.sp).medium, color = tw.neutral200, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(formatBytes(a.size), style = GashoTheme.type.xs.copy(fontSize = 11.5.sp, lineHeight = 14.sp), color = tw.neutral500)
                     }
                     Box(
                         Modifier
-                            .size(36.dp)
+                            // `h-9 w-9 sm:h-8 sm:w-8`
+                            .size(if (atLeastSm()) 32.dp else 36.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .tappable(onClick = { onRemove(a) }, widenTouch = false)
                             .semantics { contentDescription = "${a.name} を外す" },

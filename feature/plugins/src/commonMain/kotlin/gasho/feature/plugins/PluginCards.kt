@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
+import gasho.core.designsystem.atLeastSm
 import gasho.core.designsystem.component.Icon
 import gasho.core.designsystem.component.Section
 import gasho.core.designsystem.component.SmallButton
@@ -113,7 +114,8 @@ internal fun PluginCard(
     val m = info.manifest
     val waiting = updating || busy
     Section {
-        WrapBetween(gapX = Space.s3, gapY = Space.s3, align = WrapAlign.Top, first = {
+        // スイッチとボタンは右上に置き、スマホだけ、入らなければ文の下へ送る（`flex-wrap sm:flex-nowrap`、左は `sm:flex-1`）。
+        WrapBetween(gapX = Space.s3, gapY = Space.s3, align = WrapAlign.Top, firstBasis = if (atLeastSm()) 0.dp else null, first = {
             Column {
                 NameRow {
                     Icon(if (m.theme != null) Lucide.Palette else Lucide.Puzzle, contentDescription = null, size = 16.dp, tint = colors.mutedForeground)

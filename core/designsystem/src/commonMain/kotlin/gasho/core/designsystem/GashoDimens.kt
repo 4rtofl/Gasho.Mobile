@@ -72,6 +72,10 @@ fun windowSize(): DpSize = with(LocalDensity.current) { LocalWindowInfo.current.
 @Composable
 fun isDesktop(): Boolean = windowSize().width >= Size.desktopMinWidth
 
+/** 窓の幅が 640dp 以上か（Tailwind の `sm:`）。 */
+@Composable
+fun atLeastSm(): Boolean = windowSize().width >= Size.smMinWidth
+
 /** 親の余白の中で、左右へ [amount] ずつはみ出して広げる（Tailwind の `-mx-*`）。 */
 fun Modifier.bleedX(amount: Dp): Modifier = layout { measurable, constraints ->
     val px = amount.roundToPx()

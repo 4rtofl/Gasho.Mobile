@@ -33,14 +33,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import gasho.core.designsystem.GashoTheme
-import gasho.core.designsystem.Size
 import gasho.core.designsystem.Space
+import gasho.core.designsystem.atLeastSm
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.icon.Lucide
 import gasho.core.designsystem.isDesktop
 import gasho.core.designsystem.semibold
 import gasho.core.designsystem.tight
-import gasho.core.designsystem.windowSize
 import gasho.core.state.format.compactNumber
 import gasho.core.state.route.Route
 import gasho.core.state.worktree.arrangeTiles
@@ -81,7 +80,7 @@ fun HomeScreen(
         BoxWithConstraints(modifier.fillMaxSize().reportTouches(touches)) {
             // Web の `md:p-6`・`sm:gap-4`・`sm:text-[30px]`（窓の幅で変わる値）。
             val padding = if (isDesktop()) Space.s6 else Space.s4
-            val wide = windowSize().width >= Size.smMinWidth
+            val wide = atLeastSm()
             val inner = minOf(maxWidth, MaxWidth) - padding * 2
             Column(
                 Modifier

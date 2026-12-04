@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
+import gasho.core.designsystem.atLeastSm
 import gasho.core.designsystem.component.Button
 import gasho.core.designsystem.component.ButtonKind
 import gasho.core.designsystem.component.Field
@@ -315,7 +316,8 @@ internal fun LaunchForm(
             )
             return@Column
         }
-        Column(verticalArrangement = Arrangement.spacedBy(Space.s3)) {
+        // `grid gap-3 sm:grid-cols-2`
+        FieldGrid(columns = if (atLeastSm()) 2 else 1) {
             Field("working server") {
                 Select(
                     value = machine.id,
@@ -665,6 +667,24 @@ private fun TrustQuestion(cwd: String, warnings: List<String>, onTrust: () -> Un
         Row(Modifier.fillMaxWidth().padding(top = Space.s1), horizontalArrangement = Arrangement.spacedBy(Space.s2, Alignment.End)) {
             Button("やめる", onClick = onCancel, kind = ButtonKind.Secondary)
             Button("信頼して起動する", onClick = onTrust)
+        }
+    }
+}
+
+/** 中身を [columns] 列に、縦と横を 12dp 空けて並べる（Web の `grid gap-3`）。列の幅はそろえる。 */
+@Composable
+private fun FieldGrid(columns: Int, content: @Composable () -> Unit) {
+    Layout(content) { measurables, constraints ->
+        val gap = Space.s3.roundToPx()
+        val cell = (constraints.maxWidth - gap * (columns - 1)) / columns
+        val rows = measurables.map { it.measure(Constraints(minWidth = cell, maxWidth = cell)) }.chunked(columns)
+        val heights = rows.map { row -> row.maxOf { it.height } }
+        layout(constraints.maxWidth, heights.sum() + gap * (rows.size - 1).coerceAtLeast(0)) {
+            var y = 0
+            rows.forEachIndexed { r, row ->
+                row.forEachIndexed { c, p -> p.place(c * (cell + gap), y) }
+                y += heights[r] + gap
+            }
         }
     }
 }

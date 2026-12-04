@@ -46,12 +46,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
-import gasho.core.designsystem.isDesktop
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import gasho.core.designsystem.GashoTheme
+import gasho.core.designsystem.atLeastSm
 import gasho.core.designsystem.component.CloseOnBack
 import gasho.core.designsystem.component.Icon
 import gasho.core.designsystem.component.Layer
@@ -60,6 +60,7 @@ import gasho.core.designsystem.component.checkers
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.icon.Lucide
+import gasho.core.designsystem.isDesktop
 import gasho.core.designsystem.markdown.LocalChatScale
 import gasho.core.designsystem.markdown.scaled
 import gasho.core.designsystem.medium
@@ -272,7 +273,9 @@ private fun Viewer(files: List<SentFile>, index: Int, source: MediaSource, onInd
     Layer {
         CloseOnBack(onClose = onClose)
         Column(Modifier.fillMaxSize().background(GashoTheme.tailwind.black.copy(alpha = 0.9f)).pointerInput(Unit) { detectTapGestures { } }) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            // `px-2 py-1.5 sm:px-3`
+            val padX = if (atLeastSm()) 12.dp else 8.dp
+            Row(Modifier.fillMaxWidth().padding(horizontal = padX, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     fileName(file.path),
                     Modifier.weight(1f).padding(horizontal = 4.dp),

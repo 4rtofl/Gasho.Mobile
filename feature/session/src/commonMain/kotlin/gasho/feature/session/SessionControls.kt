@@ -53,6 +53,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gasho.core.designsystem.GashoTheme
+import gasho.core.designsystem.atLeastSm
 import gasho.core.designsystem.component.Icon
 import gasho.core.designsystem.component.Popover
 import gasho.core.designsystem.component.PopoverAlign
@@ -84,7 +85,7 @@ internal fun toolText() = GashoTheme.type.sm.copy(fontSize = 13.sp, lineHeight =
 
 /**
  * 入力欄の道具のボタン（EasyUI の PromptInput のモデルのボタンと同じ: `h-10 rounded-xl px-2 text-[13px] font-medium
- * text-neutral-500 disabled:opacity-40`）。[on] のあいだ（メニューを開いている・一覧を出している）は `bg-white/[0.07]
+ * text-neutral-500 disabled:opacity-40 sm:h-9 sm:px-2.5`）。[on] のあいだ（メニューを開いている・一覧を出している）は `bg-white/[0.07]
  * text-neutral-100`。
  */
 @Composable
@@ -99,15 +100,16 @@ internal fun ToolButton(
     val tw = GashoTheme.tailwind
     val ink = if (on) tw.neutral100 else tw.neutral500
     val shape = RoundedCornerShape(14.dp)
+    val sm = atLeastSm()
     Row(
         modifier
-            .height(40.dp)
+            .height(if (sm) 36.dp else 40.dp)
             .alpha(if (enabled) 1f else 0.4f)
             .clip(shape)
             .then(if (on) Modifier.background(tw.white.copy(alpha = 0.07f)) else Modifier)
             .tappable(enabled = enabled, onClick = onClick, widenTouch = false)
             .semantics { contentDescription = label }
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = if (sm) 10.dp else 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { content(ink) }
@@ -142,6 +144,8 @@ internal fun EffortPicker(value: EffortLevel?, current: EffortLevel?, onChange: 
             Icon(Lucide.Gauge, contentDescription = null, size = 16.dp, tint = ink)
             Text(selected?.name ?: "Effort", style = toolText(), color = ink, maxLines = 1)
             if (ultraOn) Icon(Lucide.Workflow, contentDescription = null, size = 14.dp, tint = tw.violet300)
+            // スマホは道具の行に余裕が無いので、Web と同じく下向きの印を出さない（`hidden sm:block`）。
+            if (atLeastSm()) Icon(Lucide.ChevronDown, contentDescription = null, size = 14.dp, tint = ink)
         }
         if (pending) PendingDot(Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 6.dp))
     }
