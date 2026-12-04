@@ -24,6 +24,7 @@ import gasho.core.state.worktree.removeSession
 import gasho.core.state.worktree.resumeConversation
 import gasho.core.state.worktree.sessionHistory
 import gasho.core.state.worktree.unreadOfSession
+import gasho.core.state.worktree.wakeSession
 import gasho.core.ui.LocalTimeZone
 import gasho.core.ui.SessionHistoryActions
 import gasho.core.ui.rememberNow
@@ -143,6 +144,7 @@ internal fun Session(graph: AppGraph, state: AppState, route: Route.Session, onA
                 onPutBack = composer::putBack,
                 onLoadSkills = { k -> composer.skills.load(k.machine, k.sessionId) },
                 onToggleBackground = graph.backgroundList::toggle,
+                onWake = { k -> wakeSession(store, k.machine, k.sessionId) },
             ),
         ),
     )

@@ -1,8 +1,13 @@
 package gasho.feature.session
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
@@ -14,7 +19,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -26,12 +37,14 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.Text
+import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.medium
 import gasho.core.protocol.AgentKind
 import gasho.core.protocol.AgentOperation
 import gasho.core.protocol.BackgroundTask
 import gasho.core.protocol.CommandResult
 import gasho.core.protocol.EffortLevel
+import gasho.core.protocol.Hibernation
 import gasho.core.protocol.InputFeature
 import gasho.core.protocol.MachineInfo
 import gasho.core.protocol.PermissionRequestInfo
@@ -54,6 +67,7 @@ import gasho.core.state.composer.currentModel
 import gasho.core.state.composer.inputFeatures
 import gasho.core.state.composer.modelOptions
 import gasho.core.state.worktree.canDo
+import gasho.core.state.worktree.hibernationNote
 import gasho.core.state.worktree.sessionAgent
 import io.github.vinceglb.filekit.dialogs.FileKitMode
 import io.github.vinceglb.filekit.dialogs.FileKitType
@@ -122,7 +136,22 @@ data class ComposerUi(
     val entries: Int,
     /** 結果が来なかった発言の一言（[ComposerDraft.unsent] があるとき）。 */
     val unsentNote: String?,
+    /** 休止から戻っているか、戻れなかったときに、入力欄の上に出すもの。 */
+    val hibernation: HibernationUi? = null,
 )
+
+/**
+ * 休止から戻っているところか、戻れなかった理由（Web の `HibernationNotice`）。[failed] なら「もう一度再開」を出す。
+ * [state] はセッションの休止の状態と理由: 再開を頼んで来た失敗は、この値が同じあいだだけ出す。
+ */
+data class HibernationUi(val note: String, val failed: Boolean, val state: String)
+
+/** working server がつながっていて、休止の知らせがあるときの [HibernationUi]。 */
+internal fun hibernationUi(m: MachineInfo, s: SessionInfo): HibernationUi? {
+    val note = hibernationNote(s) ?: return null
+    if (!m.connected) return null
+    return HibernationUi(note, failed = s.hibernation == Hibernation.Hibernated && s.resumeError != null, state = "${s.hibernation}\n${s.resumeError}")
+}
 
 /** [s] の入力欄のまわりに出すもの。 */
 fun composerUi(m: MachineInfo, s: SessionInfo, transcript: TranscriptState?, inputs: ComposerInputs, now: Long, zone: TimeZone): ComposerUi {
@@ -193,6 +222,7 @@ fun composerUi(m: MachineInfo, s: SessionInfo, transcript: TranscriptState?, inp
         loadsSkills = offersSkills && canList,
         entries = transcript?.total ?: 0,
         unsentNote = unsentFirst?.let { u -> if (transcript != null && u.sent.after < transcript.start) UNKNOWN_SENT_UNREAD else UNKNOWN_SENT },
+        hibernation = hibernationUi(m, s),
     )
 }
 
@@ -212,6 +242,8 @@ class ComposerActions(
     val onPutBack: (SessionKey, canAttach: Boolean) -> String?,
     val onLoadSkills: (SessionKey) -> Unit,
     val onToggleBackground: () -> Unit,
+    /** 休止から戻れなかったセッションを、もう一度戻す（`session.wake`）。 */
+    val onWake: suspend (SessionKey) -> CommandResult,
 ) {
     companion object {
         /** 何もしない（画面のテスト）。 */
@@ -225,6 +257,7 @@ class ComposerActions(
             onPutBack = { _, _ -> null },
             onLoadSkills = {},
             onToggleBackground = {},
+            onWake = { CommandResult(ok = true) },
         )
     }
 }
@@ -285,6 +318,7 @@ internal fun ComposerView(ui: ComposerUi, actions: ComposerActions) {
         if (ui.background != null) {
             BackgroundTasks(ui.background, ui.connected, ui.backgroundOpen, { id -> actions.onStopTask(key, id) })
         }
+        ui.hibernation?.let { h -> HibernationNotice(h) { actions.onWake(key) } }
         PromptInput(
             field = field,
             attachments = ui.draft.attachments,
@@ -376,4 +410,50 @@ private fun UnsentRow(ui: ComposerUi, note: String, actions: ComposerActions, fl
         withLink(LinkAnnotation.Clickable("close", link) { actions.onDraft(ui.key) { d -> d.copy(unsent = d.unsent.drop(1)) } }) { append("閉じる") }
     }
     Text(text, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp), style = GashoTheme.type.xs, color = tw.amber400)
+}
+
+/**
+ * 休止から戻っているところか、戻れなかった理由と「もう一度再開」（Web の `components/hibernation-notice.tsx`、Gasho.Web de26cba。
+ * 548c86f を含む）。長いパスは、行の端で折り返す。再開を頼んで来た失敗は、セッションの休止の状態が頼んだときのままのあいだだけ出す
+ * （戻ったか、また別の理由で失敗したら、そちらを出す）。
+ */
+@Composable
+private fun HibernationNotice(ui: HibernationUi, onWake: suspend () -> CommandResult) {
+    val tw = GashoTheme.tailwind
+    // 失敗の文と、頼んだときの休止の状態。
+    var error by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var asking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, bottom = 6.dp)
+            .semantics { liveRegion = if (ui.failed) LiveRegionMode.Assertive else LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val shown = error?.takeIf { it.second == ui.state }?.first ?: ui.note
+        Text(shown, Modifier.weight(1f), style = GashoTheme.type.xs, color = if (ui.failed) tw.red400 else GashoTheme.colors.mutedForeground)
+        if (ui.failed) {
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(tw.white.copy(alpha = 0.08f))
+                    .tappable(enabled = !asking) {
+                        val state = ui.state
+                        asking = true
+                        error = null
+                        scope.launch {
+                            val r = onWake()
+                            asking = false
+                            if (!r.ok && r.error != null) error = r.error!! to state
+                        }
+                    }
+                    .alpha(if (asking) 0.5f else 1f)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text("もう一度再開", style = GashoTheme.type.xs.medium, color = GashoTheme.colors.foreground)
+            }
+        }
+    }
 }

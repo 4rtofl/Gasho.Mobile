@@ -336,6 +336,17 @@ fun sessionActionsUnavailable(m: MachineInfo): String? {
     return null
 }
 
+/**
+ * 休止から戻っているセッションか、戻れなかったセッションについて、入力欄の上に出す文（Web の `hibernationNote`、
+ * Gasho.Web de26cba）。動いているあいだと、休止しているあいだは null（入力すると戻るので、待機中と同じに見せる）。
+ */
+fun hibernationNote(s: SessionInfo): String? {
+    val pending = s.pendingInputs ?: 0
+    if (s.hibernation == Hibernation.Resuming) return "Claude Code を再開しています。" + if (pending > 0) "送信待ち $pending 件は、再開してから送ります。" else ""
+    if (s.hibernation != Hibernation.Hibernated || s.resumeError.isNullOrEmpty()) return null
+    return "再開できませんでした：${s.resumeError}" + if (pending > 0) " 送信待ち $pending 件は預かっています。" else ""
+}
+
 /** [sessionId] を開いている画面のセッションの、読んでいない通知。/clear の前の id に届いたものも入れる。 */
 fun unreadOfSession(notifications: List<GashoNotification>, machines: List<MachineInfo>, machine: String, sessionId: String): List<GashoNotification> {
     val s = machines.firstOrNull { it.id == machine }?.sessions?.firstOrNull { it.sessionId == sessionId }

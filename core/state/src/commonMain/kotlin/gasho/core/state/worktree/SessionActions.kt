@@ -13,9 +13,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
-// Web の `components/session-menu.tsx`（`removeSession` とダイアログの命令）・`components/session-history.tsx` と
-// `lib/session-launch.ts` の写し（Gasho.Web de26cba）。セッションのタブの「×」とメニュー、過去の会話、worktree の「＋」、
-// 「Gasho の外で…」の帯が使う。
+// Web の `components/session-menu.tsx`（`removeSession` とダイアログの命令）・`components/session-history.tsx`・
+// `components/hibernation-notice.tsx` と `lib/session-launch.ts` の写し（Gasho.Web de26cba）。セッションのタブの「×」と
+// メニュー、過去の会話、worktree の「＋」、「Gasho の外で…」の帯、休止からの再開が使う。
 
 /** セッションのメニューで選べること（Web の `SessionAction`）。 */
 enum class SessionAction { Rename, Fork, Remove }
@@ -50,6 +50,10 @@ suspend fun sessionHistory(store: AppStore, worktree: WorktreeSessions): Command
 /** 過去の会話を、Gasho から始めたセッションとして開き直す。 */
 suspend fun resumeConversation(store: AppStore, machine: String, sessionId: String): CommandResult =
     store.sendCommand(machine, SessionCommand.SessionResume(sessionId), RESUME_WAIT).result
+
+/** 休止から戻れなかったセッションを、もう一度戻す。 */
+suspend fun wakeSession(store: AppStore, machine: String, sessionId: String): CommandResult =
+    store.sendCommand(machine, SessionCommand.SessionWake(sessionId)).result
 
 /** 削除の答えを待つ時間（Gasho サーバーが Claude Code の終わりを待つより少し長い）。 */
 private val REMOVE_WAIT = 50.seconds
