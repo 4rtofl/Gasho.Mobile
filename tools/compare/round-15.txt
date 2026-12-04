@@ -1,0 +1,12 @@
+# 回 15: 幅 768dp 以上の形（app/shared/screenshots/*_ipad*.png）と、並べる Web の見本（.reference/web/）。iPad の縦は 820×1180、横は 1180×820。
+# サイドバーを左に出したまま、上のバーの代わりにセッションのヘッダーに名前と状態を出す。パネルは、縦では会話の上に重ね、横では会話の横に並べる。
+home_ipad 70-home-ipad
+home_ipad_land 70-home-ipad-land
+session_ipad 71-session-ipad
+session_ipad_land 71-session-ipad-land
+files_ipad 72-files-ipad
+files_ipad_land 72-files-ipad-land
+worktree_ipad_land 73-worktree-ipad-land
+devices_ipad_land 74-devices-ipad-land
+settings_ipad_land 75-settings-ipad-land
+plugins_ipad_land 76-plugins-ipad-land

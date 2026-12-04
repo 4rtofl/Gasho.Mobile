@@ -33,9 +33,9 @@ private const val NOW = SHOT_NOW
  */
 @OptIn(ExperimentalTestApi::class)
 class PluginsScreenshotTest {
-    /** 幅の広い形（見本の 76-plugins-ipad-land）。 */
+    /** 幅の広い形（見本の 76-plugins-ipad-land）。見本はオフラインの working server も入れて撮った（サイドバーに出る）。 */
     @Test
-    fun プラグイン_iPad_横() = plugins("plugins_ipad_land", SampleWorld.appState(NOW), screen = Screen.TabletLand)
+    fun プラグイン_iPad_横() = plugins("plugins_ipad_land", SampleWorld.appState(NOW, offline = true), screen = Screen.TabletLand)
 
     @Test
     fun プラグイン() = plugins("plugins", SampleWorld.appState(NOW))

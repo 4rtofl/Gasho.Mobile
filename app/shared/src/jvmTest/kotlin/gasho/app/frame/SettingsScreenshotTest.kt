@@ -25,9 +25,9 @@ private const val NOW = SHOT_NOW
  */
 @OptIn(ExperimentalTestApi::class)
 class SettingsScreenshotTest {
-    /** 幅の広い形（見本の 75-settings-ipad-land）。 */
+    /** 幅の広い形（見本の 75-settings-ipad-land）。見本はオフラインの working server も入れて撮った（サイドバーに出る）。 */
     @Test
-    fun 設定_iPad_横() = settings("settings_ipad_land", screen = Screen.TabletLand)
+    fun 設定_iPad_横() = settings("settings_ipad_land", state = SampleWorld.appState(NOW, offline = true), screen = Screen.TabletLand)
 
     @Test
     fun 設定() = settings("settings")

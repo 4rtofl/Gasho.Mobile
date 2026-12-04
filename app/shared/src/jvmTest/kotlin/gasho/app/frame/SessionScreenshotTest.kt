@@ -49,6 +49,12 @@ private const val SECOND = 1_000L
 private const val WEB_NOW_3 = WEB_NOW + 60 * SECOND
 
 /**
+ * 71 の見本（iPad）を撮った worker の `NOW`。会話の時刻（要約が 03:16、割り込みが 03:17、次の指示が 03:18）から、worker の最初の
+ * テストとして 03:42:20〜03:42:39 に読み込んだと分かる。撮ったのは 03:42:35 で、「最終更新 たった今」になる。
+ */
+private const val WIDE_NOW = 1_796_409_745_000L
+
+/**
  * 回 5・6 のセッションの画面を、Web の見本と同じ状態で描く（docs/screens.md の「5. セッション（1）」「6. セッション（2）」）。
  * 見本: 20-session-busy（と -top・-scroll-1〜4）、21-session-header、23-session-usage、24-session-permission、25-session-question、
  * 26-session-plan、27-session-hibernated、28-session-queued、28-session-long、29-session-empty、30-session-loading、30-session-error、
@@ -90,15 +96,10 @@ class SessionScreenshotTest {
      * 71-session-no-header-ipad-land。
      */
     @Test
-    fun 作業中のセッション_iPad() = shot("session_ipad", Ids.BUSY, WEB_NOW + 37 * SECOND, screen = Screen.Tablet)
+    fun 作業中のセッション_iPad() = shot("session_ipad", Ids.BUSY, WIDE_NOW + 5 * SECOND, now = WIDE_NOW, screen = Screen.Tablet)
 
     @Test
-    fun 作業中のセッション_iPad_横() = shot(
-        "session_ipad_land",
-        Ids.BUSY,
-        WEB_NOW + 37 * SECOND,
-        screen = Screen.TabletLand,
-    )
+    fun 作業中のセッション_iPad_横() = shot("session_ipad_land", Ids.BUSY, WIDE_NOW + 5 * SECOND, now = WIDE_NOW, screen = Screen.TabletLand)
 
     @Test
     fun 作業中のセッション() = busy("session_busy", 37 * SECOND)

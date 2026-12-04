@@ -40,12 +40,13 @@ class WorktreeScreenshotTest {
         prepare: (AppGraph) -> Unit = {},
         answer: ((SessionCommand) -> CommandResult?)? = null,
         screen: Screen = Screen.Phone,
+        offline: Boolean = true,
         before: ComposeUiTest.() -> Unit = {},
-    ) = captureFrame(name, SampleWorld.appState(NOW, offline = true), start = Route.Worktree(MAC, path), prepare = prepare, answer = answer, screen = screen, before = before)
+    ) = captureFrame(name, SampleWorld.appState(NOW, offline = offline), start = Route.Worktree(MAC, path), prepare = prepare, answer = answer, screen = screen, before = before)
 
-    /** 幅の広い形（見本の 73-worktree-ipad-land）。 */
+    /** 幅の広い形（見本の 73-worktree-ipad-land）。見本は mac-studio だけをつないで撮った。 */
     @Test
-    fun セッションの無い_worktree_iPad_横() = shot("worktree_ipad_land", screen = Screen.TabletLand)
+    fun セッションの無い_worktree_iPad_横() = shot("worktree_ipad_land", screen = Screen.TabletLand, offline = false)
 
     @Test
     fun セッションの無い_worktree() = shot("worktree")
