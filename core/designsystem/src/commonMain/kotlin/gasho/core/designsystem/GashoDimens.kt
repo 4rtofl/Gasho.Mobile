@@ -20,6 +20,7 @@ object Space {
     val s8 = 32.dp
     val s10 = 40.dp
     val s12 = 48.dp
+    val s16 = 64.dp
 }
 
 /** 角の丸み。`--radius`（0.625rem = 10dp）から作る段（plugin-sdk の `theme.css`）。 */

@@ -18,4 +18,13 @@ object ChartColors {
 
     /** `#ef4444`: メモリの「警告」。 */
     val red: Color = Color(0xFFEF4444)
+
+    /**
+     * トークンの種類の色（`views/home.tsx` の `TOKEN_KINDS`。タイルの地で見分けられるように選んだ順）。入力は [blue] と同じ。
+     * 色は種類ごとに決まり、量では変えない。
+     */
+    val tokenInput: Color = blue
+    val tokenOutput: Color = Color(0xFFD95926)
+    val tokenCacheWrite: Color = Color(0xFF199E70)
+    val tokenCacheRead: Color = Color(0xFFC98500)
 }
