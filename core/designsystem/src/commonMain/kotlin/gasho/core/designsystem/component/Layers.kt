@@ -1,5 +1,7 @@
 package gasho.core.designsystem.component
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -17,9 +19,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 
@@ -33,6 +38,14 @@ class LayerHostState internal constructor() {
 
     /** 重ねたものがあるか。 */
     val isCovered: Boolean get() = layers.isNotEmpty()
+
+    /** 画面を [at] で押し始めたことを、上から順に、モーダルでないものに知らせる（モーダルなものより下には知らせない）。 */
+    internal fun pressed(at: Offset) {
+        for (layer in layers.toList().asReversed()) {
+            if (layer.modal) return
+            layer.onPressOutside?.invoke(at)
+        }
+    }
 }
 
 internal class LayerEntry {
@@ -41,6 +54,12 @@ internal class LayerEntry {
 
     /** 下をどれだけぼかすか（0〜1。1 で [BACKDROP_BLUR]）。null ならぼかさない。 */
     var blurBelow: (() -> Float)? by mutableStateOf(null)
+
+    /** 下の画面を読み上げから外し、押せなくするか。 */
+    var modal: Boolean by mutableStateOf(true)
+
+    /** モーダルでないとき、画面を押し始めた位置（画面の根からの座標）を受ける。 */
+    var onPressOutside: ((Offset) -> Unit)? = null
 }
 
 private val LocalLayerHost = staticCompositionLocalOf<LayerHostState?> { null }
@@ -53,14 +72,19 @@ private val BACKDROP_BLUR = 2.6.dp
 
 /**
  * アプリの画面 [content] と、その上に [Layer] が置いたものを描く。アプリの根で 1 回だけ置く。
- * 重ねたものの下は、読み上げから外す（Web の `aria-modal`）。下をぼかす [Layer] があれば、その下をぼかす
+ * モーダルな重ねたものの下は、読み上げから外す（Web の `aria-modal`）。下をぼかす [Layer] があれば、その下をぼかす
  * （Web の `backdrop-blur-[2px]`。後ろを暗くする色と一緒に、出てくるにつれて強める）。
  * 重ねたものは、画面の根と同じ所から描くので、`localToRoot` の座標で置ける。
  */
 @Composable
 fun LayerHost(modifier: Modifier = Modifier, state: LayerHostState = remember { LayerHostState() }, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalLayerHost provides state) {
-        Box(modifier) {
+        Box(
+            modifier.pointerInput(state) {
+                // 押した所の部品より先に見て、何も止めない（モーダルでないものは、外を押されたら閉じ、押した所もそのまま押させる）。
+                awaitEachGesture { state.pressed(awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position) }
+            },
+        ) {
             val layers = state.layers
             Box(Modifier.fillMaxSize().coveredBy(layers, 0)) { content() }
             layers.forEachIndexed { i, layer ->
@@ -79,10 +103,10 @@ fun LayerHost(modifier: Modifier = Modifier, state: LayerHostState = remember { 
     }
 }
 
-/** [from] 番目から上に重ねたものがあれば、読み上げから外し、ぼかすものがあればぼかす。 */
+/** [from] 番目から上にモーダルな重ねたものがあれば、読み上げから外し、ぼかすものがあればぼかす。 */
 private fun Modifier.coveredBy(layers: List<LayerEntry>, from: Int): Modifier {
     val above = layers.drop(from)
-    if (above.isEmpty()) return this
+    if (above.none { it.modal }) return this
     val blurs = above.mapNotNull { it.blurBelow }
     val blurred = if (blurs.isEmpty()) {
         this
@@ -100,9 +124,12 @@ private fun Modifier.coveredBy(layers: List<LayerEntry>, from: Int): Modifier {
 /**
  * [content] を、[LayerHost] の一番上に重ねて描く。この composable が画面から外れると、重ねたものも消える。
  * [content] は、呼んだ所と同じ CompositionLocal の値（色・文字など）で描く。[blurBelow] があれば、下をその量（0〜1）だけぼかす。
+ *
+ * [onPressOutside] を渡すと、モーダルでないもの（Radix の `modal={false}`）にする。下の画面を読み上げから外さず、画面を
+ * 押し始めるたびに、押した位置（画面の根からの座標）で [onPressOutside] を呼ぶ。[content] の部品が無い所は、下の画面の部品が押される。
  */
 @Composable
-fun Layer(blurBelow: (() -> Float)? = null, content: @Composable () -> Unit) {
+fun Layer(blurBelow: (() -> Float)? = null, onPressOutside: ((Offset) -> Unit)? = null, content: @Composable () -> Unit) {
     val host = LocalLayerHost.current ?: error("Layer は LayerHost の中で使う")
     val entry = remember { LayerEntry() }
     val locals = currentCompositionLocalContext
@@ -111,6 +138,8 @@ fun Layer(blurBelow: (() -> Float)? = null, content: @Composable () -> Unit) {
         entry.content = content
         entry.locals = locals
         entry.blurBelow = blurBelow
+        entry.modal = onPressOutside == null
+        entry.onPressOutside = onPressOutside
     }
     DisposableEffect(host, entry) {
         host.layers.add(entry)

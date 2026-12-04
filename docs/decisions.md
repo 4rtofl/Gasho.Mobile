@@ -120,7 +120,7 @@ Gasho.Mobile を作るときに決めたことと、その理由。4rtofl/Gasho.
 
 **決めたこと**: メニュー・ダイアログ・ドロワーは、OS の別の window（Compose の `Popup`・`Dialog`）にせず、アプリの画面の一番上に重ねて描く（`core/designsystem` の `LayerHost` と `Layer`）。
 
-**理由**: 画面のテスト（Roborazzi）は 1 つの window しか撮れず、別の window のメニューやダイアログは画像に入らない。同じ window に描けば、Web の見本（メニューやダイアログを開いた画面）と同じ画像を撮って比べられる。Web も、Radix の Portal で同じページの一番上に描いている。重ねたものの下は、読み上げから外し（Web の `aria-modal`）、戻る操作では重ねたものから先に閉じる。
+**理由**: 画面のテスト（Roborazzi）は 1 つの window しか撮れず、別の window のメニューやダイアログは画像に入らない。同じ window に描けば、Web の見本（メニューやダイアログを開いた画面）と同じ画像を撮って比べられる。Web も、Radix の Portal で同じページの一番上に描いている。重ねたものの下は、読み上げから外し（Web の `aria-modal`）、戻る操作では重ねたものから先に閉じる。Popover は Radix の `modal={false}` と同じく、下を読み上げから外さず、外を押したら閉じるのと一緒に押した所の部品も押す（回 14）。
 
 ## CI で部品を取る所
 

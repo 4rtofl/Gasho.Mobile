@@ -2,7 +2,6 @@ package gasho.core.designsystem.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,13 +9,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
@@ -51,7 +54,9 @@ enum class PopoverLook {
 /**
  * ボタンや欄に付けて出す小さい窓（Web の Radix の Popover。`w-80 max-w-[calc(100vw-24px)] rounded-xl border border-border
  * bg-surface shadow-xl`）。[anchor]（画面の根からの座標）の [side] に出し、画面からはみ出さないよう横にずらす。
- * 画面の一番上に重ねて描き（[Layer]）、外を押すか戻る操作で [onDismiss] を呼ぶ。外を押したときは、その下の部品は押さない。
+ * 画面の一番上に重ねて描き（[Layer]）、外を押すか戻る操作で [onDismiss] を呼ぶ。外を押したときは、Radix の `modal={false}` と
+ * 同じく、押した所の部品もそのまま押す（押した所のボタンが別の Popover を開くなど）。[anchor] を押したときは閉じない
+ * （開いたボタンが、押されて自分で閉じる）。下の画面は読み上げから外さない。
  * 中身の高さは、画面の高さから端の空きを引いたところまで（それより高い中身は、自分でスクロールする）。[gap] は [anchor] から
  * 離す幅、[edge] は画面の端から空ける幅（幅も、画面の幅から両側の [edge] を引いたところまで）。
  */
@@ -69,9 +74,13 @@ fun Popover(
     edge: Dp = EDGE,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Layer {
+    // 開いたボタンの押せる範囲（`tappable` が広げた範囲）。押し始めた所がここなら閉じない。
+    val minTouch = with(LocalDensity.current) { LocalMinTouchTarget.current.toPx() }
+    val trigger = Rect(anchor.center - Offset(maxOf(anchor.width, minTouch), maxOf(anchor.height, minTouch)) / 2f, Size(maxOf(anchor.width, minTouch), maxOf(anchor.height, minTouch)))
+    val panel = remember { PanelBounds() }
+    Layer(onPressOutside = { at -> if (!panel.rect.contains(at) && !trigger.contains(at)) onDismiss() }) {
         CloseOnBack(onClose = onDismiss)
-        Box(Modifier.fillMaxSize().pointerInput(onDismiss) { detectTapGestures { onDismiss() } }) {
+        run {
             val radius = if (look == PopoverLook.Panel) Radius.xxl else Radius.xl
             val shape = RoundedCornerShape(radius)
             Layout(
@@ -88,7 +97,7 @@ fun Popover(
                                 },
                             )
                             .clip(shape)
-                            // 中を押しても閉じない。
+                            // 中を押しても、下の画面の部品は押さない。
                             .pointerInput(Unit) { detectTapGestures { } }
                             .padding(contentPadding)
                             .semantics { if (label != null) paneTitle = label },
@@ -120,13 +129,16 @@ fun Popover(
                     PopoverAlign.Center -> (anchor.center.x - w / 2f).roundToInt()
                     PopoverAlign.End -> anchor.right.roundToInt() - w
                 }
-                layout(screenW, screenH) {
-                    placeable.place(
-                        x.coerceIn(edge, (screenW - edge - w).coerceAtLeast(edge)),
-                        y.coerceIn(edge, (screenH - edge - h).coerceAtLeast(edge)),
-                    )
-                }
+                val left = x.coerceIn(edge, (screenW - edge - w).coerceAtLeast(edge))
+                val top = y.coerceIn(edge, (screenH - edge - h).coerceAtLeast(edge))
+                panel.rect = Rect(left.toFloat(), top.toFloat(), (left + w).toFloat(), (top + h).toFloat())
+                layout(screenW, screenH) { placeable.place(left, top) }
             }
         }
     }
+}
+
+/** 置いた面の位置（画面の根からの座標）。外を押したかを見るときに読む。 */
+private class PanelBounds {
+    var rect = Rect.Zero
 }
