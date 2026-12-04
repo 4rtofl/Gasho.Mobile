@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,10 +28,14 @@ import gasho.app.AppGraph
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Space
 import gasho.core.designsystem.component.Text
+import gasho.core.designsystem.markdown.LocalChatScale
 import gasho.core.state.AppState
+import gasho.core.state.prefs.CHAT_TEXT_DEFAULT
 import gasho.core.state.route.Route
 import gasho.core.state.worktree.WorktreeSessions
+import gasho.core.state.worktree.movedSession
 import gasho.core.state.worktree.sessionLabel
+import gasho.core.state.worktree.shownStatus
 import gasho.core.ui.LocalTimeZone
 import gasho.core.ui.rememberNow
 import gasho.feature.home.HomeActions
@@ -70,6 +75,8 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
     val saved by graph.worktreeList.saved.collectAsState()
     val lastOpened by graph.lastOpened.collectAsState()
     val notice by graph.notice.collectAsState()
+    val headerShown by graph.sessionHeaderShown.collectAsState()
+    val chatSize by graph.chatText.size.collectAsState()
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     // ドロワーを開いているあいだの worktree の並び（Claude が動くと最後に使った順が変わり、押そうとした行が動くので止める。Gasho#109）。
     var held by remember { mutableStateOf<List<String>?>(null) }
@@ -77,6 +84,11 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
 
     // セッションのある worktree と、worktree を始めたフォルダーを覚える（セッションが無くなっても、一覧に残す）。
     LaunchedEffect(state.machines) { graph.worktreeList.rememberFrom(state.machines) }
+    // /clear のあと、セッションは新しい id で続く: その画面（と横のパネル）も移る。
+    val movedTo = (route as? Route.Session)?.let { r -> movedSession(state.machines.firstOrNull { it.id == r.machine }, r.sessionId)?.sessionId }
+    LaunchedEffect(route, movedTo) {
+        if (movedTo != null && route is Route.Session) navigator.go(route.copy(sessionId = movedTo), replace = true)
+    }
 
     fun closeDrawer() {
         drawerOpen = false
@@ -95,18 +107,25 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
     ) {
         notice?.let { NoticeBanner(it, onClose = { graph.notice.value = null }) }
+        val title = topBarTitle(state, route)
         TopBar(
-            title = topBarTitle(state, route),
+            title = title,
             connected = state.connected,
             onOpenDrawer = {
                 held = shownOrder(state, saved, null)
                 drawerOpen = true
             },
+            headerShown = headerShown.takeIf { title is TopBarTitle.Session },
+            onToggleHeader = { graph.sessionHeaderShown.value = !headerShown },
         )
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            when (route) {
-                Route.Home -> Home(graph, state)
-                else -> PendingScreen(route, state)
+            CompositionLocalProvider(LocalChatScale provides chatSize / CHAT_TEXT_DEFAULT.toFloat()) {
+                when (route) {
+                    Route.Home -> Home(graph, state)
+                    // パネル（ブランチのグラフ・ファイル）は、回 9・10 で作る（docs/screens.md）。
+                    is Route.Session -> if (route.panel == null) Session(graph, state, route) else PendingScreen(route, state)
+                    else -> PendingScreen(route, state)
+                }
             }
         }
     }
@@ -187,8 +206,10 @@ private fun WorktreeActionDialog(graph: AppGraph, action: WorktreeAction, onClos
 private fun topBarTitle(state: AppState, route: Route): TopBarTitle {
     if (route !is Route.Session) return TopBarTitle.Brand
     if (route.panel != null) return TopBarTitle.Panel
-    val session = state.machines.firstOrNull { it.id == route.machine }?.sessions?.firstOrNull { it.sessionId == route.sessionId }
-    return if (session?.managed == true) TopBarTitle.Session(sessionLabel(session)) else TopBarTitle.Brand
+    val machine = state.machines.firstOrNull { it.id == route.machine }
+    val session = machine?.sessions?.firstOrNull { it.sessionId == route.sessionId }
+    if (session?.managed != true) return TopBarTitle.Brand
+    return TopBarTitle.Session(sessionLabel(session), if (machine.connected) shownStatus(session) else null, session.hibernation)
 }
 
 /**

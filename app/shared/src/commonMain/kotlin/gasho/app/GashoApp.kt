@@ -3,6 +3,7 @@ package gasho.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import coil3.compose.setSingletonImageLoaderFactory
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,6 +33,8 @@ import gasho.feature.pair.pairUiState
 @Composable
 fun GashoApp(graph: AppGraph) {
     val store = graph.store
+    // Claude が送った画像を読む（登録の Cookie を付ける）。
+    setSingletonImageLoaderFactory { context -> mediaImageLoader(context, graph.registrations) }
     GashoTheme {
         val state by store.state.collectAsState()
         LifecycleStartEffect(store) {

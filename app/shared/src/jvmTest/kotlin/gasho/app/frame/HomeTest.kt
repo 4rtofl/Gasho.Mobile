@@ -59,7 +59,8 @@ class HomeTest {
         val top = topNotification(graph)
         onNode(hasText(top.title)).performScrollTo().performClick()
         waitForIdle()
-        assertEquals(listOf(ClientToHub.NotificationRead(listOf(top.id))), readSent())
+        // 開いたセッションの画面も、Gasho サーバーが既読を返すまでは、同じ通知を既読にする（Web の useReadWhileOpen と同じ）。
+        assertEquals(setOf(ClientToHub.NotificationRead(listOf(top.id))), readSent().toSet())
         assertEquals(top.open, graph.navigator.current)
     }
 

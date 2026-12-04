@@ -5,8 +5,10 @@ import gasho.core.client.KtorHubTransport
 import gasho.core.client.RegistrationStore
 import gasho.core.client.gashoHttpClient
 import gasho.core.state.AppStore
+import gasho.core.state.prefs.ChatTextPrefs
 import gasho.core.state.prefs.DevicePrefs
 import gasho.core.state.prefs.HomeTilePrefs
+import gasho.core.state.prefs.OutsideDismissedPrefs
 import gasho.core.state.prefs.WorktreeListPrefs
 import gasho.core.state.route.Navigator
 import kotlinx.coroutines.CoroutineScope
@@ -22,14 +24,28 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class AppGraph(
     val store: AppStore,
     val navigator: Navigator,
-    /** 端末の設定（Web の localStorage）。キーごとの読み書きは、次の 2 つが受け持つ。 */
+    /** 端末の設定（Web の localStorage）。キーごとの読み書きは、次のものが受け持つ。 */
     prefs: DevicePrefs,
+    /** この端末の登録。Claude が送った画像を Gasho サーバーから読むときに、Cookie を付ける（テストでは null）。 */
+    val registrations: RegistrationStore? = null,
 ) {
     /** ドロワーの worktree の一覧のために端末に置く値。 */
     val worktreeList = WorktreeListPrefs(prefs)
 
     /** ホームのタイルの並び。 */
     val homeTiles = HomeTilePrefs(prefs)
+
+    /** 会話の文字の大きさ。 */
+    val chatText = ChatTextPrefs(prefs)
+
+    /** 「Gasho の外で…」の帯を閉じた会話。 */
+    val outsideDismissed = OutsideDismissedPrefs(prefs)
+
+    /**
+     * セッションの画面のヘッダーを出しているか。スマホでは保存せず、セッションの画面を開くたびに閉じる（Web の
+     * `lib/session-header.ts` の `smallShown`）。
+     */
+    val sessionHeaderShown = MutableStateFlow(false)
 
     /** worktree ごとに最後に開いたセッション（`rememberOpened`。Web と同じく保存しない）。セッションの画面（回 5）が書く。 */
     val lastOpened = MutableStateFlow<Map<String, String>>(emptyMap())
@@ -46,7 +62,7 @@ fun startApp(registrations: RegistrationStore, settings: Settings, network: Netw
     // 画面の thread で動かす（`AppStore` は 1 本の thread で動かす）。届いた JSON は裏の thread で読む。
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val store = AppStore(registrations, KtorHubTransport(gashoHttpClient()), scope, decodeContext = Dispatchers.Default)
-    val graph = AppGraph(store, Navigator(), DevicePrefs(settings))
+    val graph = AppGraph(store, Navigator(), DevicePrefs(settings), registrations)
     store.start()
     network?.start { store.retryNow() }
     return graph

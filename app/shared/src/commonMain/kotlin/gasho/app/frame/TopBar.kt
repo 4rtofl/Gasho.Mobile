@@ -1,6 +1,18 @@
 package gasho.app.frame
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import gasho.core.designsystem.Radius
+import gasho.core.designsystem.component.MorphingIcon
+import gasho.core.designsystem.component.tappable
+import gasho.core.protocol.Hibernation
+import gasho.core.protocol.SessionStatus
+import gasho.core.ui.StatusBadge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -31,8 +43,11 @@ internal sealed interface TopBarTitle {
     /** 🙏 と「Gasho」（ホームなど）。 */
     data object Brand : TopBarTitle
 
-    /** 開いているセッションの名前（`sessionLabel`）。 */
-    data class Session(val label: String) : TopBarTitle
+    /**
+     * 開いているセッションの名前（`sessionLabel`）と状態（Web の `SessionState`）。[status] が null なら、working server が
+     * オフライン。
+     */
+    data class Session(val label: String, val status: SessionStatus?, val hibernation: Hibernation?) : TopBarTitle
 
     /** パネル（ファイル・ブランチのグラフ）の見出し。パネルを作る回 10 で中身を足す。 */
     data object Panel : TopBarTitle
@@ -40,10 +55,18 @@ internal sealed interface TopBarTitle {
 
 /**
  * スマホの上のバー（`h-12 border-b px-3 gap-2`）。左にドロワーを開くボタン、真ん中に [title]、
- * Gasho サーバーとの接続が切れているあいだは右に「再接続中…」（`text-xs text-red-400`）を出す。
+ * Gasho サーバーとの接続が切れているあいだは右に「再接続中…」（`text-xs text-red-400`）を出す。セッションの画面では
+ * （[headerShown] があれば）、右端にヘッダーを出し入れするボタンを出す。
  */
 @Composable
-internal fun TopBar(title: TopBarTitle, connected: Boolean, onOpenDrawer: () -> Unit, modifier: Modifier = Modifier) {
+internal fun TopBar(
+    title: TopBarTitle,
+    connected: Boolean,
+    onOpenDrawer: () -> Unit,
+    modifier: Modifier = Modifier,
+    headerShown: Boolean? = null,
+    onToggleHeader: () -> Unit = {},
+) {
     val border = GashoTheme.colors.border
     Row(
         modifier
@@ -72,18 +95,55 @@ internal fun TopBar(title: TopBarTitle, connected: Boolean, onOpenDrawer: () -> 
                 LogoGlyph(16.sp)
                 Text("Gasho", style = GashoTheme.type.base.semibold)
             }
-            is TopBarTitle.Session -> Text(
-                title.label,
-                style = GashoTheme.type.sm.semibold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).semantics { heading() },
-            )
+            // 名前と状態は、右のボタンまでの幅を使う（名前は入らなければ「…」で切る）。
+            is TopBarTitle.Session -> Row(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(Space.s2),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    title.label,
+                    style = GashoTheme.type.sm.semibold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+                )
+                val status = title.status
+                if (status != null) {
+                    StatusBadge(status, title.hibernation)
+                } else {
+                    Text("オフライン", style = GashoTheme.type.xs, color = GashoTheme.colors.mutedForeground, maxLines = 1)
+                }
+            }
             TopBarTitle.Panel -> Box(Modifier.weight(1f))
         }
         if (!connected) {
-            Box(Modifier.weight(1f))
+            if (title !is TopBarTitle.Session) Box(Modifier.weight(1f))
             Text("再接続中…", style = GashoTheme.type.xs, color = GashoTheme.tailwind.red400, maxLines = 1)
         }
+        if (headerShown != null) HeaderToggle(headerShown, onToggleHeader)
+    }
+}
+
+/**
+ * セッションの画面のヘッダーを出し入れする（Web の `components/session-header-toggle.tsx`: `size-8 rounded-lg
+ * text-muted-foreground`、右へ 4dp はみ出す `-mr-1`）。出しているあいだは `PanelTopClose`、隠しているあいだは `PanelTopOpen`。
+ */
+@Composable
+private fun HeaderToggle(shown: Boolean, onToggle: () -> Unit) {
+    val label = if (shown) "ヘッダーを隠す" else "ヘッダーを表示"
+    Box(
+        Modifier
+            .offset(x = 4.dp)
+            .size(32.dp)
+            .clip(RoundedCornerShape(Radius.lg))
+            .tappable(onClick = onToggle)
+            .semantics {
+                contentDescription = label
+                stateDescription = if (shown) "表示中" else "非表示"
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        MorphingIcon(Lucide.PanelTopClose, Lucide.PanelTopOpen, active = !shown, tint = GashoTheme.colors.mutedForeground)
     }
 }

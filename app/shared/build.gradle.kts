@@ -15,6 +15,10 @@ kotlin {
             implementation(project(":feature:pair"))
             implementation(project(":feature:home"))
             implementation(project(":feature:sidebar"))
+            implementation(project(":feature:session"))
+            // セッションの会話の、Claude が送った画像を Gasho サーバーから読む（登録の Cookie を付ける）。
+            implementation(libs.coil.compose)
+            implementation(libs.coil.network.ktor)
             implementation(libs.lifecycle.runtime.compose)
             implementation(libs.navigationevent.compose)
         }
