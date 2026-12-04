@@ -50,10 +50,17 @@ fun Text(
     )
 }
 
-/** どこでも折り返せるように、字の間に幅の無い空白を入れる（CSS の `break-all`。パスや打ったままの入力）。 */
+/**
+ * どこでも折り返せるように、英数字と記号の字の間に幅の無い空白を入れる（CSS の `break-all`。パスや打ったままの入力）。
+ * 日本語の字（U+3000 から）の前後には入れない。`Text` はもともとそこで改行でき、入れると句読点の前でも改行して行の頭に「。」が来る。
+ * Web の `break-words` には使わない。`Text` はそのままで、空白などで改行し、欄より長い語だけを途中で改行する（`break-words` と同じ）。
+ * 選んでコピーできる文にも使わない（幅の無い空白もコピーされる）。
+ */
 fun breakAnywhere(text: String): String = buildString(text.length * 2) {
-    for (c in text) {
+    for (i in text.indices) {
+        val c = text[i]
         append(c)
-        if (c != '\n') append('\u200B')
+        val next = text.getOrNull(i + 1) ?: continue
+        if (!c.isWhitespace() && !next.isWhitespace() && c < '\u3000' && next < '\u3000') append('\u200B')
     }
 }
