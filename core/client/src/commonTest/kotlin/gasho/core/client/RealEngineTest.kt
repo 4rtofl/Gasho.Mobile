@@ -73,10 +73,18 @@ class RealEngineTest {
             GashoApi(http, server, cookie = null).me()
             assertEquals("me" to null, cookies.receive())
 
-            val socket = KtorHubTransport(http).open(Registration(server, "d1.other"))
-            assertEquals("ws" to "gasho_device=d1.other", cookies.receive())
-            assertEquals("""{"type":"pong"}""", socket.incoming.receive())
-            assertEquals(4401, socket.closeCode.await())
+            // 閉じた番号を読みそこなうのは、まれな順番のときだけなので、何回か開いて確かめる。
+            repeat(20) {
+                val socket = KtorHubTransport(http).open(Registration(server, "d1.other"))
+                try {
+                    assertEquals("ws" to "gasho_device=d1.other", cookies.receive())
+                    assertEquals("""{"type":"pong"}""", socket.incoming.receive())
+                    assertEquals(4401, socket.closeCode.await())
+                } finally {
+                    // 開いたままだと、サーバーを止めるときに、この接続が終わるのを待つ。
+                    socket.close()
+                }
+            }
         } finally {
             http.close()
             hub.stopSuspend(gracePeriodMillis = 0, timeoutMillis = 1000)
