@@ -36,7 +36,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
@@ -261,7 +260,7 @@ fun RemoveDialog(ui: RemoveDialogUiState, onRemove: suspend (deleteBranch: Boole
                 Checkbox(deleteBranch)
                 val text = buildAnnotatedString {
                     append("ローカルのブランチ ")
-                    withStyle(SpanStyle(fontFamily = GashoTheme.type.mono, fontSize = 0.92.em)) { append(branch) }
+                    withStyle(SpanStyle(fontFamily = GashoTheme.type.mono, fontSize = GashoTheme.type.sm.fontSize * 0.92f)) { append(branch) }
                     append(" も消す")
                 }
                 Text(text, style = GashoTheme.type.sm)

@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.em
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Space
 import gasho.core.designsystem.component.Button
@@ -58,7 +57,7 @@ fun RemoveSessionDialog(machine: MachineInfo, session: SessionInfo, onRemove: su
                     machine.canResume == true -> append("会話の記録は ${machine.name} に残ります。タブの左の過去の会話から開き直せます。")
                     else -> {
                         append("会話の記録は ${machine.name} に残ります。端末で ")
-                        withStyle(SpanStyle(fontFamily = GashoTheme.type.mono, fontSize = 0.92.em)) { append("claude --resume") }
+                        withStyle(SpanStyle(fontFamily = GashoTheme.type.mono, fontSize = GashoTheme.type.sm.fontSize * 0.92f)) { append("claude --resume") }
                         append(" を使うと開き直せます。")
                     }
                 }

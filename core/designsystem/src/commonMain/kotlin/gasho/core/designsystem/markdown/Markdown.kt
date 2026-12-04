@@ -46,7 +46,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import gasho.core.designsystem.GashoTheme
@@ -231,7 +230,7 @@ fun InlineText(inlines: List<MdInline>, style: TextStyle, color: Color, modifier
     val text = remember(inlines, style, color, checked) {
         buildAnnotatedString {
             if (checked != null) appendInlineContent(CHECKBOX, if (checked) "[x]" else "[ ]")
-            appendInlines(inlines, mono, muted) { href -> runCatching { uri.openUri(href) } }
+            appendInlines(inlines, mono, style.fontSize * 0.86f, muted) { href -> runCatching { uri.openUri(href) } }
         }
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -280,10 +279,14 @@ private fun checkboxContent(checked: Boolean) = InlineTextContent(
     )
 }
 
-/** 段落の中の文字を、見た目の印と一緒に足す。[open] はリンクを押したとき。 */
+/**
+ * 段落の中の文字を、見た目の印と一緒に足す。[open] はリンクを押したとき。[codeSize] は文中のコードの字の大きさ
+ * （`0.86em` を sp で渡す。`em` で書くと、前に文字がある所のコードだけ 2 度縮む）。
+ */
 private fun AnnotatedString.Builder.appendInlines(
     inlines: List<MdInline>,
     mono: androidx.compose.ui.text.font.FontFamily,
+    codeSize: androidx.compose.ui.unit.TextUnit,
     muted: Color,
     open: (String) -> Unit,
 ) {
@@ -292,21 +295,21 @@ private fun AnnotatedString.Builder.appendInlines(
         MdInline.Break -> append('\n')
         is MdInline.Code -> {
             pushStringAnnotation(CODE, "")
-            withStyle(SpanStyle(fontFamily = mono, fontSize = 0.86.em)) { append(PAD + i.text + PAD) }
+            withStyle(SpanStyle(fontFamily = mono, fontSize = codeSize)) { append(PAD + i.text + PAD) }
             pop()
         }
-        is MdInline.Strong -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { appendInlines(i.children, mono, muted, open) }
-        is MdInline.Emph -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { appendInlines(i.children, mono, muted, open) }
-        is MdInline.Strike -> withStyle(SpanStyle(color = muted, textDecoration = TextDecoration.LineThrough)) { appendInlines(i.children, mono, muted, open) }
+        is MdInline.Strong -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { appendInlines(i.children, mono, codeSize, muted, open) }
+        is MdInline.Emph -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { appendInlines(i.children, mono, codeSize, muted, open) }
+        is MdInline.Strike -> withStyle(SpanStyle(color = muted, textDecoration = TextDecoration.LineThrough)) { appendInlines(i.children, mono, codeSize, muted, open) }
         is MdInline.Link -> {
             val href = i.href
             if (href == null) {
                 pushStringAnnotation(DOTTED, "")
-                appendInlines(i.children, mono, muted, open)
+                appendInlines(i.children, mono, codeSize, muted, open)
                 pop()
             } else {
                 pushStringAnnotation(LINK, href)
-                withLink(LinkAnnotation.Clickable(href) { open(href) }) { appendInlines(i.children, mono, muted, open) }
+                withLink(LinkAnnotation.Clickable(href) { open(href) }) { appendInlines(i.children, mono, codeSize, muted, open) }
                 pop()
             }
         }
