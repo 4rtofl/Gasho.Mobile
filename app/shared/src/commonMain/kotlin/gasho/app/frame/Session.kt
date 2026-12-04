@@ -9,18 +9,23 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import gasho.app.AppGraph
 import gasho.core.protocol.ClientToHub
+import gasho.core.protocol.CommandResult
 import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.SessionStatus
 import gasho.core.state.AppState
 import gasho.core.state.SessionKey
 import gasho.core.state.composer.notRecordedYet
 import gasho.core.state.route.Route
+import gasho.core.state.worktree.SessionActionRequest
 import gasho.core.state.worktree.endOutsideSessions
 import gasho.core.state.worktree.launchAgentFor
 import gasho.core.state.worktree.launchSession
 import gasho.core.state.worktree.removeSession
+import gasho.core.state.worktree.resumeConversation
+import gasho.core.state.worktree.sessionHistory
 import gasho.core.state.worktree.unreadOfSession
 import gasho.core.ui.LocalTimeZone
+import gasho.core.ui.SessionHistoryActions
 import gasho.core.ui.rememberNow
 import gasho.feature.session.ComposerActions
 import gasho.feature.session.ComposerInputs
@@ -37,7 +42,7 @@ import kotlin.time.Duration.Companion.seconds
  * 見えているあいだは、このセッションの通知を読んだことにする（来たものも）。
  */
 @Composable
-internal fun Session(graph: AppGraph, state: AppState, route: Route.Session) {
+internal fun Session(graph: AppGraph, state: AppState, route: Route.Session, onAction: (SessionActionRequest) -> Unit) {
     val store = graph.store
     val navigator = graph.navigator
     val machine = route.machine
@@ -106,11 +111,17 @@ internal fun Session(graph: AppGraph, state: AppState, route: Route.Session) {
             onLoadOlder = { store.loadTranscript(machine, sessionId, older = true) },
             onRetry = { store.loadTranscript(machine, sessionId) },
             onReadUsage = { maxAgeMs -> store.send(ClientToHub.UsageGet(machine, maxAgeMs)) },
-            onLaunch = {
+            onLaunch = { agent ->
                 val m = store.state.value.machines.first { it.id == machine }
-                launchSession(store, machine, shown?.worktree?.path.orEmpty(), launchAgentFor(m, store.state.value.server?.defaultAgent))
+                launchSession(store, machine, shown?.worktree?.path.orEmpty(), agent ?: launchAgentFor(m, store.state.value.server?.defaultAgent))
             },
             onRemove = { s -> removeSession(store, navigator, machine, s.sessionId) },
+            onAction = onAction,
+            history = SessionHistoryActions(
+                load = { shown?.worktree?.let { sessionHistory(store, it) } ?: CommandResult(ok = false) },
+                resume = { id -> resumeConversation(store, machine, id) },
+                open = { id -> navigator.go(Route.Session(machine, id)) },
+            ),
             onNotice = { graph.notice.value = it },
             onDismissOutside = graph.outsideDismissed::dismiss,
             onEndOutside = { m, ids -> endOutsideSessions(store, m, ids) },

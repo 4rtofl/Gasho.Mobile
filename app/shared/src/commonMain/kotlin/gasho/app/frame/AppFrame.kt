@@ -32,11 +32,18 @@ import gasho.core.designsystem.markdown.LocalChatScale
 import gasho.core.state.AppState
 import gasho.core.state.prefs.CHAT_TEXT_DEFAULT
 import gasho.core.state.route.Route
+import gasho.core.state.worktree.SessionAction
+import gasho.core.state.worktree.SessionActionRequest
 import gasho.core.state.worktree.WorktreeSessions
+import gasho.core.state.worktree.forkSession
 import gasho.core.state.worktree.movedSession
+import gasho.core.state.worktree.removeSession
+import gasho.core.state.worktree.renameSession
 import gasho.core.state.worktree.sessionLabel
 import gasho.core.state.worktree.shownStatus
 import gasho.core.ui.LocalTimeZone
+import gasho.core.ui.RemoveSessionDialog
+import gasho.core.ui.SessionNameDialog
 import gasho.core.ui.rememberNow
 import gasho.feature.home.HomeActions
 import gasho.feature.home.HomeScreen
@@ -81,6 +88,9 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
     // ドロワーを開いているあいだの worktree の並び（Claude が動くと最後に使った順が変わり、押そうとした行が動くので止める。Gasho#109）。
     var held by remember { mutableStateOf<List<String>?>(null) }
     var action by remember { mutableStateOf<WorktreeAction?>(null) }
+    // セッションのメニューで選んだもののダイアログ（Web の `SessionActionDialog`）。タブが描き直されても、フォークで画面が
+    // 変わっても残すため、ここに置く。
+    var sessionAction by remember { mutableStateOf<SessionActionRequest?>(null) }
 
     // セッションのある worktree と、worktree を始めたフォルダーを覚える（セッションが無くなっても、一覧に残す）。
     LaunchedEffect(state.machines) { graph.worktreeList.rememberFrom(state.machines) }
@@ -125,7 +135,7 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
                 when (route) {
                     Route.Home -> Home(graph, state)
                     // パネル（ブランチのグラフ・ファイル）は、回 9・10 で作る（docs/screens.md）。
-                    is Route.Session -> if (route.panel == null) Session(graph, state, route) else PendingScreen(route, state)
+                    is Route.Session -> if (route.panel == null) Session(graph, state, route, onAction = { sessionAction = it }) else PendingScreen(route, state)
                     else -> PendingScreen(route, state)
                 }
             }
@@ -163,6 +173,40 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
     // 選び直したら、新しいダイアログにする。
     action?.let { a ->
         key(a) { WorktreeActionDialog(graph, a, onClose = { action = null }) }
+    }
+    sessionAction?.let { r ->
+        key(r.action, r.machine.id, r.session.sessionId) { SessionActionDialog(graph, state, r, onClose = { sessionAction = null }) }
+    }
+}
+
+@Composable
+private fun SessionActionDialog(graph: AppGraph, state: AppState, request: SessionActionRequest, onClose: () -> Unit) {
+    val machine = request.machine
+    val sessionId = request.session.sessionId
+    when (request.action) {
+        SessionAction.Rename, SessionAction.Fork -> {
+            val fork = request.action == SessionAction.Fork
+            SessionNameDialog(
+                fork = fork,
+                machine = machine,
+                session = request.session,
+                onSubmit = { name ->
+                    if (fork) forkSession(graph.store, machine.id, sessionId, name) else renameSession(graph.store, machine.id, sessionId, name)
+                },
+                onOpen = { id -> graph.navigator.go(Route.Session(machine.id, id)) },
+                onClose = onClose,
+            )
+        }
+        SessionAction.Remove -> {
+            // 今の形で聞く（メニューを開いてから作業を始めたかもしれない）。
+            val live = state.machines.firstOrNull { it.id == machine.id }?.sessions?.firstOrNull { it.sessionId == sessionId } ?: request.session
+            RemoveSessionDialog(
+                machine = machine,
+                session = live,
+                onRemove = { removeSession(graph.store, graph.navigator, machine.id, sessionId) },
+                onClose = onClose,
+            )
+        }
     }
 }
 

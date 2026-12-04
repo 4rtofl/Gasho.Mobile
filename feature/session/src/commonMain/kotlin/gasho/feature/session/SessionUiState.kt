@@ -51,6 +51,8 @@ sealed interface SessionUiState {
         val machine: MachineInfo,
         val session: SessionInfo,
         val worktree: WorktreeSessions,
+        /** Gasho サーバーにつながっているか。 */
+        val connected: Boolean,
         val unread: Set<SessionKey>,
         /** セッションの名前の横に、エージェントの印を出すか（Codex を使える working server があるとき）。 */
         val marks: Boolean,
@@ -167,6 +169,7 @@ fun sessionUiState(
         machine = m,
         session = s,
         worktree = worktree,
+        connected = state.connected,
         unread = unreadSessions(state.notifications),
         marks = marks,
         header = sessionHeader(m, s, marks, now, zone),

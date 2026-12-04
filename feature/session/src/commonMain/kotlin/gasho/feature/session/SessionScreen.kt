@@ -8,11 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -22,13 +18,15 @@ import androidx.compose.ui.unit.dp
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.Spinner
 import gasho.core.designsystem.component.Text
+import gasho.core.protocol.AgentKind
 import gasho.core.protocol.CommandResult
 import gasho.core.protocol.SessionInfo
 import gasho.core.state.route.SessionPanel
 import gasho.core.state.worktree.EndOutcome
+import gasho.core.state.worktree.SessionActionRequest
 import gasho.core.ui.LaunchButton
 import gasho.core.ui.OutsideSessions
-import gasho.core.ui.RemoveSessionDialog
+import gasho.core.ui.SessionHistoryActions
 import gasho.core.ui.SessionTabs
 import gasho.core.ui.rememberWorktreeLaunch
 
@@ -45,10 +43,14 @@ class SessionActions(
     val onRetry: () -> Unit,
     /** working server に、プランの使用量を読ませる（読んだ値が [maxAgeMs] より古ければ）。 */
     val onReadUsage: (maxAgeMs: Long) -> Unit,
-    /** worktree の一番上のフォルダーで、既定のエージェントのセッションを始める。 */
-    val onLaunch: suspend () -> CommandResult,
-    /** セッションを削除する。失敗したら理由を返す。 */
+    /** worktree の一番上のフォルダーで、[agent]（null なら既定のエージェント）のセッションを始める。 */
+    val onLaunch: suspend (agent: AgentKind?) -> CommandResult,
+    /** セッションを、聞かずに削除する。失敗したら理由を返す。 */
     val onRemove: suspend (SessionInfo) -> String?,
+    /** セッションのメニューで選んだもの（と、聞いてから削除する「×」）のダイアログを開く。 */
+    val onAction: (SessionActionRequest) -> Unit,
+    /** タブの左の過去の会話。 */
+    val history: SessionHistoryActions,
     /** 画面の上のお知らせ。 */
     val onNotice: (String) -> Unit,
     /** 「Gasho の外で…」の帯を、今開いている会話が開いているあいだ閉じる。 */
@@ -76,7 +78,6 @@ fun SessionScreen(ui: SessionUiState, actions: SessionActions, headerShown: Bool
 private fun Shown(ui: SessionUiState.Shown, actions: SessionActions, headerShown: Boolean, visible: Boolean) {
     val worktree = ui.worktree
     val launch = rememberWorktreeLaunch(worktree.id)
-    var removing by remember { mutableStateOf<SessionInfo?>(null) }
     Column(Modifier.fillMaxSize()) {
         OutsideSessions(
             worktree = worktree,
@@ -91,13 +92,13 @@ private fun Shown(ui: SessionUiState.Shown, actions: SessionActions, headerShown
             marks = ui.marks,
             launch = LaunchButton(canLaunch = ui.canLaunch, launching = launch.launching),
             error = launch.error,
+            connected = ui.connected,
+            history = actions.history,
             onOpen = actions.onOpenSession,
-            // 過去の会話の一覧は回 7 で作る（docs/screens.md）。
-            onHistory = {},
-            onLaunch = {
-                if (ui.canLaunch) launch.launch(actions.onLaunch, onLaunched = actions.onOpenSession, onAskTrust = actions.onAskTrust)
+            onLaunch = { agent ->
+                if (ui.canLaunch) launch.launch({ actions.onLaunch(agent) }, onLaunched = actions.onOpenSession, onAskTrust = actions.onAskTrust)
             },
-            onAskRemove = { removing = it },
+            onAction = actions.onAction,
             onRemove = actions.onRemove,
             onNotice = actions.onNotice,
         )
@@ -116,16 +117,6 @@ private fun Shown(ui: SessionUiState.Shown, actions: SessionActions, headerShown
             }
         }
         SessionFooterView(ui.footer, actions.onReadUsage, visible)
-    }
-    removing?.let { s ->
-        key(s.sessionId) {
-            RemoveSessionDialog(
-                machine = worktree.machine,
-                session = s,
-                onRemove = { actions.onRemove(s) },
-                onClose = { removing = null },
-            )
-        }
     }
 }
 

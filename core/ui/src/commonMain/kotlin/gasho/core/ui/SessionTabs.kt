@@ -42,14 +42,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.Icon
+import gasho.core.designsystem.component.Menu
+import gasho.core.designsystem.component.MenuAnchor
+import gasho.core.designsystem.component.MenuItem
+import gasho.core.designsystem.component.MenuLabel
+import gasho.core.designsystem.component.MenuNote
+import gasho.core.designsystem.component.MenuSeparator
 import gasho.core.designsystem.component.Spinner
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.icon.Lucide
+import gasho.core.protocol.AgentKind
+import gasho.core.protocol.AgentOperation
 import gasho.core.protocol.MachineInfo
 import gasho.core.protocol.SessionInfo
 import gasho.core.state.SessionKey
+import gasho.core.state.worktree.SessionAction
+import gasho.core.state.worktree.SessionActionRequest
 import gasho.core.state.worktree.WorktreeSessions
+import gasho.core.state.worktree.agentName
+import gasho.core.state.worktree.canDo
+import gasho.core.state.worktree.codexOffered
+import gasho.core.state.worktree.codexProblem
 import gasho.core.state.worktree.sessionActionsUnavailable
 import gasho.core.state.worktree.sessionAgent
 import gasho.core.state.worktree.sessionDot
@@ -67,8 +81,11 @@ data class LaunchButton(val canLaunch: Boolean, val launching: Boolean)
  * worktree のセッションのタブの行（`flex items-center border-b` の中の `nav`）。左から、過去の会話のボタン、Gasho が出す
  * セッションのタブ（始まった順）、「＋」、起動できなかった理由。[current] のタブに下線を引き、最初に見える所まで動かす。
  *
- * タブの「×」は、作業を止めるか送信待ちを捨てるときは [onAskRemove] で先に聞き、それ以外はすぐ [onRemove] で消す。
- * 消せなかった理由は、行に場所が無いことがあるので [onNotice] で画面の上に出す。
+ * タブを長押しすると、セッションのメニュー（名前の変更・フォーク・削除）を出し、選んだものを [onAction] に渡す（ダイアログは
+ * アプリの枠が出す: タブが描き直されても、フォークで画面が変わっても残す）。タブの「×」は、作業を止めるか送信待ちを捨てる
+ * ときは [onAction] の削除で先に聞き、それ以外はすぐ [onRemove] で消す。消せなかった理由は、行に場所が無いことがあるので
+ * [onNotice] で画面の上に出す。「＋」は既定のエージェントで始め（[onLaunch] に null）、Codex を使える working server では
+ * 長押しでエージェントを選ぶ。[connected]: Gasho サーバーにつながっているか（過去の会話の一覧が、つながり直したら読み直す）。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -79,10 +96,11 @@ fun SessionTabs(
     marks: Boolean,
     launch: LaunchButton,
     error: String?,
+    connected: Boolean,
+    history: SessionHistoryActions,
     onOpen: (sessionId: String) -> Unit,
-    onHistory: () -> Unit,
-    onLaunch: () -> Unit,
-    onAskRemove: (SessionInfo) -> Unit,
+    onLaunch: (agent: AgentKind?) -> Unit,
+    onAction: (SessionActionRequest) -> Unit,
     onRemove: suspend (SessionInfo) -> String?,
     onNotice: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -104,34 +122,101 @@ fun SessionTabs(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val historyUsable = machine.connected && machine.canResume == true && machine.canLaunch == true
-        SquareButton(enabled = historyUsable, label = "過去の会話", onClick = onHistory) {
-            Icon(Lucide.RotateCcwClock, contentDescription = null, size = 16.dp, tint = colors.mutedForeground)
-        }
+        SessionHistory(worktree, connected, history)
         for (s in worktree.sessions) {
             key(s.sessionId) {
-                Tab(machine, s, open = s.sessionId == current, unread, marks, onOpen, onAskRemove, onRemove, onNotice)
+                Tab(machine, s, open = s.sessionId == current, unread, marks, onOpen, onAction, onRemove, onNotice)
             }
         }
-        SquareButton(enabled = launch.canLaunch && !launch.launching, label = "この worktree で新しいセッションを起動", onClick = onLaunch) {
-            if (launch.launching) Spinner(16.dp, colors.mutedForeground) else Icon(Lucide.Plus, contentDescription = null, size = 16.dp, tint = colors.mutedForeground)
-        }
+        NewSessionButton(machine, launch, onLaunch)
         error?.let { ErrorLine(it) }
     }
 }
 
-/** タブの行の 36dp の四角いボタン（`size-9 rounded-md text-muted-foreground disabled:opacity-40`）。 */
+/**
+ * タブの行の 36dp の四角いボタン（`size-9 rounded-md text-muted-foreground disabled:opacity-40`）。[onLongClick] があれば、
+ * 長押しで押した所を渡す（Web の右クリックのメニュー。読み上げでは [longClickLabel] の操作）。
+ */
 @Composable
-private fun SquareButton(enabled: Boolean, label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun TabSquareButton(
+    enabled: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    longClickLabel: String? = null,
+    onLongClick: ((Offset) -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     Box(
-        Modifier
+        modifier
             .size(36.dp)
             .clip(RoundedCornerShape(6.dp))
-            .tappable(enabled = enabled, onClick = onClick)
+            .tappable(
+                enabled = enabled,
+                onLongClickLabel = longClickLabel,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
             .semantics { contentDescription = label }
             .alpha(if (enabled) 1f else 0.4f),
         contentAlignment = Alignment.Center,
     ) { content() }
+}
+
+/**
+ * 「＋」（Web の `LaunchMenu` を付けたボタン）。押すと既定のエージェントで始める。Codex を使える working server では、長押しで
+ * エージェントを選んで始める（既定のエージェントは変えない）。Codex を使えなければ、その理由を添えて押せなくする。
+ */
+@Composable
+private fun NewSessionButton(machine: MachineInfo, launch: LaunchButton, onLaunch: (AgentKind?) -> Unit) {
+    val colors = GashoTheme.colors
+    var menuAt by remember { mutableStateOf<Offset?>(null) }
+    TabSquareButton(
+        enabled = launch.canLaunch && !launch.launching,
+        label = "この worktree で新しいセッションを起動",
+        onClick = { onLaunch(null) },
+        longClickLabel = "エージェントを選んで起動",
+        onLongClick = if (codexOffered(machine)) ({ at -> menuAt = at }) else null,
+    ) {
+        if (launch.launching) Spinner(16.dp, colors.mutedForeground) else Icon(Lucide.Plus, contentDescription = null, size = 16.dp, tint = colors.mutedForeground)
+    }
+    val at = menuAt ?: return
+    val problem = codexProblem(machine)
+    val pick = { agent: AgentKind ->
+        menuAt = null
+        onLaunch(agent)
+    }
+    Menu(anchor = MenuAnchor.At(at), onDismiss = { menuAt = null }, label = "エージェントを選んで起動") {
+        MenuLabel("エージェントを選んで起動")
+        MenuItem(agentName(AgentKind.Claude), onClick = { pick(AgentKind.Claude) })
+        MenuItem(agentName(AgentKind.Codex), onClick = { pick(AgentKind.Codex) }, enabled = problem == null)
+        problem?.let { MenuNote(it) }
+    }
+}
+
+/**
+ * セッションのメニュー（Web の `SessionContextMenu`）。長押しした所 [at] に出す。見出し（セッションの名前）、「名前を変更…」、
+ * 「フォーク…」（エージェントがフォークできるときだけ。セッションを始められない working server では押せない）、区切り、
+ * 「削除…」。使えないときは押せず、下に理由を出す。選んだものは、メニューを閉じてから [onPick] に渡す。
+ */
+@Composable
+private fun SessionMenu(machine: MachineInfo, s: SessionInfo, at: Offset, onDismiss: () -> Unit, onPick: (SessionActionRequest) -> Unit) {
+    val unavailable = sessionActionsUnavailable(machine)
+    val label = sessionLabel(s)
+    val pick = { action: SessionAction ->
+        onDismiss()
+        onPick(SessionActionRequest(action, machine, s))
+    }
+    Menu(anchor = MenuAnchor.At(at), onDismiss = onDismiss, label = label) {
+        MenuLabel(label)
+        MenuItem("名前を変更…", onClick = { pick(SessionAction.Rename) }, icon = Lucide.Pencil, enabled = unavailable == null)
+        if (canDo(machine, s, AgentOperation.Fork)) {
+            MenuItem("フォーク…", onClick = { pick(SessionAction.Fork) }, icon = Lucide.GitFork, enabled = unavailable == null && machine.canLaunch == true)
+        }
+        MenuSeparator(inset = true)
+        MenuItem("削除…", onClick = { pick(SessionAction.Remove) }, icon = Lucide.Trash, enabled = unavailable == null, destructive = true)
+        unavailable?.let { MenuNote(it) }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -143,12 +228,13 @@ private fun Tab(
     unread: Set<SessionKey>,
     marks: Boolean,
     onOpen: (String) -> Unit,
-    onAskRemove: (SessionInfo) -> Unit,
+    onAction: (SessionActionRequest) -> Unit,
     onRemove: suspend (SessionInfo) -> String?,
     onNotice: (String) -> Unit,
 ) {
     val colors = GashoTheme.colors
     val tw = GashoTheme.tailwind
+    var menuAt by remember { mutableStateOf<Offset?>(null) }
     val tint = if (open) colors.foreground else colors.mutedForeground
     val label = sessionLabel(s)
     val requester = remember { BringIntoViewRequester() }
@@ -170,7 +256,7 @@ private fun Tab(
             Modifier
                 .weight(1f, fill = false)
                 .fillMaxHeight()
-                .tappable { if (!open) onOpen(s.sessionId) }
+                .tappable(onLongClickLabel = "メニューを開く", onLongClick = { at -> menuAt = at }) { if (!open) onOpen(s.sessionId) }
                 .semantics(mergeDescendants = true) { selected = open }
                 .padding(start = 10.dp, end = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -184,8 +270,9 @@ private fun Tab(
                 Spinner(12.dp, tw.sky400, contentDescription = "バックグラウンドで $background 件実行中")
             }
         }
-        CloseTabButton(machine, s, label, tint, onAskRemove, onRemove, onNotice)
+        CloseTabButton(machine, s, label, tint, onAction, onRemove, onNotice)
     }
+    menuAt?.let { at -> SessionMenu(machine, s, at, onDismiss = { menuAt = null }, onPick = onAction) }
 }
 
 /**
@@ -199,7 +286,7 @@ private fun CloseTabButton(
     s: SessionInfo,
     label: String,
     tint: Color,
-    onAskRemove: (SessionInfo) -> Unit,
+    onAction: (SessionActionRequest) -> Unit,
     onRemove: suspend (SessionInfo) -> String?,
     onNotice: (String) -> Unit,
 ) {
@@ -216,7 +303,7 @@ private fun CloseTabButton(
             .clip(CircleShape)
             .tappable(enabled = enabled) {
                 if (asks) {
-                    onAskRemove(s)
+                    onAction(SessionActionRequest(SessionAction.Remove, machine, s))
                     return@tappable
                 }
                 removing = true
