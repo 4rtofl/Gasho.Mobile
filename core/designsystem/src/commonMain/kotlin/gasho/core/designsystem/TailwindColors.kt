@@ -19,6 +19,7 @@ object TailwindColors {
     val neutral900: Color = oklch(0.205, 0.0, 0.0)
     val neutral950: Color = oklch(0.145, 0.0, 0.0)
 
+    val red300: Color = oklch(0.808, 0.114, 19.571)
     val red400: Color = oklch(0.704, 0.191, 22.216)
     val red500: Color = oklch(0.637, 0.237, 25.331)
     val red600: Color = oklch(0.577, 0.245, 27.325)
