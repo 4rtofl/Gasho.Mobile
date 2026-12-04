@@ -56,7 +56,7 @@ private fun SessionCommand.starts(): Boolean =
 class AppStore(
     private val registrations: RegistrationStore,
     private val transport: HubTransport,
-    private val scope: CoroutineScope,
+    internal val scope: CoroutineScope,
     private val timing: HubTiming = HubTiming(),
     private val decodeContext: CoroutineContext = EmptyCoroutineContext,
     private val clock: Clock = Clock.System,
@@ -67,7 +67,7 @@ class AppStore(
     private var connection: HubConnection? = null
     private var visible = true
 
-    private fun now(): Long = clock.now().toEpochMilliseconds()
+    internal fun now(): Long = clock.now().toEpochMilliseconds()
 
     /** 置いてある登録を読み、あれば Gasho サーバーに確かめてつなぐ。無ければ登録の画面を出す。 */
     fun start() {
