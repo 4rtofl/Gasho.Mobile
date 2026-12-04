@@ -188,6 +188,7 @@ internal fun AppFrame(graph: AppGraph, state: AppState, leaveApp: (() -> Unit)? 
                         Route.Home -> Home(graph, state)
                         is Route.Devices -> Devices(graph, state, route)
                         is Route.Settings -> Settings(graph, state)
+                        Route.Plugins -> Plugins(graph, state)
                         // パネルは、セッションの画面の代わりに出す。プラグインのパネルは、回 12 で作る（docs/screens.md）。
                         is Route.Session -> when (val panel = route.panel) {
                             null -> Session(graph, state, route, onAction = { sessionAction = it }, onAskTrust = { launchFor = it })
