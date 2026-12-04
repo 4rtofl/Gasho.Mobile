@@ -41,9 +41,10 @@ private val ShotZone = TimeZone.of("Asia/Tokyo")
  * Web の見本と同じ時間帯で数える（「3 分前」「昨日」が見本と同じになる）。[prepare] は、描く前にアプリの部品に置くもの
  * （working server から読んだスキルなど）。
  *
- * [answer] があれば、偽の hub（FakeHub）につないで描き、画面が working server に送った操作に、それが返すもので答える
+ * [answer] があれば、偽の hub（[hub]）につないで描き、画面が working server に送った操作に、それが返すもので答える
  * （null なら答えない）。画面に出すのは、つないでも [state] のまま。`AppStore` には [state] の working server を snapshot で送る
- * （操作の処理が、今の working server を `AppStore` から読むため）。
+ * （操作の処理が、今の working server を `AppStore` から読むため）。どちらでも、`AppStore` は [hub] に登録してある（端末の画面が
+ * `/api/devices` を読む）。
  */
 @OptIn(ExperimentalTestApi::class)
 internal fun captureFrame(
@@ -53,23 +54,26 @@ internal fun captureFrame(
     settings: MapSettings = MapSettings(),
     clock: Long = SHOT_NOW,
     prepare: (AppGraph) -> Unit = {},
+    hub: FakeHub = FakeHub(),
     answer: ((SessionCommand) -> CommandResult?)? = null,
     before: ComposeUiTest.() -> Unit = {},
 ) {
     val stopped = object : Clock {
         override fun now(): Instant = Instant.fromEpochMilliseconds(clock)
     }
+    val registered = MemoryRegistrationStore(Registration(hub.server, hub.cookie))
     if (answer == null) {
-        val graph = testGraph(CoroutineScope(Dispatchers.Unconfined), start = start, settings = settings)
+        val unconfined = CoroutineScope(Dispatchers.Unconfined)
+        val graph = testGraph(unconfined, hub, start = start, settings = settings, store = AppStore(registered, hub, unconfined))
         prepare(graph)
         capturePhoneScreen(name, before) {
             CompositionLocalProvider(LocalClock provides stopped, LocalTimeZone provides ShotZone) { AppFrame(graph, state) }
         }
         return
     }
-    val hub = FakeHub().apply { answers = { m -> (m as? ClientToHub.Command)?.let { answer(it.command) } } }
+    hub.answers = { m -> (m as? ClientToHub.Command)?.let { answer(it.command) } }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    val store = AppStore(MemoryRegistrationStore(Registration(hub.server, hub.cookie)), hub, scope)
+    val store = AppStore(registered, hub, scope)
     val graph = testGraph(scope, hub, start = start, settings = settings, store = store)
     prepare(graph)
     val connect: ComposeUiTest.() -> Unit = {

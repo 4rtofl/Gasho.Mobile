@@ -44,10 +44,16 @@ class FakeHub(val server: GashoServer = GashoServer.parse("http://hub.test:7740"
     /** 登録のコード。これで `POST /api/pair` すると、[cookie] を返す。 */
     var pairingCode: String = "ABCD-1234"
 
+    /** `POST /api/pairing-codes` が返すコードの期限（エポックからのミリ秒）。 */
+    var pairingCodeExpiresAt: Long = 0
+
     /** 登録した端末の Cookie の値。ほかの値で来た `/api/me` は 401 にする。 */
     var cookie: String = "d1.secret"
 
     var devices: List<DeviceInfo> = listOf(device("d1", "iPhone", current = true))
+
+    /** null でなければ、`GET /api/devices` はこれを投げる（答えの本文が途中で切れた、形が違った）。 */
+    var devicesError: Exception? = null
 
     /** `/api/…` を呼ばれた順（`GET /api/me` など）。 */
     val calls: MutableList<String> = mutableListOf()
@@ -160,13 +166,14 @@ class FakeHub(val server: GashoServer = GashoServer.parse("http://hub.test:7740"
         override suspend fun listDevices(): List<DeviceInfo> {
             call("GET /api/devices")
             registered()
+            devicesError?.let { throw it }
             return devices
         }
 
         override suspend fun createPairingCode(): PairingCode {
             call("POST /api/pairing-codes")
             registered()
-            return PairingCode(pairingCode, expiresAt = 0)
+            return PairingCode(pairingCode, expiresAt = pairingCodeExpiresAt)
         }
 
         override suspend fun renameDevice(id: String, name: String) {

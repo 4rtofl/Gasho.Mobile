@@ -12,6 +12,7 @@ kotlin {
             implementation(project(":core:designsystem"))
             implementation(project(":core:state"))
             implementation(project(":core:ui"))
+            implementation(project(":feature:devices"))
             implementation(project(":feature:files"))
             implementation(project(":feature:graph"))
             implementation(project(":feature:pair"))

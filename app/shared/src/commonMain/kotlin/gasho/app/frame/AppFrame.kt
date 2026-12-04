@@ -186,6 +186,7 @@ internal fun AppFrame(graph: AppGraph, state: AppState, leaveApp: (() -> Unit)? 
                 CompositionLocalProvider(LocalChatScale provides chatSize / CHAT_TEXT_DEFAULT.toFloat()) {
                     when (route) {
                         Route.Home -> Home(graph, state)
+                        is Route.Devices -> Devices(graph, state, route)
                         // パネルは、セッションの画面の代わりに出す。プラグインのパネルは、回 12 で作る（docs/screens.md）。
                         is Route.Session -> when (val panel = route.panel) {
                             null -> Session(graph, state, route, onAction = { sessionAction = it }, onAskTrust = { launchFor = it })
