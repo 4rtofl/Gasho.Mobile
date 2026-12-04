@@ -1,5 +1,7 @@
 package gasho.core.state.worktree
 
+import gasho.core.protocol.AgentInfo
+import gasho.core.protocol.AgentKind
 import gasho.core.protocol.BackgroundTask
 import gasho.core.protocol.DaemonUpdateInfo
 import gasho.core.protocol.GashoNotification
@@ -34,6 +36,8 @@ internal fun session(
     background: List<BackgroundTask>? = null,
     hibernation: Hibernation? = null,
     launchedBy: SessionParent? = null,
+    pendingInputs: Int? = null,
+    agent: AgentKind? = null,
 ): SessionInfo = SessionInfo(
     sessionId = sessionId,
     cwd = cwd,
@@ -53,6 +57,8 @@ internal fun session(
     background = background,
     hibernation = hibernation,
     launchedBy = launchedBy,
+    pendingInputs = pendingInputs,
+    agent = agent,
 )
 
 /** Web の `machine()`: つながっている working server。 */
@@ -66,6 +72,7 @@ internal fun machine(
     canRemoveWorktree: Boolean? = null,
     daemonVersion: String? = null,
     update: DaemonUpdateInfo? = null,
+    agents: Map<String, AgentInfo>? = null,
 ): MachineInfo = MachineInfo(
     id = id,
     name = name,
@@ -77,6 +84,7 @@ internal fun machine(
     canRemoveWorktree = canRemoveWorktree,
     daemonVersion = daemonVersion,
     update = update,
+    agents = agents,
 )
 
 internal fun worktree(path: String, repo: String, branch: String? = null) = SessionWorktree(path = path, repo = repo, branch = branch)

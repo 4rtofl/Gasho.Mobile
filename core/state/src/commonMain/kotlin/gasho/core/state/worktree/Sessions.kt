@@ -10,7 +10,8 @@ import gasho.core.state.NAME_ORDER
 import gasho.core.state.SessionKey
 import kotlin.jvm.JvmInline
 
-// Web の `apps/web/src/lib/sessions.ts` の写し（Gasho.Web 26464e6）。ドロワーの worktree の一覧と、その行の点に使うもの。
+// Web の `apps/web/src/lib/sessions.ts` の写し（Gasho.Web 26464e6。`workRemovalStops`・`tabAfterRemoval`・`daemonAtLeast`・
+// `unreadOfSession` は de26cba）。ドロワーの worktree の一覧と、その行の点と、セッションの画面に使うもの。
 // Gasho が出すのは、Gasho から始めたセッションだけ。working server で動くほかのセッションは、その worktree のタブの上に
 // 並べるだけにする（そこで終わらせ、Gasho から開き直す）。
 // Web が並べ替えに使う `localeCompare` は、`core/state` の [NAME_ORDER] にする。
@@ -58,6 +59,15 @@ private fun hasUnread(machine: String, s: SessionInfo, unread: Set<SessionKey>):
  */
 fun shownStatus(s: SessionInfo): SessionStatus =
     if (s.status == SessionStatus.Idle && s.hibernation != Hibernation.Hibernated && s.background.orEmpty().isNotEmpty()) SessionStatus.Busy else s.status
+
+/**
+ * セッションを削除すると止まるもの（Web の `workRemovalStops`）: Claude が作業中（裏の作業だけでも）か答えを待っているなら、その作業。
+ * [pending] は、送るのを待っている入力の数（削除すると捨てる）。どちらかがあれば、削除の前に確かめる。
+ */
+data class RemovalStops(val working: Boolean, val pending: Int)
+
+fun workRemovalStops(s: SessionInfo): RemovalStops =
+    RemovalStops(working = shownStatus(s) == SessionStatus.Busy || s.status == SessionStatus.Waiting, pending = s.pendingInputs ?: 0)
 
 /** セッションの点。working server がオフラインのあいだもベルは出す（読んでいないものは、読んでいないまま）。 */
 fun sessionDot(m: MachineInfo, s: SessionInfo, unread: Set<SessionKey>): Dot =
@@ -299,6 +309,38 @@ fun narrowWorktrees(worktrees: List<WorktreeSessions>, picked: List<RepoChoice>)
 fun movedSession(m: MachineInfo?, sessionId: String): SessionInfo? {
     if (m == null || m.sessions.any { it.sessionId == sessionId }) return null
     return m.sessions.firstOrNull { it.previousSessionIds?.contains(sessionId) == true }
+}
+
+/** タブを削除したあとに開くタブ: 次のタブ、無ければ前のタブ。ほかに無ければ null。 */
+fun tabAfterRemoval(w: WorktreeSessions, sessionId: String): SessionInfo? {
+    val i = w.sessions.indexOfFirst { it.sessionId == sessionId }
+    if (i < 0) return null
+    return w.sessions.getOrNull(i + 1) ?: w.sessions.getOrNull(i - 1)
+}
+
+/** working server の gasho-daemon が `major.minor` 以上か（古いものには、あとで足した操作が無い）。 */
+fun daemonAtLeast(m: MachineInfo, major: Int, minor: Int): Boolean {
+    val parts = (m.daemonVersion ?: "").split('.').map { jsParseInt(it)?.toInt() ?: 0 }
+    val a = parts.getOrElse(0) { 0 }
+    val b = parts.getOrElse(1) { 0 }
+    return a > major || (a == major && b >= minor)
+}
+
+/**
+ * セッションのタブとメニューの操作（削除・名前・fork）を使えない理由（Web の `components/session-menu.tsx` の
+ * `sessionActionsUnavailable`）。使えるなら null。
+ */
+fun sessionActionsUnavailable(m: MachineInfo): String? {
+    if (!m.connected) return "${m.name} はオフラインです。"
+    if (!daemonAtLeast(m, 0, 9)) return "${m.name} の gasho-daemon を 0.9.0 以上に更新すると使えます。"
+    return null
+}
+
+/** [sessionId] を開いている画面のセッションの、読んでいない通知。/clear の前の id に届いたものも入れる。 */
+fun unreadOfSession(notifications: List<GashoNotification>, machines: List<MachineInfo>, machine: String, sessionId: String): List<GashoNotification> {
+    val s = machines.firstOrNull { it.id == machine }?.sessions?.firstOrNull { it.sessionId == sessionId }
+    val ids = s?.let(::idsOf) ?: listOf(sessionId)
+    return notifications.filter { !it.read && it.machine == machine && it.sessionId in ids }
 }
 
 /**

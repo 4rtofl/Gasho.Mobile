@@ -1,5 +1,9 @@
 package gasho.core.state.worktree
 
+import gasho.core.protocol.AgentInfo
+import gasho.core.protocol.AgentKind
+import gasho.core.protocol.AgentOperation
+import gasho.core.protocol.AgentStatus
 import gasho.core.protocol.BackgroundTask
 import gasho.core.protocol.BackgroundTaskKind
 import gasho.core.protocol.GitHubRepo
@@ -15,8 +19,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Web の `apps/web/test/sessions.test.ts` のうち、写した関数の分の写し。`tabAfterRemoval`・`workRemovalStops`・
- * `unreadOfSession` は写していないので、その分の確かめは除いた（`rememberStarting` などは `SmallRulesTest`）。
+ * Web の `apps/web/test/sessions.test.ts` の写し（`rememberStarting` などは `SmallRulesTest`）と、`test/agents.test.tsx` のうち
+ * 画面を使わない分の写し。
  */
 class SessionsTest {
     private val app = worktree("/src/app", "/src/app", "main")
@@ -337,5 +341,87 @@ class SessionsTest {
         assertEquals(listOf("#1" to "ブランチ main", "notes" to "フォルダー notes"), list.map { worktreeTitle(it) to worktreeOrigin(it) })
         // 空の名前は付けていないのと同じ。
         assertNull(list[1].name)
+    }
+
+    @Test
+    fun 削除したタブのあとは次のタブ_無ければ前のタブ() {
+        val app = worktree("/src/app", "/src/app", "main")
+        val live = worktreesByLastUse(listOf(machine("mac", listOf(session("a", cwd = "/src/app", worktree = app, startedAt = 1), session("b", cwd = "/src/app", worktree = app, startedAt = 2))))).single()
+        assertEquals("b", tabAfterRemoval(live, "a")?.sessionId)
+        assertEquals("a", tabAfterRemoval(live, "b")?.sessionId)
+        val one = worktreesByLastUse(listOf(machine("mac", listOf(session("a"))))).single()
+        assertNull(tabAfterRemoval(one, "a"))
+    }
+
+    @Test
+    fun セッションの削除は作業中か答えを待つ作業を止め_送るのを待つ入力を捨てる() {
+        val task = BackgroundTask("t", BackgroundTaskKind.Shell, "tests")
+        assertEquals(RemovalStops(true, 0), workRemovalStops(session("a", status = SessionStatus.Busy)))
+        assertEquals(RemovalStops(true, 0), workRemovalStops(session("b", status = SessionStatus.Idle, background = listOf(task))))
+        assertEquals(RemovalStops(true, 0), workRemovalStops(session("c", status = SessionStatus.Waiting)))
+        assertEquals(RemovalStops(false, 2), workRemovalStops(session("d", status = SessionStatus.Idle, pendingInputs = 2)))
+        assertEquals(RemovalStops(false, 0), workRemovalStops(session("e", status = SessionStatus.Idle, hibernation = Hibernation.Hibernated)))
+        assertEquals(RemovalStops(false, 0), workRemovalStops(session("f", status = SessionStatus.Unknown)))
+    }
+
+    @Test
+    fun 開いたセッションは_clear_の前の_id_に届いた通知も読んでいないものにする() {
+        val machines = listOf(machine("mac", listOf(session("b", previousSessionIds = listOf("a")), session("c"))))
+        val notes = listOf(
+            note("mac", "a", false, id = "1"), note("mac", "b", false, id = "2"), note("mac", "b", true, id = "3"),
+            note("mac", "c", false, id = "4"), note("ubuntu", "a", false, id = "5"),
+        )
+        assertEquals(listOf("1", "2"), unreadOfSession(notes, machines, "mac", "b").map { it.id })
+        // まだ新しい id へ移っていない画面は、その id のもの。
+        assertEquals(listOf("1"), unreadOfSession(notes, machines, "mac", "a").map { it.id })
+    }
+
+    @Test
+    fun セッションの操作はオフラインと_0_9_より古い_gasho_daemon_では使えない() {
+        assertTrue(daemonAtLeast(machine("m", daemonVersion = "0.9.0"), 0, 9))
+        assertTrue(daemonAtLeast(machine("m", daemonVersion = "1.0.0"), 0, 9))
+        assertFalse(daemonAtLeast(machine("m", daemonVersion = "0.8.12"), 0, 9))
+        assertFalse(daemonAtLeast(machine("m"), 0, 9))
+        assertNull(sessionActionsUnavailable(machine("m", name = "mac", daemonVersion = "0.10.1")))
+        assertEquals("mac はオフラインです。", sessionActionsUnavailable(machine("m", name = "mac", connected = false, daemonVersion = "0.10.1")))
+        assertEquals("mac の gasho-daemon を 0.9.0 以上に更新すると使えます。", sessionActionsUnavailable(machine("m", name = "mac", daemonVersion = "0.8.0")))
+    }
+
+    @Test
+    fun 新しいセッションは既定のエージェントで始め_Codex_を使えない所では_Claude_Code() {
+        fun codex(status: AgentStatus = AgentStatus.Available, canLaunch: Boolean? = true) =
+            mapOf(AgentKind.Codex.value to AgentInfo(status = status, version = "0.170.0", canLaunch = canLaunch, operations = emptyList()))
+        val withCodex = machine("m", name = "Linux", agents = codex())
+        val claudeOnly = machine("m", name = "Linux")
+        assertEquals(AgentKind.Codex, launchAgentFor(withCodex, AgentKind.Codex))
+        assertEquals(AgentKind.Claude, launchAgentFor(withCodex, AgentKind.Claude))
+        assertEquals(AgentKind.Claude, launchAgentFor(withCodex, null))
+        assertEquals(AgentKind.Claude, launchAgentFor(machine("m", agents = codex(AgentStatus.LoginRequired)), AgentKind.Codex))
+        assertEquals(AgentKind.Claude, launchAgentFor(claudeOnly, AgentKind.Codex))
+        // gasho-daemon 0.30.0 は Codex を知らせるが、起動できない。
+        val reports = machine("m", agents = codex(canLaunch = null))
+        assertFalse(codexOffered(reports))
+        assertFalse(showsAgents(listOf(reports)))
+        // 印は、どこかで Codex を使えるようになったら出す。
+        assertFalse(showsAgents(listOf(claudeOnly)))
+        assertFalse(showsAgents(listOf(machine("m", agents = codex(AgentStatus.LoginRequired)))))
+        assertTrue(showsAgents(listOf(claudeOnly, withCodex)))
+        assertEquals("Linux で codex login を実行すると使えます。", codexProblem(machine("m", name = "Linux", agents = codex(AgentStatus.LoginRequired))))
+    }
+
+    @Test
+    fun セッションができることはエージェントで決まり_知らせない_gasho_daemon_は_Claude_Code_を動かす() {
+        val m = machine(
+            "m",
+            agents = mapOf(
+                AgentKind.Claude.value to AgentInfo(status = AgentStatus.Available, operations = listOf(AgentOperation.Model, AgentOperation.Fork)),
+                AgentKind.Codex.value to AgentInfo(status = AgentStatus.Available, version = "0.170.0", canLaunch = true, operations = emptyList()),
+            ),
+        )
+        assertTrue(canDo(m, session("c"), AgentOperation.Fork))
+        assertFalse(canDo(m, session("c"), AgentOperation.Files))
+        assertFalse(canDo(m, session("x", agent = AgentKind.Codex), AgentOperation.Fork))
+        assertTrue(canDo(machine("old"), session("c"), AgentOperation.Fork))
+        assertFalse(canDo(machine("old"), session("x", agent = AgentKind.Codex), AgentOperation.Fork))
     }
 }
