@@ -82,7 +82,7 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
   - 4401 で閉じたら、登録が取り消されたとして扱う。
 - **`AppStore`（`core/state`）**: `StateFlow<AppState>` を持つ。`AppState` は Web の `State`（`machines`・`notifications`・`transcripts`・`graphs`・`dirs`・`files` など）と同じ形にする。届いたメッセージは、副作用の無い `reduce(AppState, HubToClient, 今の時刻): AppState` で次の状態にする（Web の `handle()` の写し）。会話のページ・ファイル・グラフを頼む操作と、つなぎ直したあとに頼み直す処理も、Web と同じにここに置く。
 - **端末の設定（`core/state`）**: Web が `localStorage` に置くもの（worktree の並び・絞り込み・会話の文字の大きさなど）は、同じキーの名前で端末の設定に置く（multiplatform-settings）。登録（つなぐ Gasho サーバーの URL と Cookie の値）は、ここに置かず `core/client` の `RegistrationStore` に置く（保存先は `docs/decisions.md`）。
-- **つなぎ合わせ（`app/shared` の `AppGraph`）**: `AppStore`・`Navigator`・端末の設定（`WorktreeListPrefs` など）と、保存しない画面の状態（worktree ごとに最後に開いたセッション、画面の上のお知らせ）を、アプリを起動したときに 1 つずつ作って持つ。DI のライブラリは使わない。アプリの状態はプロセスに 1 つで、Android で Activity が作り直されても残る。プロセスが終わったら、つなぎ直して `snapshot` から読み直す。
+- **つなぎ合わせ（`app/shared` の `AppGraph`）**: `AppStore`・`Navigator`・端末の設定（ドロワーの worktree の並びの `WorktreeListPrefs`、ホームのタイルの並びの `HomeTilePrefs` など。どちらも `DevicePrefs` の上に作る）と、保存しない画面の状態（worktree ごとに最後に開いたセッション、画面の上のお知らせ）を、アプリを起動したときに 1 つずつ作って持つ。DI のライブラリは使わない。アプリの状態はプロセスに 1 つで、Android で Activity が作り直されても残る。プロセスが終わったら、つなぎ直して `snapshot` から読み直す。
   - 端末ごとの入り口が `startApp` で `AppGraph` を作る。Android は `Application`（`GashoApplication`）、iOS は `MainViewController`、デスクトップは `main`。登録の保存先（`RegistrationStore`）、端末の設定の置き場所（Android は SharedPreferences の `gasho`、iOS は `NSUserDefaults` の standard、デスクトップは Java の Preferences の `gasho-mobile`）、ネットワークの見張り（`NetworkWatcher`。Android は `ConnectivityManager`、iOS は `nw_path_monitor`）を端末ごとに渡す。テストは、偽の hub の上の `AppStore` とメモリーの設定で `AppGraph` を作る。
   - アプリの枠（`app/shared` の `frame/`）: 登録したあとの画面（`AppFrame`）に、画面の上のお知らせ（`NoticeBanner`）、上のバー（`TopBar`）、今の画面、ドロワー（`Drawer` の中に `feature/sidebar` の `SidebarScreen`）、worktree の名前の変更・削除のダイアログを置く。
   - `AppStore` は画面の thread（`Dispatchers.Main`）で動かし、届いた JSON は `Dispatchers.Default` で読む。
@@ -139,6 +139,7 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
 - **状態の点**: `StatusDot`（波紋の付く点）と、読んでいない通知のベル `UnreadBell`（Web の `components/status-badge.tsx`）。点の色を決める計算は `core/state` に置く。
 - **チェック**: `Checkbox`（Web の `DrawCheckbox`）。
 - **並べ替え**: `ReorderableColumn`（Web の `lib/sortable.ts` の `useSortable` の `mode: "list"`）。つまみ（`dragHandle`）を押して動かすと、行が指の下についていき、ほかの行がよける。入れ替わる位置・間隔・一覧の端での自動スクロール・離したあとの読み上げは Web と同じ値にする。読み上げでは、行の「上に移す」「下に移す」の操作（`moveActions`）で動かす。動かしているあいだは、行を組み立てる順を変えずに、置く場所だけを変える（子の並びの中で部品が移ると、指の操作が取り消されるため）。
+  - ばね・動かし始める距離・入れ替える間隔・端での自動スクロールの値と、読み上げの文は `Sortable` に置き、ホームのタイルの格子（`feature/home` の `BentoGrid`。Web の `mode: "grid"`）も同じものを使う。格子は 1 画面だけで使うので `feature/home` に置く。
 - **動きを減らす設定**: `GashoTheme.reduceMotion`。部品は、これが true のとき、Web が `prefers-reduced-motion` で止める動きを止める。画面のテストは、Web の見本（動きを止めて撮った）と同じにするため true で描く。
 - **入力欄**: `TextField`（`TextFieldState` で持つ。Web の `<label>` の文を読み上げの名前にする）。
 - **絵**: `Icon` に `Lucide` の絵を渡す（`docs/decisions.md` の「絵」）。
