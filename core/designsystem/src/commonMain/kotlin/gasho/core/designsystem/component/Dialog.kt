@@ -3,6 +3,7 @@ package gasho.core.designsystem.component
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -63,6 +66,9 @@ import gasho.core.designsystem.semibold
  * （Web の AlertDialog）は、外を押しても閉じない。
  *
  * [maxWidth] で枠の幅の上限を変えられる。[header] を渡すと、[title] の行の代わりにそれを描く（[title] は読み上げで枠の名前に使う）。
+ *
+ * 開くと、フォーカスを枠に移す（Radix の Dialog が中へフォーカスを移すのと同じく、後ろの画面の入力欄に字が入らず、キーボードも
+ * 閉じる）。Tab や矢印でフォーカスを動かしても、枠の外へは出さない。
  * 中の欄にフォーカスを移すときは、[content] の中で求める（[content] は [LayerHost] があとで組み立てるので、外で求めると欄がまだ無い）。
  */
 @Composable
@@ -76,8 +82,10 @@ fun Dialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val appear = remember { Animatable(0f) }
+    val panelFocus = remember { FocusRequester() }
     Layer(blurBelow = { appear.value }) {
         CloseOnBack(enabled = canDismiss, onClose = onDismissRequest)
+        LaunchedEffect(Unit) { panelFocus.requestFocus() }
         LaunchedEffect(Unit) { appear.animateTo(1f, tween(150)) }
         Box(
             Modifier
@@ -107,6 +115,9 @@ fun Dialog(
                     .cssBorder(GashoTheme.colors.border, shape)
                     // 枠の中を押しても閉じない。
                     .pointerInput(Unit) { detectTapGestures { } }
+                    .focusRequester(panelFocus)
+                    .focusProperties { onExit = { if (requestedFocusDirection in FOCUS_MOVES) cancelFocusChange() } }
+                    .focusable()
                     .verticalScroll(rememberScrollState())
                     .padding(Space.s5)
                     .semantics { paneTitle = title },
@@ -125,6 +136,16 @@ fun Dialog(
         }
     }
 }
+
+/** Tab・Shift+Tab・矢印でフォーカスを動かす向き（ダイアログの外へは出さない）。ほかの所からフォーカスを求めたときと、外したときは止めない。 */
+private val FOCUS_MOVES = setOf(
+    FocusDirection.Next,
+    FocusDirection.Previous,
+    FocusDirection.Up,
+    FocusDirection.Down,
+    FocusDirection.Left,
+    FocusDirection.Right,
+)
 
 /**
  * ダイアログの下のボタンの並び（`mt-5 flex justify-end gap-2`）。[leading] は左に寄せて置く（Web の `mr-auto`。

@@ -278,6 +278,9 @@ fun GasshoOverlay(from: GasshoFrom, href: String, onClose: () -> Unit) {
                                 }
                                 true
                             }
+                            // Web（Gasho.Web 053aad3）と同じく、フォーカスをこの画面に留める（後ろの画面へ移ると Esc で閉じられない）。
+                            // Web は画面と「閉じる」のあいだで動かすが、アプリの「閉じる」はキーボードのフォーカスを受けない。
+                            Key.Tab -> true
                             else -> false
                         }
                     }
