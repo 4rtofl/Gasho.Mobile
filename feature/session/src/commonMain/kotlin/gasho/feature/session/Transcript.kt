@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -61,6 +63,7 @@ import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.icon.Lucide
+import gasho.core.designsystem.isDesktop
 import gasho.core.designsystem.markdown.LocalChatScale
 import gasho.core.designsystem.markdown.scaled
 import gasho.core.designsystem.ring
@@ -151,7 +154,10 @@ internal fun Transcript(
     LaunchedEffect(footerHeight) {
         if (atBottom && shown) listState.requestScrollToItem((listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
     }
-    Box(modifier.fillMaxSize()) {
+    // `px-4 md:px-6`。行は `max-w-3xl`（余白を含めて 768dp）で真ん中に寄せ、入力欄はその余白の内側で 768dp まで広げる。
+    val inset = if (isDesktop()) 24.dp else 16.dp
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val side = inset + ((maxWidth - CHAT_MAX_WIDTH) / 2).coerceAtLeast(0.dp)
         CompositionLocalProvider(LocalToolResults provides results, LocalMediaSource provides source) {
             LazyColumn(
                 Modifier
@@ -159,7 +165,7 @@ internal fun Transcript(
                     // 入力欄が伸び縮みしたときや、ヘッダーを出したとき、一番下にいれば一番下に残る。
                     .onSizeChanged { if (atBottom && shown) listState.requestScrollToItem((listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) },
                 state = listState,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 48.dp + footerDp),
+                contentPadding = PaddingValues(start = side, end = side, top = 16.dp, bottom = 48.dp + footerDp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (topRow) {
@@ -206,12 +212,18 @@ internal fun Transcript(
                         .fillMaxWidth()
                         .onSizeChanged { footerHeight = it.height }
                         .drawBehind { drawFooterShade(background) }
-                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                ) { footer() }
+                        .padding(start = inset, end = inset, bottom = 8.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Box(Modifier.widthIn(max = CHAT_MAX_WIDTH).fillMaxWidth()) { footer() }
+                }
             }
         }
     }
 }
+
+/** 会話の行と入力欄の幅の上限（Web の `max-w-3xl`）。 */
+private val CHAT_MAX_WIDTH = 768.dp
 
 /** 組み立てのあいだに読み書きする、最後に出した行の数（状態にすると、書いたときに組み立て直す）。 */
 private class Seen {

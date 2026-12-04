@@ -45,6 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import gasho.core.designsystem.isDesktop
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImagePainter
@@ -87,9 +89,15 @@ data class MediaSource(
 
 val LocalMediaSource = staticCompositionLocalOf<MediaSource?> { null }
 
-/** 画像の置き場の高さ: 1 つだけなら大きい置き場（`h-60`）、いくつもなら 2 列の升（`h-32`）。来る前と後で同じ高さにし、会話を動かさない。 */
-private val SLOT = 240.dp
-private val CELL = 128.dp
+/**
+ * 画像の置き場の高さ: 1 つだけなら大きい置き場（`h-60 md:h-80`）、いくつもなら 2 列（幅の広い形では 3 列）の升（`h-32 md:h-40`）。
+ * 来る前と後で同じ高さにし、会話を動かさない。
+ */
+@Composable
+private fun slotHeight(): Dp = if (isDesktop()) 320.dp else 240.dp
+
+@Composable
+private fun cellHeight(): Dp = if (isDesktop()) 160.dp else 128.dp
 
 /** 縦横の比を保ち、置き場に入るまで縮める。元の大きさ（画像の 1 px を 1dp）より大きくはしない（Web の `max-h-full max-w-full`）。 */
 private class FitNoLarger(private val density: Float) : ContentScale {
@@ -137,11 +145,13 @@ internal fun SentFilesView(sent: SentFiles, error: String?) {
             if (images.size == 1) {
                 Picture(images[0], source, cell = false) { open(images[0]) }
             } else if (images.size > 1) {
+                // `grid-cols-2 md:grid-cols-3`
+                val columns = if (isDesktop()) 3 else 2
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (pair in images.chunked(2)) {
+                    for (row in images.chunked(columns)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (f in pair) Box(Modifier.weight(1f)) { Picture(f, source, cell = true) { open(f) } }
-                            if (pair.size == 1) Box(Modifier.weight(1f))
+                            for (f in row) Box(Modifier.weight(1f)) { Picture(f, source, cell = true) { open(f) } }
+                            repeat(columns - row.size) { Box(Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -186,7 +196,7 @@ private fun Unavailable(file: SentFile, cell: Boolean) {
     val box = Modifier.fillMaxWidth().cssBorder(colors.border.copy(alpha = colors.border.alpha * 0.6f), shape).padding(horizontal = 12.dp, vertical = 8.dp)
     if (cell) {
         Column(
-            Modifier.height(CELL).clip(shape).background(GashoTheme.tailwind.white.copy(alpha = 0.03f)).then(box),
+            Modifier.height(cellHeight()).clip(shape).background(GashoTheme.tailwind.white.copy(alpha = 0.03f)).then(box),
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -216,7 +226,7 @@ private fun Picture(file: SentFile, source: MediaSource, cell: Boolean, onOpen: 
     Box(
         Modifier
             .fillMaxWidth()
-            .height(if (cell) CELL else SLOT)
+            .height(if (cell) cellHeight() else slotHeight())
             .then(if (cell) Modifier.clip(shape).background(GashoTheme.tailwind.white.copy(alpha = 0.03f)) else Modifier)
             .tappable(onClick = onOpen),
         contentAlignment = if (cell) Alignment.Center else Alignment.CenterStart,

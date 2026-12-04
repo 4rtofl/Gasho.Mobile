@@ -36,6 +36,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gasho.core.client.SentResult
+import gasho.core.designsystem.pageContent
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
@@ -99,7 +100,7 @@ private const val COPIED_MS = 2000L
 @Composable
 fun SettingsScreen(ui: SettingsUiState, actions: SettingsActions, sample: @Composable (entries: List<TranscriptEntry>, textSize: Int) -> Unit) {
     val colors = GashoTheme.colors
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.s4), verticalArrangement = Arrangement.spacedBy(Space.s6)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).pageContent(768.dp), verticalArrangement = Arrangement.spacedBy(Space.s6)) {
         Column {
             Text("設定", Modifier.semantics { heading() }, style = GashoTheme.type.xl.semibold.tight)
             Text("この端末で使う設定です。スマホと PC で別々に決められます。", style = GashoTheme.type.sm, color = colors.mutedForeground)

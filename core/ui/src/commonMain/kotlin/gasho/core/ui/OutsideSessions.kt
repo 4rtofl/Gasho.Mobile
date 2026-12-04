@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import gasho.core.designsystem.isDesktop
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
@@ -84,7 +85,8 @@ fun OutsideSessions(
                 val px = 1.dp.toPx()
                 drawRect(colors.border, Offset(0f, size.height - px), Size(size.width, px))
             }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            // `px-3 md:px-4`
+            .padding(horizontal = if (isDesktop()) 16.dp else 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

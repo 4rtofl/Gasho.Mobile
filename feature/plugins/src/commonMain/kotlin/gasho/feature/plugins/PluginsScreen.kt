@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import gasho.core.client.SentResult
+import gasho.core.designsystem.pageContent
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Space
 import gasho.core.designsystem.component.Section
@@ -91,7 +92,7 @@ fun PluginsScreen(ui: PluginsUiState, actions: PluginsActions) {
     }
     val catalog = ui.catalog
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.s4), verticalArrangement = Arrangement.spacedBy(Space.s6)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).pageContent(768.dp), verticalArrangement = Arrangement.spacedBy(Space.s6)) {
         HeaderRow(gap = Space.s3, left = {
             Column {
                 Text("プラグイン", Modifier.semantics { heading() }, style = GashoTheme.type.xl.semibold.tight)

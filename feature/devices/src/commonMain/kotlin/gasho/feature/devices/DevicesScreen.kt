@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import gasho.core.client.HubApi
 import gasho.core.client.SentResult
 import gasho.core.client.apiErrorText
+import gasho.core.designsystem.pageContent
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Radius
 import gasho.core.designsystem.Space
@@ -192,7 +193,7 @@ fun DevicesScreen(ui: DevicesUiState, actions: DevicesActions, openUpdates: Bool
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(scroll).padding(Space.s4),
+        Modifier.fillMaxSize().verticalScroll(scroll).pageContent(1024.dp),
         verticalArrangement = Arrangement.spacedBy(Space.s6),
     ) {
         WrapBetween(gapX = Space.s3, gapY = Space.s3, align = WrapAlign.Bottom, first = {

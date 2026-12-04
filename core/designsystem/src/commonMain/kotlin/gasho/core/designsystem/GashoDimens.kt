@@ -1,5 +1,9 @@
 package gasho.core.designsystem
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -75,3 +79,11 @@ fun Modifier.bleedX(amount: Dp): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minWidth = if (constraints.hasBoundedWidth) wide else constraints.minWidth, maxWidth = wide))
     layout((placeable.width - 2 * px).coerceAtLeast(0), placeable.height) { placeable.place(-px, 0) }
 }
+
+/**
+ * 画面の本文（Web の `mx-auto max-w-* p-4 md:p-6`）。余白を含めて [maxWidth] まで広げて真ん中に寄せ、まわりを 16dp（幅の広い形では
+ * 24dp）空ける。スクロールする所の内側に付ける（スクロールは、寄せた外でもできる）。
+ */
+@Composable
+fun Modifier.pageContent(maxWidth: Dp): Modifier =
+    wrapContentWidth().widthIn(max = maxWidth).fillMaxWidth().padding(if (isDesktop()) Space.s6 else Space.s4)

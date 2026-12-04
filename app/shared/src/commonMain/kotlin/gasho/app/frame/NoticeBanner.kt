@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import gasho.core.designsystem.isDesktop
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.Space
 import gasho.core.designsystem.component.IconButton
@@ -36,7 +37,8 @@ internal fun NoticeBanner(text: String, onClose: () -> Unit, modifier: Modifier 
                 val y = size.height - 0.5.dp.toPx()
                 drawLine(amber.copy(alpha = 0.3f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
             }
-            .padding(start = Space.s3, end = Space.s3, top = Space.s2, bottom = Space.s2 + 1.dp),
+            // `px-3 md:px-4`
+            .padding(horizontal = if (isDesktop()) Space.s4 else Space.s3).padding(top = Space.s2, bottom = Space.s2 + 1.dp),
         horizontalArrangement = Arrangement.spacedBy(Space.s3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
