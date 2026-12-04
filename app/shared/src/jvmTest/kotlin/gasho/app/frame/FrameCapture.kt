@@ -56,6 +56,7 @@ internal fun captureFrame(
     prepare: (AppGraph) -> Unit = {},
     hub: FakeHub = FakeHub(),
     answer: ((SessionCommand) -> CommandResult?)? = null,
+    reduceMotion: Boolean = true,
     before: ComposeUiTest.() -> Unit = {},
 ) {
     val stopped = object : Clock {
@@ -66,7 +67,7 @@ internal fun captureFrame(
         val unconfined = CoroutineScope(Dispatchers.Unconfined)
         val graph = testGraph(unconfined, hub, start = start, settings = settings, store = AppStore(registered, hub, unconfined))
         prepare(graph)
-        capturePhoneScreen(name, before) {
+        capturePhoneScreen(name, before, reduceMotion) {
             CompositionLocalProvider(LocalClock provides stopped, LocalTimeZone provides ShotZone) { AppFrame(graph, state) }
         }
         return
@@ -84,7 +85,7 @@ internal fun captureFrame(
         before()
     }
     try {
-        capturePhoneScreen(name, connect) {
+        capturePhoneScreen(name, connect, reduceMotion) {
             CompositionLocalProvider(LocalClock provides stopped, LocalTimeZone provides ShotZone) { AppFrame(graph, state) }
         }
     } finally {

@@ -1,0 +1,7 @@
+# 回 13: ロゴの合掌（app/shared/screenshots/gassho_*.png）と、並べる Web の見本（.reference/web/）。
+# 動きの始め・途中・終わり。長押しの 2 枚は、アプリは震えない設定で撮り、Web の見本は震えたまま撮った。
+gassho_flight_start 65-gassho-flight-start
+gassho_flight_middle 65-gassho-flight-middle
+gassho_ready 65-gassho-ready
+gassho_holding_middle 65-gassho-holding-middle
+gassho_holding_edge 65-gassho-holding-edge

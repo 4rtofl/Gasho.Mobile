@@ -25,18 +25,19 @@ object Phone {
 
 /**
  * 画面を iPhone の大きさで描き、`screenshots/<name>.png`（モジュールの中）と比べる。メニュー・ダイアログ（`Layer`）も一緒に撮る。
- * [before] は撮る前の操作（ドロワーを開く、行を長押しする）。動きは、終わるまで進めてから撮る。
+ * [before] は撮る前の操作（ドロワーを開く、行を長押しする）。動きは、終わるまで進めてから撮る。動きの途中を撮るときは
+ * [reduceMotion] を false にし、[before] で時計を止めて進める。
  * 正しい画像は CI の Linux で描いたもの（docs/decisions.md）。字の縁の描き方の差だけを許す。
  */
 @OptIn(ExperimentalTestApi::class)
-fun capturePhoneScreen(name: String, before: ComposeUiTest.() -> Unit = {}, content: @Composable () -> Unit) {
+fun capturePhoneScreen(name: String, before: ComposeUiTest.() -> Unit = {}, reduceMotion: Boolean = true, content: @Composable () -> Unit) {
     val width = (Phone.WIDTH_DP * Phone.SCALE).toInt()
     val height = (Phone.HEIGHT_DP * Phone.SCALE).toInt()
     runDesktopComposeUiTest(width = width, height = height) {
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(Phone.SCALE)) {
-                // Web の見本は動きを止めて撮るので、動きを減らす設定で描く（波紋・揺れが止まる）。
-                GashoTheme(reduceMotion = true) {
+                // Web の見本は動きを止めて撮るので、ふだんは動きを減らす設定で描く（波紋・揺れが止まる）。
+                GashoTheme(reduceMotion = reduceMotion) {
                     LayerHost(Modifier.fillMaxSize().background(GashoTheme.colors.background)) { content() }
                 }
             }

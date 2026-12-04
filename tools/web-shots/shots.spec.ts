@@ -475,3 +475,33 @@ test.describe("追加の状態", () => {
     await shot(page, "24-session-permission-input");
   });
 });
+
+test.describe("ロゴの合掌", () => {
+  // 動きの途中を決まった時刻で撮るため、ページの時計を止めて進める（ロゴを押す間隔は、押した時刻で数えるので実時間で待つ）。
+  test("ロゴを 3 回押して長押しする", async ({ page, hub }) => {
+    await macStudio(hub);
+    await offlineServer(hub);
+    await page.clock.install();
+    await page.goto("/");
+    await page.waitForTimeout(800);
+    await openDrawer(page);
+    const logo = page.getByRole("dialog", { name: "サイドバー" }).getByText("Gasho", { exact: true });
+    await logo.click();
+    await page.waitForTimeout(1500);
+    await logo.click();
+    await page.waitForTimeout(1500);
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100);
+    await logo.click();
+    await shot(page, "65-gassho-flight-start");
+    await page.clock.runFor(400);
+    await shot(page, "65-gassho-flight-middle");
+    await page.clock.runFor(800);
+    await shot(page, "65-gassho-ready");
+    await page.mouse.move(196, 426);
+    await page.mouse.down();
+    await page.clock.runFor(2500);
+    await shot(page, "65-gassho-holding-middle");
+    await page.clock.runFor(2600);
+    await shot(page, "65-gassho-holding-edge");
+  });
+});
