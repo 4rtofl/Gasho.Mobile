@@ -4,11 +4,13 @@ import com.russhwolf.settings.Settings
 import gasho.core.client.KtorHubTransport
 import gasho.core.client.RegistrationStore
 import gasho.core.client.gashoHttpClient
+import gasho.core.state.AppBuild
 import gasho.core.state.AppStore
 import gasho.core.state.composer.Composer
 import gasho.core.state.files.FileDrafts
 import gasho.core.state.prefs.BackgroundListPrefs
 import gasho.core.state.prefs.ChatTextPrefs
+import gasho.core.state.prefs.SettingsSectionPrefs
 import gasho.core.state.prefs.DevicePrefs
 import gasho.core.state.prefs.HomeTilePrefs
 import gasho.core.state.prefs.OutsideDismissedPrefs
@@ -32,6 +34,8 @@ class AppGraph(
     prefs: DevicePrefs,
     /** この端末の登録。Claude が送った画像を Gasho サーバーから読むときに、Cookie を付ける（テストでは null）。 */
     val registrations: RegistrationStore? = null,
+    /** 動いているアプリの端末と版（設定の画面の版の欄）。 */
+    val build: AppBuild,
 ) {
     /** ドロワーの worktree の一覧のために端末に置く値。 */
     val worktreeList = WorktreeListPrefs(prefs)
@@ -41,6 +45,9 @@ class AppGraph(
 
     /** 会話の文字の大きさ。 */
     val chatText = ChatTextPrefs(prefs)
+
+    /** 設定の画面で開いている欄。 */
+    val settingsSections = SettingsSectionPrefs(prefs)
 
     /** 「Gasho の外で…」の帯を閉じた会話。 */
     val outsideDismissed = OutsideDismissedPrefs(prefs)
@@ -71,14 +78,14 @@ class AppGraph(
 }
 
 /**
- * アプリの部品を作って動かし始める。登録は [registrations] に、端末の設定は [settings] に置く。
+ * アプリの部品を作って動かし始める。登録は [registrations] に、端末の設定は [settings] に置く。[build] は動いているアプリの端末と版。
  * [network] があれば、ネットワークが戻ったときにすぐつなぎ直す。
  */
-fun startApp(registrations: RegistrationStore, settings: Settings, network: NetworkWatcher? = null): AppGraph {
+fun startApp(registrations: RegistrationStore, settings: Settings, build: AppBuild, network: NetworkWatcher? = null): AppGraph {
     // 画面の thread で動かす（`AppStore` は 1 本の thread で動かす）。届いた JSON は裏の thread で読む。
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val store = AppStore(registrations, KtorHubTransport(gashoHttpClient()), scope, decodeContext = Dispatchers.Default)
-    val graph = AppGraph(store, Navigator(), DevicePrefs(settings), registrations)
+    val graph = AppGraph(store, Navigator(), DevicePrefs(settings), registrations, build)
     store.start()
     network?.start { store.retryNow() }
     return graph

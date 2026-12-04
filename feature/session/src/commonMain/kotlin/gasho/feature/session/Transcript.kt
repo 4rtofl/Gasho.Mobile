@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,8 +64,10 @@ import gasho.core.designsystem.icon.Lucide
 import gasho.core.designsystem.markdown.LocalChatScale
 import gasho.core.designsystem.markdown.scaled
 import gasho.core.designsystem.ring
+import gasho.core.protocol.TranscriptEntry
 import gasho.core.state.TranscriptState
 import gasho.core.state.composer.PendingMessage
+import gasho.core.state.prefs.CHAT_TEXT_DEFAULT
 import kotlinx.coroutines.launch
 
 // Web の `components/transcript.tsx` の `Transcript` の写し（Gasho.Web de26cba）。
@@ -290,4 +293,19 @@ private fun DrawScope.drawFooterShade(background: Color) {
         (i.toFloat() / steps) to background.copy(alpha = alpha)
     }
     drawRect(Brush.verticalGradient(*stops, startY = -above, endY = size.height), topLeft = Offset(0f, -above), size = Size(size.width, height))
+}
+
+/**
+ * 会話の見本（Web の `TranscriptSample`）: [entries] を、会話の文字の大きさ [textSize] で、セッションの画面と同じ行にして並べる。
+ * 設定の画面が、文字の大きさを選ぶときに出す。
+ */
+@Composable
+fun TranscriptSample(entries: List<TranscriptEntry>, textSize: Int) {
+    val results = remember(entries) { ToolResults(entries) }
+    val items = remember(entries, results) { transcriptItems(entries, 0, results::called) }
+    CompositionLocalProvider(LocalChatScale provides textSize / CHAT_TEXT_DEFAULT.toFloat(), LocalToolResults provides results) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            for (item in items) key(item.key) { TranscriptRow(item) }
+        }
+    }
 }

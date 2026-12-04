@@ -1,9 +1,11 @@
 package gasho.app
 
-import com.russhwolf.settings.NSUserDefaultsSettings
-import platform.Foundation.NSUserDefaults
 import androidx.compose.ui.window.ComposeUIViewController
+import com.russhwolf.settings.NSUserDefaultsSettings
 import gasho.core.client.KeychainRegistrationStore
+import gasho.core.state.AppBuild
+import platform.Foundation.NSBundle
+import platform.Foundation.NSUserDefaults
 import platform.Network.nw_path_get_status
 import platform.Network.nw_path_monitor_create
 import platform.Network.nw_path_monitor_set_queue
@@ -16,7 +18,8 @@ import platform.darwin.dispatch_get_main_queue
 
 /** iOS のアプリの部品。登録は Keychain に、端末の設定は NSUserDefaults に置く。 */
 private val graph: AppGraph by lazy {
-    startApp(KeychainRegistrationStore(), NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults), IosNetworkWatcher())
+    val version = NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String
+    startApp(KeychainRegistrationStore(), NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults), AppBuild("iOS", version ?: "不明"), IosNetworkWatcher())
 }
 
 /** iOS のアプリ（app/ios の Swift）が出す画面。 */

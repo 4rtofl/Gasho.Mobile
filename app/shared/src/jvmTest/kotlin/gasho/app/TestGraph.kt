@@ -2,6 +2,7 @@ package gasho.app
 
 import com.russhwolf.settings.MapSettings
 import gasho.core.client.MemoryRegistrationStore
+import gasho.core.state.AppBuild
 import gasho.core.state.AppStore
 import gasho.core.state.prefs.DevicePrefs
 import gasho.core.state.route.Navigator
@@ -16,4 +17,4 @@ internal fun testGraph(
     start: Route = Route.Home,
     settings: MapSettings = MapSettings(),
     store: AppStore = AppStore(MemoryRegistrationStore(), hub, scope),
-): AppGraph = AppGraph(store, Navigator(start), DevicePrefs(settings))
+): AppGraph = AppGraph(store, Navigator(start), DevicePrefs(settings), build = AppBuild("iOS", "0.1.0"))

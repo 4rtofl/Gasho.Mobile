@@ -112,6 +112,15 @@ object Lucide {
         }
     }
 
+    /** `circle-alert` */
+    val CircleAlert: ImageVector by lazy {
+        lucide("CircleAlert") {
+            path("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z")
+            path("M12 8v4")
+            path("M12 16h.01")
+        }
+    }
+
     /** `circle-arrow-up` */
     val CircleArrowUp: ImageVector by lazy {
         lucide("CircleArrowUp") {
@@ -592,6 +601,17 @@ object Lucide {
         }
     }
 
+    /** `palette` */
+    val Palette: ImageVector by lazy {
+        lucide("Palette") {
+            path("M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z")
+            path("M13 6.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0z", filled = true)
+            path("M17 10.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0z", filled = true)
+            path("M6 12.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0z", filled = true)
+            path("M8 7.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0z", filled = true)
+        }
+    }
+
     /** `panel-left` */
     val PanelLeft: ImageVector by lazy {
         lucide("PanelLeft") {
@@ -738,6 +758,16 @@ object Lucide {
         }
     }
 
+    /** `settings-2` */
+    val Settings2: ImageVector by lazy {
+        lucide("Settings2") {
+            path("M14 17H5")
+            path("M19 7h-9")
+            path("M14 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z")
+            path("M4 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z")
+        }
+    }
+
     /** `shield-check` */
     val ShieldCheck: ImageVector by lazy {
         lucide("ShieldCheck") {
@@ -806,6 +836,15 @@ object Lucide {
             path("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3")
             path("M12 9v4")
             path("M12 17h.01")
+        }
+    }
+
+    /** `type` */
+    val Type: ImageVector by lazy {
+        lucide("Type") {
+            path("M12 4v16")
+            path("M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2")
+            path("M9 20h6")
         }
     }
 

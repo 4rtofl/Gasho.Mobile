@@ -1,18 +1,33 @@
 package gasho.app
 
-import com.russhwolf.settings.SharedPreferencesSettings
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import com.russhwolf.settings.SharedPreferencesSettings
 import gasho.core.client.KeystoreRegistrationStore
+import gasho.core.state.AppBuild
 
 /** Android のアプリの部品。登録は Android Keystore の鍵で暗号化して置き、端末の設定は SharedPreferences に置く。 */
 fun androidAppGraph(context: Context): AppGraph {
     val app = context.applicationContext
     val settings = SharedPreferencesSettings(app.getSharedPreferences("gasho", Context.MODE_PRIVATE))
-    return startApp(KeystoreRegistrationStore(app), settings, AndroidNetworkWatcher(app))
+    return startApp(KeystoreRegistrationStore(app), settings, AppBuild("Android", versionName(app)), AndroidNetworkWatcher(app))
+}
+
+/** アプリの版（`app/android` の `versionName`）。 */
+private fun versionName(context: Context): String {
+    val pm = context.packageManager
+    val info = if (Build.VERSION.SDK_INT >= 33) {
+        pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+    } else {
+        @Suppress("DEPRECATION")
+        pm.getPackageInfo(context.packageName, 0)
+    }
+    return info.versionName ?: "不明"
 }
 
 /**
