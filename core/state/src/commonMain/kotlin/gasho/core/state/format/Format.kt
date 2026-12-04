@@ -139,7 +139,7 @@ private const val HEX = "0123456789ABCDEF"
  * JavaScript の `encodeURIComponent`。英数字と `-_.!~*'()` のほかを、UTF-8 のバイトごとに `%XX` にする。
  * 対になっていないサロゲートは、JavaScript は URIError を投げるが、ここでは U+FFFD にして書く。
  */
-private fun encodeUriComponent(text: String): String = buildString {
+fun encodeUriComponent(text: String): String = buildString {
     for (b in wellFormed(text).encodeToByteArray()) {
         val c = b.toInt() and 0xFF
         val ch = c.toChar()

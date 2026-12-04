@@ -4,10 +4,10 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 // Web の TypeScript と同じ文字にするための、JavaScript の数の決まり（`Math.round`・`toFixed`・`Intl.NumberFormat("ja-JP")`）。
-// このパッケージの中だけで使う。
+// `jsRound`・`jsToFixed` は、Web の数の書き方を写す機能のモジュールも使う。ほかはこのパッケージの中だけで使う。
 
 /** JavaScript の `Math.round`。ちょうど真ん中は大きい方へ丸める（`-2.5` は `-2`）。`kotlin.math.round` は偶数へ丸めるので使わない。 */
-internal fun jsRound(x: Double): Double {
+fun jsRound(x: Double): Double {
     if (x.isNaN() || x.isInfinite()) return x
     val f = floor(x)
     return if (x - f >= 0.5) f + 1 else f
@@ -17,7 +17,7 @@ internal fun jsRound(x: Double): Double {
  * JavaScript の `x.toFixed(digits)`（[digits] は 0〜3）。double の値そのもの（1.005 は 1.00499…）を丸め、ちょうど真ん中なら
  * 0 から遠い方へ丸める。10^21 以上は JavaScript の `String(x)`（`1e+21`）、負の数は 0 になっても `-` を付ける（`-0.00`）。
  */
-internal fun jsToFixed(x: Double, digits: Int): String {
+fun jsToFixed(x: Double, digits: Int): String {
     require(digits in 0..3) { "digits は 0〜3: $digits" }
     if (x.isNaN()) return "NaN"
     if (x.isInfinite()) return if (x > 0) "Infinity" else "-Infinity"
