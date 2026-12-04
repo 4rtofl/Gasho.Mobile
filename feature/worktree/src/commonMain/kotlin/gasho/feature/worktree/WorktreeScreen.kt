@@ -1,7 +1,9 @@
 package gasho.feature.worktree
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -65,11 +67,11 @@ class WorktreeActions(
 )
 
 @Composable
-fun WorktreeScreen(ui: WorktreeUiState, actions: WorktreeActions) {
+fun WorktreeScreen(ui: WorktreeUiState, actions: WorktreeActions, view: (@Composable () -> Unit)? = null) {
     when (ui) {
         is WorktreeUiState.NotFound -> NotFound(ui, actions.onHome)
         is WorktreeUiState.Redirect -> LaunchedEffect(ui.sessionId) { actions.onOpenSession(ui.sessionId, true) }
-        is WorktreeUiState.Shown -> Shown(ui, actions)
+        is WorktreeUiState.Shown -> Shown(ui, actions, view)
     }
 }
 
@@ -89,12 +91,10 @@ private fun NotFound(ui: WorktreeUiState.NotFound, onHome: () -> Unit) {
 }
 
 @Composable
-private fun Shown(ui: WorktreeUiState.Shown, actions: WorktreeActions) {
+private fun Shown(ui: WorktreeUiState.Shown, actions: WorktreeActions, view: (@Composable () -> Unit)?) {
     val worktree = ui.worktree
     val machine = worktree.machine
     val launch = rememberWorktreeLaunch(worktree.id)
-    val muted = GashoTheme.colors.mutedForeground
-    val type = GashoTheme.type
     Column(Modifier.fillMaxSize()) {
         OutsideSessions(
             worktree = worktree,
@@ -125,46 +125,60 @@ private fun Shown(ui: WorktreeUiState.Shown, actions: WorktreeActions) {
             onRemove = actions.onRemove,
             onNotice = actions.onNotice,
         )
-        // `mx-auto w-full max-w-3xl space-y-4 p-6 text-sm text-muted-foreground`
-        Column(
-            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            // `space-y-4` の余白はボタンの下に付き、ボタンの行はその余白までの高さになるので、題はボタンの 16px 下に来る。
-            BackLink(actions.onHome)
-            Column {
-                Text(
-                    worktreeTitle(worktree),
-                    Modifier.semantics { heading() },
-                    style = type.lg.semibold.copy(letterSpacing = (-0.025).em),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    buildString {
-                        if (worktree.name != null) append(worktreeOrigin(worktree)).append(" · ")
-                        append(machine.name).append(" · ").append(worktree.path)
-                    },
-                    style = type.xs,
-                    color = muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+        // プラグインの画面は、タブの下の本文の代わりに出す（`min-h-0 flex-1 overflow-y-auto`）。
+        if (view != null) {
+            Box(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) { view() }
+        } else {
+            WorktreeBody(ui, actions)
+        }
+    }
+}
+
+/** セッションの無い worktree の本文（`mx-auto w-full max-w-3xl space-y-4 p-6 text-sm text-muted-foreground`）。 */
+@Composable
+private fun ColumnScope.WorktreeBody(ui: WorktreeUiState.Shown, actions: WorktreeActions) {
+    val worktree = ui.worktree
+    val machine = worktree.machine
+    val muted = GashoTheme.colors.mutedForeground
+    val type = GashoTheme.type
+    Column(
+        Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        // `space-y-4` の余白はボタンの下に付き、ボタンの行はその余白までの高さになるので、題はボタンの 16px 下に来る。
+        BackLink(actions.onHome)
+        Column {
             Text(
-                "この worktree にセッションはありません。タブの右の「＋」で新しいセッションを起動するか、左の履歴から過去の会話を開き直せます。",
+                worktreeTitle(worktree),
+                Modifier.semantics { heading() },
+                style = type.lg.semibold.copy(letterSpacing = (-0.025).em),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                buildString {
+                    if (worktree.name != null) append(worktreeOrigin(worktree)).append(" · ")
+                    append(machine.name).append(" · ").append(worktree.path)
+                },
+                style = type.xs,
+                color = muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            "この worktree にセッションはありません。タブの右の「＋」で新しいセッションを起動するか、左の履歴から過去の会話を開き直せます。",
+            style = type.sm,
+            color = muted,
+        )
+        if (worktree.registered) {
+            Text(
+                "登録したリポジトリ${worktree.repo?.let { "（$it）" }.orEmpty()}の worktree なので、git の一覧にあるあいだはサイドバーに出ます。",
                 style = type.sm,
                 color = muted,
             )
-            if (worktree.registered) {
-                Text(
-                    "登録したリポジトリ${worktree.repo?.let { "（$it）" }.orEmpty()}の worktree なので、git の一覧にあるあいだはサイドバーに出ます。",
-                    style = type.sm,
-                    color = muted,
-                )
-            } else {
-                Button("サイドバーから外す", onClick = actions.onForget, kind = ButtonKind.Secondary)
-            }
+        } else {
+            Button("サイドバーから外す", onClick = actions.onForget, kind = ButtonKind.Secondary)
         }
     }
 }

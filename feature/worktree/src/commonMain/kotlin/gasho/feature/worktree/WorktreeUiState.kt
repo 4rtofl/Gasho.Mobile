@@ -33,7 +33,8 @@ sealed interface WorktreeUiState {
 
 /**
  * working server [machine] のフォルダー [path] の worktree の画面。セッションの無い worktree は、この端末が覚えたもの
- * （[remembered]）も探す。セッションがあれば、最後に開いたもの（[lastOpened]）か最後に使ったものを開く。
+ * （[remembered]）も探す。セッションがあれば、最後に開いたもの（[lastOpened]）か最後に使ったものを開く。プラグインの画面
+ * （[view]）を出すときは、セッションを開かない。
  */
 fun worktreeUiState(
     state: AppState,
@@ -42,10 +43,11 @@ fun worktreeUiState(
     remembered: List<RememberedWorktree>,
     dismissed: List<DismissedOutside>,
     lastOpened: Map<String, String>,
+    view: Boolean = false,
 ): WorktreeUiState {
     val w = worktreesByLastUse(state.machines, remembered).firstOrNull { it.id == worktreeKey(machine, path) }
         ?: return WorktreeUiState.NotFound(loading = !state.synced)
-    sessionToOpen(w, lastOpened)?.let { return WorktreeUiState.Redirect(it.sessionId) }
+    if (!view) sessionToOpen(w, lastOpened)?.let { return WorktreeUiState.Redirect(it.sessionId) }
     return WorktreeUiState.Shown(
         worktree = w,
         connected = state.connected,

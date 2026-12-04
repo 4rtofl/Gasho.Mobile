@@ -17,6 +17,8 @@ import gasho.core.protocol.PluginSettingSpec
 import gasho.core.protocol.PluginWebFiles
 import gasho.core.state.AppState
 import gasho.core.state.route.Route
+import gasho.core.state.route.SessionPanel
+import gasho.core.state.route.WorktreeView
 import gasho.core.state.worktree.PLUGIN_API
 import gasho.core.testing.SampleWorld
 import kotlin.test.Test
@@ -51,6 +53,30 @@ class PluginsScreenshotTest {
 
     @Test
     fun すべて更新() = plugins("plugins_update_all", installed()) { onNodeWithText("すべて更新（1）").performClick() }
+
+    /** プラグインのページ。アプリはプラグインを動かさないので、ブラウザーで開くボタンを出す。 */
+    @Test
+    fun プラグインのページ() = captureFrame("plugin_page", installed(), start = Route.PluginPage("github", "issues"))
+
+    /** 入っていないプラグインのページ（Web の `unavailable`）。 */
+    @Test
+    fun 入っていないプラグインのページ() = captureFrame("plugin_page_missing", SampleWorld.appState(NOW), start = Route.PluginPage("github", "issues"))
+
+    /** セッションのプラグインのパネル。見出しを上のバーに出す。 */
+    @Test
+    fun プラグインのパネル() = captureFrame(
+        "plugin_panel",
+        installed(),
+        start = Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.BUSY, SessionPanel.Plugin("github", "pr")),
+    )
+
+    /** worktree の画面のプラグインの画面。タブの下の本文の代わりに出す。 */
+    @Test
+    fun worktree_のプラグインの画面() = captureFrame(
+        "plugin_worktree_view",
+        installed(),
+        start = Route.Worktree(SampleWorld.MAC_STUDIO, SampleWorld.REPO, WorktreeView("github", "issues")),
+    )
 }
 
 private fun plugins(name: String, state: AppState, before: ComposeUiTest.() -> Unit = {}) =

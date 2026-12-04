@@ -36,7 +36,6 @@ import gasho.core.state.AppState
 import gasho.core.state.files.isDirty
 import gasho.core.state.prefs.CHAT_TEXT_DEFAULT
 import gasho.core.state.route.Route
-import gasho.core.state.route.SessionPanel
 import gasho.core.state.worktree.LaunchInitial
 import gasho.core.state.worktree.SessionAction
 import gasho.core.state.worktree.SessionActionRequest
@@ -189,19 +188,13 @@ internal fun AppFrame(graph: AppGraph, state: AppState, leaveApp: (() -> Unit)? 
                         is Route.Devices -> Devices(graph, state, route)
                         is Route.Settings -> Settings(graph, state)
                         Route.Plugins -> Plugins(graph, state)
-                        // パネルは、セッションの画面の代わりに出す。プラグインのパネルは、回 12 で作る（docs/screens.md）。
+                        is Route.PluginPage -> PluginPage(graph, state, route)
+                        // パネルは、セッションの画面の代わりに出す。
                         is Route.Session -> when (val panel = route.panel) {
                             null -> Session(graph, state, route, onAction = { sessionAction = it }, onAskTrust = { launchFor = it })
-                            is SessionPanel.Plugin -> PendingScreen(route, state)
                             else -> Panel(graph, state, route, panel)
                         }
-                        // プラグインの画面は、回 12 で作る（docs/screens.md）。
-                        is Route.Worktree -> if (route.view == null) {
-                            Worktree(graph, state, route, onAction = { sessionAction = it }, onAskTrust = { launchFor = it })
-                        } else {
-                            PendingScreen(route, state)
-                        }
-                        else -> PendingScreen(route, state)
+                        is Route.Worktree -> Worktree(graph, state, route, onAction = { sessionAction = it }, onAskTrust = { launchFor = it })
                     }
                 }
             }
@@ -367,7 +360,6 @@ private fun WorktreeActionDialog(graph: AppGraph, action: WorktreeAction, onClos
 /** 上のバーの真ん中: パネルならその見出し、Gasho が出すセッションならその名前、ほかはロゴ（Web の `<header>`）。 */
 private fun topBarTitle(state: AppState, route: Route): TopBarTitle {
     if (route !is Route.Session) return TopBarTitle.Brand
-    if (route.panel is SessionPanel.Plugin) return TopBarTitle.Brand
     if (route.panel != null) return TopBarTitle.Panel
     val machine = state.machines.firstOrNull { it.id == route.machine }
     val session = machine?.sessions?.firstOrNull { it.sessionId == route.sessionId }
@@ -401,23 +393,4 @@ private fun Home(graph: AppGraph, state: AppState) {
         },
         launchPanel = { onClose -> LaunchPanel(state.machines, state.server?.defaultAgent, launch, onClose) },
     )
-}
-
-/** まだ作っていない画面は、その回まで画面の名前だけを出す（docs/screens.md の回 2）。 */
-@Composable
-private fun PendingScreen(route: Route, state: AppState) {
-    val name = when (route) {
-        Route.Home -> "ホーム"
-        is Route.Devices -> "端末"
-        Route.Plugins -> "プラグイン"
-        is Route.Settings -> "設定"
-        is Route.PluginPage -> "プラグインのページ"
-        is Route.Session -> state.machines.firstOrNull { it.id == route.machine }
-            ?.sessions?.firstOrNull { it.sessionId == route.sessionId }
-            ?.let(::sessionLabel) ?: "セッション"
-        is Route.Worktree -> "worktree"
-    }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(name, style = GashoTheme.type.sm, color = GashoTheme.colors.mutedForeground, modifier = Modifier.windowInsetsPadding(WindowInsets(Space.s4)))
-    }
 }

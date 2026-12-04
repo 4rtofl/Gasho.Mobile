@@ -54,7 +54,7 @@ internal sealed interface TopBarTitle {
      */
     data class Session(val label: String, val status: SessionStatus?, val hibernation: Hibernation?) : TopBarTitle
 
-    /** パネル（ファイル・ブランチのグラフ）の見出し。パネルが [LocalPanelBar] に置いたものを出す。 */
+    /** パネル（ファイル・ブランチのグラフ・プラグイン）の見出し。パネルが [LocalPanelBar] に置いたものを出す。 */
     data object Panel : TopBarTitle
 }
 

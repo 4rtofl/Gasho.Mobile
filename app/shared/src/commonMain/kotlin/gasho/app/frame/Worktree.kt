@@ -19,7 +19,8 @@ import gasho.feature.worktree.worktreeUiState
 
 /**
  * worktree の画面（Web の `views/worktree.tsx` の `WorktreeView`）。セッションが入ったら、その画面を履歴に残さずにセッションを開く。
- * 「サイドバーから外す」は、この端末が覚えている worktree を忘れて、ホームへ戻る（履歴に残さない）。
+ * 「サイドバーから外す」は、この端末が覚えている worktree を忘れて、ホームへ戻る（履歴に残さない）。プラグインの画面
+ * （`route.view`）は、タブの下の本文の代わりに出す。
  */
 @Composable
 internal fun Worktree(
@@ -35,9 +36,11 @@ internal fun Worktree(
     val saved by graph.worktreeList.saved.collectAsState()
     val dismissed by graph.outsideDismissed.list.collectAsState()
     val lastOpened by graph.lastOpened.collectAsState()
-    val ui = remember(state, machine, route.path, saved.remembered, dismissed, lastOpened) {
-        worktreeUiState(state, machine, route.path, saved.remembered, dismissed, lastOpened)
+    val view = route.view
+    val ui = remember(state, machine, route.path, saved.remembered, dismissed, lastOpened, view != null) {
+        worktreeUiState(state, machine, route.path, saved.remembered, dismissed, lastOpened, view = view != null)
     }
+    val openWeb = rememberOpenWeb(graph)
     WorktreeScreen(
         ui = ui,
         actions = WorktreeActions(
@@ -59,5 +62,6 @@ internal fun Worktree(
                 navigator.go(Route.Home, replace = true)
             },
         ),
+        view = view?.let { v -> { PluginView(graph, state, v.plugin, onOpenWeb = { openWeb(route) }) } },
     )
 }

@@ -44,7 +44,7 @@ internal fun Panel(graph: AppGraph, state: AppState, route: Route.Session, panel
             key(path) { Folder(graph, state, route, path, close) }
         }
         is SessionPanel.File -> key(panel.path) { File(graph, state, route, panel.path, close) }
-        is SessionPanel.Plugin -> Unit
+        is SessionPanel.Plugin -> PluginPanel(graph, state, route, panel)
     }
 }
 
