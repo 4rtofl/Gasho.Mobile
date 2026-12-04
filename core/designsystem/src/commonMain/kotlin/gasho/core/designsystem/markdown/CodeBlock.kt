@@ -112,7 +112,8 @@ fun CodeBlock(language: String, code: String, modifier: Modifier = Modifier) {
             BasicText(
                 code,
                 Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 14.dp),
-                style = TextStyle(fontFamily = mono, fontSize = 12.5.sp * scale, lineHeight = 12.5.sp * scale * 1.7f, color = tw.neutral200),
+                // CSS と同じく、行の高さの余りを、1 行目の上と最後の行の下にも付ける（GashoTheme.type の字の型）。
+                style = GashoTheme.type.xs.copy(fontFamily = mono, fontSize = 12.5.sp * scale, lineHeight = 12.5.sp * scale * 1.7f, color = tw.neutral200),
                 softWrap = false,
             )
         }

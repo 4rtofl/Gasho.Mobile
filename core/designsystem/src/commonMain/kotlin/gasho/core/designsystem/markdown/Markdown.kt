@@ -52,6 +52,10 @@ import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.medium
 import gasho.core.designsystem.semibold
 import kotlin.math.max
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import kotlin.math.floor
 
 /**
  * 会話の文字の大きさの割合（設定の画面で選んだ大きさ ÷ 14。Web の `--chat-scale`）。会話の中の文字だけを大きくし、絵と間隔は
@@ -114,7 +118,8 @@ private fun margins(b: MdBlock, where: Where): Pair<Dp, Dp> = when (b) {
         3 -> 16.dp to 6.dp
         else -> 12.dp to 4.dp
     }
-    is MdBlock.Code -> 12.dp to 12.dp
+    // Web の `CodeBlock` は、自分の `my-4` と Markdown が渡す `my-3` を両方持ち、CSS であとに来る `my-4` が効く。
+    is MdBlock.Code -> 16.dp to 16.dp
     is MdBlock.Quote -> 8.dp to 8.dp
     is MdBlock.Bullets -> if (where == Where.Body) 8.dp to 8.dp else 4.dp to 4.dp
     is MdBlock.Table -> 12.dp to 12.dp
@@ -178,20 +183,26 @@ private fun Bullets(b: MdBlock.Bullets, body: TextStyle, color: Color) {
         b.loose -> Where.LooseItem
         else -> Where.TightItem
     }
+    // 点の左は、中身の左から「字の ascent の 2/3（切り捨て）+ 8px」左（Chrome の `ListMarker::InlineMarginsForOutside`）。
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val disc = remember(body, density) {
+        val ascent = with(density) { measurer.measure("•", body.copy(lineHeight = TextUnit.Unspecified)).firstBaseline.toDp() }
+        floor(ascent.value * 2 / 3).dp + 8.dp
+    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         b.items.forEachIndexed { i, item ->
             Row {
                 if (b.tasks) {
                     Spacer(Modifier.width(4.dp))
-                } else {
-                    // 印は中身の左の 20dp に、右に寄せて置く（`list-style-position: outside`）。
+                } else if (b.ordered) {
+                    // 番号は中身の左の 20dp に、右に寄せて置く（`list-style-position: outside`）。
                     Box(Modifier.width(20.dp), contentAlignment = Alignment.TopEnd) {
-                        val marker = if (b.ordered) "${b.start + i}. " else "• "
-                        BasicText(
-                            marker,
-                            style = body.copy(color = if (b.ordered) GashoTheme.colors.mutedForeground else color),
-                            softWrap = false,
-                        )
+                        BasicText("${b.start + i}. ", style = body.copy(color = GashoTheme.colors.mutedForeground), softWrap = false)
+                    }
+                } else {
+                    Box(Modifier.width(20.dp)) {
+                        BasicText("•", Modifier.offset(x = 20.dp - disc), style = body.copy(color = color), softWrap = false)
                     }
                 }
                 Blocks(item.blocks, where, color, Modifier.weight(1f), checked = item.checked)
