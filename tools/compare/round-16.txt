@@ -1,0 +1,7 @@
+# 回 16: 幅 640dp 以上（Tailwind の sm:）の大きさと、端末の一覧の表。回 15 の見本（.reference/web/）と並べる。
+# 入力欄の字とボタン、Effort の下向きの印、端末の一覧の表（列の見出しで並べ替える）、入れたプラグインのカードの行。
+# サイドバーを畳んだ形（session_ipad_collapsed）は、Web に見本が無い。
+session_ipad 71-session-ipad
+session_ipad_land 71-session-ipad-land
+devices_ipad_land 74-devices-ipad-land
+plugins_ipad_land 76-plugins-ipad-land
