@@ -1,0 +1,20 @@
+# 回 12: 設定の画面とプラグインの画面（app/shared/screenshots/settings*.png・plugin*.png）と、並べる Web の見本（.reference/web/）。
+# 欄を開いた設定、入れたプラグイン、ダイアログ、プラグインのページ・パネル・worktree の画面は、Web の見本が無いので、同じ画面の見本と並べる。
+settings 62-settings
+settings_scroll_1 62-settings-scroll-1
+settings_scroll_2 62-settings-scroll-2
+settings_scroll_3 62-settings-scroll-3
+settings_chat_text 62-settings
+settings_defaults 62-settings-scroll-1
+settings_versions 62-settings-scroll-3
+plugins 63-plugins
+plugins_catalog 63-plugins-catalog
+plugins_installed 63-plugins-catalog
+plugins_installed_scroll 63-plugins-catalog
+plugins_add 63-plugins-catalog
+plugins_remove 63-plugins-catalog
+plugins_update_all 63-plugins-catalog
+plugin_page 63-plugins
+plugin_page_missing 63-plugins
+plugin_panel 63-plugins
+plugin_worktree_view 63-plugins
