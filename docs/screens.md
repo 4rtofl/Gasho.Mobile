@@ -22,7 +22,7 @@ Web の画面（4rtofl/Gasho.Web の `apps/web/src`）と同じものをアプ�
 | 10 | ファイル、ブランチのグラフ | `side-panel.tsx`、`views/files.tsx`、`views/graph.tsx`、`commit-graph.tsx` | 40・41・42 |
 | 11 | 端末 | `views/devices.tsx`、`daemon-updates.tsx`、`update-all.tsx`、`ui/data-table.tsx` | 60・61・64 |
 | 12 | 設定、プラグイン | `views/settings.tsx`、`views/plugins.tsx` | 62・63 |
-| 13 | ロゴの合掌 | `gassho.tsx`、`lib/gassho.ts` | – |
+| 13 | ロゴの合掌 | `gassho.tsx`、`lib/gassho.ts`、`lib/clap.ts` | 65（回 13 で撮った） |
 | 14 | 回 1〜13 で残したもの | 下の「14. 回 1〜13 で残したもの」 | – |
 
 **この順番にした理由**: 登録しないと、どの画面も出ない。次に枠とドロワーを作ると、画面を移れるようになる。そのあと、開いて最初に出るホーム、いちばん使うセッション、セッションを始める画面の順に作る。ホームとセッションは 1 回に収まらないので分けた。
@@ -220,7 +220,14 @@ Web の画面（4rtofl/Gasho.Web の `apps/web/src`）と同じものをアプ�
 ### 13. ロゴの合掌
 
 - 状態: ロゴを 3 回押したあと（🙏 が画面の真ん中へ動く）、長押しで手が離れていく途中、離して拍手したあと。
-- 決めたこと: Web の `components/gassho.tsx`・`lib/gassho.ts` と同じ時間と動きにする。拍手の音は Web と同じ音を端末で鳴らし、最後に端末のブラウザーで Gasho のサイトを開く。
+- 決めたこと:
+  - Web の `components/gassho.tsx`・`lib/gassho.ts`・`lib/clap.ts` と同じ時間と動きにする（Gasho.Web de26cba）。ロゴを 1 秒以上 3 秒未満の間隔で 3 回押すと、🙏 が 0.8 秒で真ん中へ動き、0.3 秒で画面を暗くする。長押しで両手が震えながら離れ、5 秒で画面の端に着く。0.5 秒より短く押して離したら手を戻すだけ。離すと拍手をして、1 秒後に開く。Web の px はアプリの dp にする。
+  - 合掌の画面は `feature/gassho` に置く。ドロワーのロゴ（`feature/sidebar` の `Brand`）は、押した時刻と 🙏 の場所を渡すだけにし、回数を数えて画面を出すのは、アプリの枠（`AppFrame`）が `GasshoState` でつなぐ。押した時刻は、Web の `e.timeStamp` と同じく、指を離した時刻（`uptimeMillis`）で数える。
+  - 拍手の音は Web と同じ録音（`assets/clap.mp3`、CC0）を、Web が鳴らすときと同じく前の無音を飛ばし大きさをそろえた WAV にして持つ（`tools/clap/clap.py`）。端末ごとの部品（Android の `MediaPlayer`、iOS の `AVAudioPlayer`、デスクトップの `Clip`）でそのまま鳴らせ、MP3 を読めないデスクトップの Java でも鳴らせるため。iOS は Web（Safari）と同じく、消音モードでは鳴らさず、ほかのアプリの音を止めない（`Ambient`）。Android はメディアの音量で鳴らす。
+  - 拍手の 1 秒後に、端末のブラウザーで Gasho のサイトを開き、合掌の画面を閉じる。Web は同じタブで移り、戻るとページは閉じた状態で出る。
+  - ×・戻る操作・Esc で、何も開かずに閉じる。Space か Enter を押し続けても手が離れる（Web と同じ）。動きを減らす設定では、🙏 は動かずに 0.3 秒で現れ、手は震えない（Web と同じ）。
+- Web と違うところ:
+  - 合掌の画面で Tab を押したときに、フォーカスを画面と「閉じる」の間に留めない（Web は Gasho.Web 053aad3 で留める）。アプリのほかのダイアログも留めていないので、回 14 でまとめて扱う。
 
 ### 14. 回 1〜13 で残したもの
 
