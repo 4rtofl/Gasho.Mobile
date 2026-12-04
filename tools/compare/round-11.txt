@@ -1,0 +1,18 @@
+# 回 11: 端末の画面（app/shared/screenshots/devices*.png）と、並べる Web の見本（.reference/web/）。
+# 更新の欄から開く・更新の途中・更新の失敗・最初の snapshot の前・一覧を読めない・名前の変更・取り消し・更新の確認は、Web の見本が無いので、同じ画面の見本と並べる。
+devices 60-devices
+devices_scroll_1 60-devices-scroll-1
+devices_scroll_2 60-devices-scroll-2
+devices_scroll_3 60-devices-scroll-3
+devices_code 61-devices-code
+devices_updates 64-devices-updates
+devices_updates_opened 64-devices-updates
+devices_updates_states 64-devices-updates
+devices_update_failed 60-devices
+devices_before_snapshot 60-devices
+devices_error 60-devices-scroll-1
+devices_rename 60-devices-scroll-1
+devices_revoke 60-devices-scroll-1
+devices_update_confirm 64-devices-updates
+devices_update_all_confirm 64-devices-updates
+devices_server_back_confirm 64-devices-updates
