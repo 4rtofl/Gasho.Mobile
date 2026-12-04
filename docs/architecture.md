@@ -23,7 +23,7 @@ tools/compare       アプリの画面の画像と Web の見本を横に並べ�
 tools/lucide        Web と同じ lucide の絵を Kotlin にするスクリプト
 ```
 
-モジュールは、中身を書く回に作る。空のモジュールを先に並べない。段 3 で `core/*`・`app/*`・`build-logic` と、回 1 の `feature/pair` を作った（`core/testing` には、まず画面のテストの道具を置いた）。段 4 で `core/testing` に `FakeHub` を足し、`integration` を作った。回 3 で、ホームとドロワーが同じ状態の点を描くので `core/ui` を作った。回 5 で `feature/session` を作り、セッションの画面と worktree の画面（回 8）の上に出すタブの行・「Gasho の外で…」の帯・削除を聞くダイアログを `core/ui` に置いた。回 6 で、入力欄の下書き・送信待ち・working server から読んだスキルを `core/state` の `composer` に置いた（`app/shared` の `AppGraph` が持ち、セッションの画面を離れても残す）。シェルの発言の読み方（`Shell.kt`）は、送るときにも使うので `feature/session` から `core/state` へ移した。回 7 で、セッションの名前の変更・フォークのダイアログと過去の会話の一覧を、タブの行と一緒に `core/ui` に置いた。セッションのメニューで選んだもののダイアログは、アプリの枠（`app/shared` の `AppFrame`）が出す（フォークで画面が変わっても残すため）。ほかの `feature/*` は `docs/screens.md` のその回で作る。
+モジュールは、中身を書く回に作る。空のモジュールを先に並べない。段 3 で `core/*`・`app/*`・`build-logic` と、回 1 の `feature/pair` を作った（`core/testing` には、まず画面のテストの道具を置いた）。段 4 で `core/testing` に `FakeHub` を足し、`integration` を作った。回 3 で、ホームとドロワーが同じ状態の点を描くので `core/ui` を作った。回 5 で `feature/session` を作り、セッションの画面と worktree の画面（回 8）の上に出すタブの行・「Gasho の外で…」の帯・削除を聞くダイアログを `core/ui` に置いた。回 6 で、入力欄の下書き・送信待ち・working server から読んだスキルを `core/state` の `composer` に置いた（`app/shared` の `AppGraph` が持ち、セッションの画面を離れても残す）。シェルの発言の読み方（`Shell.kt`）は、送るときにも使うので `feature/session` から `core/state` へ移した。回 7 で、セッションの名前の変更・フォークのダイアログと過去の会話の一覧を、タブの行と一緒に `core/ui` に置いた。セッションのメニューで選んだもののダイアログは、アプリの枠（`app/shared` の `AppFrame`）が出す（フォークで画面が変わっても残すため）。回 8 で `feature/worktree` と `feature/launch` を作った。新しいセッションの欄は、ホームの「新しいセッション」の下（`LaunchPanel`）と、始められなかったフォルダーのために開くダイアログ（`LaunchDialog`）に出す。`feature/home` は `feature/launch` に頼らないので、ホームは欄を開いているかだけを持ち、欄の中身は `app/shared` から受け取る（`HomeScreen` の `launchPanel`）。ダイアログは、セッションの画面と worktree の画面のタブの行の「＋」で Claude Code がフォルダーを信頼するか聞いたときに、アプリの枠が開く。「← ホーム」（`BackLink`）は、2 つの画面で使うので `feature/session` から `core/ui` へ移した。ほかの `feature/*` は `docs/screens.md` のその回で作る。
 
 頼る向きは一方向にする。矢印の先に頼る。
 
@@ -131,10 +131,11 @@ gasho-hub ──WebSocket──▶ HubConnection ──HubToClient──▶ AppS
 
 - **押せるもの**: `Modifier.tappable` で押せるようにする。見た目の大きさは変えずに、押せる範囲だけを iOS は 44pt、Android は 48dp まで広げる（Compose の `TouchBoundsExpansion`）。読み上げではボタンとして読み、中の文字をまとめて読む。
 - **長押し**: `Modifier.tappable(onLongClick = …)`。OS の長押しの時間で、押した所（画面の根からの座標）を渡し、端末を短く震わせる。読み上げでは長押しの操作として読む。
-- **ボタン**: `Button`（`kind` で `BUTTON_PRIMARY`・`BUTTON_SECONDARY`・`BUTTON_DANGER` の見た目）。絵だけのボタンは `IconButton`（`aria-label` を読み上げの名前にする）。
+- **ボタン**: `Button`（`kind` で `BUTTON_PRIMARY`・`BUTTON_SECONDARY`・`BUTTON_DANGER` の見た目）。小さいボタン（`h-8 px-3`）は `height`・`paddingX` で、文字の前の絵や回る輪は `leading`（色は `LocalButtonContent`）で描く。絵だけのボタンは `IconButton`（`aria-label` を読み上げの名前にする）。
 - **重ねて描くもの**: アプリの根に `LayerHost` を 1 つ置き、メニュー・ダイアログ・ドロワーは `Layer` で、その一番上に描く（理由は `docs/decisions.md`）。重ねたものの下は読み上げから外し、ダイアログの下はぼかす（`backdrop-blur-[2px]`）。
 - **メニュー**: `Menu`（長押しした所に出す `MenuAnchor.At`、ボタンの下に出す `MenuAnchor.Below`）と、中に並べる `MenuLabel`・`MenuItem`・`MenuCheckboxItem`・`MenuSeparator`・`MenuNote`（Web の `MENU`・`MENU_ITEM`・`MENU_LABEL`・`MENU_SEPARATOR`）。外を押すか戻る操作で閉じる。
-- **ダイアログ**: `Dialog` と、下のボタンの並び `DialogButtons`（Web の `DIALOG_OVERLAY`・`DIALOG_PANEL`）。答えを待っている間は閉じない。
+- **ダイアログ**: `Dialog` と、下のボタンの並び `DialogButtons`（Web の `DIALOG_OVERLAY`・`DIALOG_PANEL`）。答えを待っている間は閉じない。幅の上限（`maxWidth`）と、題の行の代わりに描く `header` を変えられる。
+- **選ぶ欄**: `Select`（Web の `<select>`）。入力欄と同じ箱（`rounded-lg border px-3 py-2 text-sm`）に、選んでいる候補と上下の矢印を出し、押すと欄の下に、欄と同じ幅のメニューで候補を並べる（`MenuChoiceItem`。選んでいるものに印）。
 - **戻る操作で閉じる**: `CloseOnBack`。開いているドロワー・ダイアログ・メニューが、画面を戻る前に戻る操作を受けて閉じる。
 - **状態の点**: `StatusDot`（波紋の付く点）と、読んでいない通知のベル `UnreadBell`（Web の `components/status-badge.tsx`）。点の色を決める計算は `core/state` に置く。
 - **チェック**: `Checkbox`（Web の `DrawCheckbox`）。

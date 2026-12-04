@@ -1,0 +1,3 @@
+# 回 8: worktree の画面と新しいセッションの欄（app/shared/screenshots/worktree*.png・launch*.png）と、並べる Web の見本（.reference/web/）。
+worktree 50-worktree
+launch 51-launch

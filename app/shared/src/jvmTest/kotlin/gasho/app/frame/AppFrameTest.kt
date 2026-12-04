@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -35,6 +36,7 @@ import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.WorktreeChanges
 import gasho.core.state.AppStore
 import gasho.core.state.route.Route
+import gasho.core.state.worktree.RememberedWorktree
 import gasho.core.testing.BackInput
 import gasho.core.testing.FakeHub
 import gasho.core.testing.Phone
@@ -256,6 +258,68 @@ class AppFrameTest {
         runOnUiThread { hub.answer(CommandResult(ok = true, sessionId = "forked"), sentCommand { it is SessionCommand.SessionFork }) }
         waitUntil(timeoutMillis = 5_000) { !shows("フォークする") }
         assertEquals(Route.Session(SampleWorld.MAC_STUDIO, "forked"), graph.navigator.current)
+    }
+
+    private fun ComposeUiTest.waitSent(after: ClientToHub.Command? = null, match: (SessionCommand) -> Boolean): ClientToHub.Command {
+        waitUntil(timeoutMillis = 5_000) { sentCommand(match).let { it != null && it != after } }
+        return assertNotNull(sentCommand(match))
+    }
+
+    /** ホームの「新しいセッション」で欄を開く（スマホの大きさ）。 */
+    private fun withLaunch(test: ComposeUiTest.(AppGraph) -> Unit) = runFrame(hub, back, phone = true) { graph ->
+        onNodeWithText("新しいセッション").performClick()
+        waitForIdle()
+        test(graph)
+    }
+
+    @Test
+    fun 新しいセッションは_名前の前後の空白を除いて送り_信頼を聞かれたら信頼を付けて送り直し_始まったら開く() = withLaunch { graph ->
+        onNodeWithContentDescription("名前（任意。公式アプリにこの名前で出ます）").performTextInput("  調査  ")
+        onNodeWithText("起動する").performScrollTo().performClick()
+        val first = waitSent { it is SessionCommand.SessionLaunch }
+        assertEquals(SessionCommand.SessionLaunch(cwd = SampleWorld.REPO, name = "調査"), first.command)
+
+        runOnUiThread { hub.answer(CommandResult(ok = false, needsTrust = true, trustWarnings = emptyList()), first) }
+        waitUntil(timeoutMillis = 5_000) { shows("信頼して起動する") }
+        onNodeWithText("信頼して起動する").performScrollTo().performClick()
+        val second = waitSent(after = first) { it is SessionCommand.SessionLaunch }
+        assertEquals(SessionCommand.SessionLaunch(cwd = SampleWorld.REPO, name = "調査", trust = true), second.command)
+
+        runOnUiThread { hub.answer(CommandResult(ok = true, sessionId = "started"), second) }
+        waitUntil(timeoutMillis = 5_000) { graph.navigator.current == Route.Session(SampleWorld.MAC_STUDIO, "started") }
+        assertTrue(!showsPart("新しいセッションを起動する"))
+    }
+
+    @Test
+    fun 新しいフォルダーを作ると_そのフォルダーを選び_そこで起動する() = withLaunch {
+        onNodeWithText("新しいフォルダー").performClick()
+        onNodeWithContentDescription("選んだフォルダーの中に作るフォルダーの名前").performTextInput("ws")
+        onNodeWithText("作る").performScrollTo().performClick()
+        val made = waitSent { it is SessionCommand.FolderCreate }
+        assertEquals(SessionCommand.FolderCreate(SampleWorld.REPO, "ws"), made.command)
+
+        runOnUiThread { hub.answer(CommandResult(ok = true, path = "${SampleWorld.REPO}/ws"), made) }
+        waitUntil(timeoutMillis = 5_000) { shows("フォルダーを作って、選びました") }
+        onNodeWithText("起動する").performScrollTo().performClick()
+        val launch = waitSent { it is SessionCommand.SessionLaunch }
+        assertEquals("${SampleWorld.REPO}/ws", (launch.command as SessionCommand.SessionLaunch).cwd)
+    }
+
+    @Test
+    fun セッションのある_worktree_の画面はセッションに置き換わり_覚えている_worktree_はサイドバーから外せる() = runFrame(hub, back, phone = true) { graph ->
+        runOnUiThread { graph.navigator.go(Route.Worktree(SampleWorld.MAC_STUDIO, SORT_ORDER_PATH)) }
+        waitUntil(timeoutMillis = 5_000) { graph.navigator.current is Route.Session }
+        assertEquals(listOf(Route.Home, Route.Session(SampleWorld.MAC_STUDIO, SampleWorld.Ids.IDLE)), graph.navigator.history.value)
+
+        val old = RememberedWorktree(SampleWorld.MAC_STUDIO, "/Users/me/work/old-spike", label = "old-spike", subfolders = false)
+        runOnUiThread {
+            graph.worktreeList.remember(listOf(old))
+            graph.navigator.go(Route.Worktree(old.machine, old.path))
+        }
+        onNodeWithText("サイドバーから外す").performClick()
+        waitUntil(timeoutMillis = 5_000) { graph.navigator.current == Route.Home }
+        assertEquals(3, graph.navigator.history.value.size)
+        assertTrue(graph.worktreeList.saved.value.remembered.none { it.path == old.path })
     }
 
     @Test

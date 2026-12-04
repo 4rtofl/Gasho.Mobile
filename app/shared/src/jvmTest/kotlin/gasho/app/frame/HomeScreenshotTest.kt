@@ -8,16 +8,21 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
-import gasho.core.state.Auth
+import androidx.compose.ui.test.performTextInput
+import gasho.core.protocol.CommandResult
 import gasho.core.protocol.GashoNotification
 import gasho.core.protocol.Hibernation
 import gasho.core.protocol.MachineHookEvent
 import gasho.core.protocol.MachineMemory
 import gasho.core.protocol.NotificationKind
+import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.SessionStatus
 import gasho.core.state.AppState
+import gasho.core.state.Auth
 import gasho.core.testing.SampleWorld
 import kotlin.test.Test
 
@@ -72,11 +77,82 @@ class HomeScreenshotTest {
     @Test
     fun セッションをすべて表示() =
         captureFrame("home_more_sessions", more(SampleWorld.appState(NOW, offline = true, updates = true))) { centerAndClick("すべて表示（12）") }
+
+    /**
+     * 回 8 の新しいセッションの欄（docs/screens.md の「8. worktree の画面、新しいセッション」）。見本: 51-launch。
+     * 道具・clone のあと・信頼の問い・始められなかった・始まったが伝えることがある、は Web の見本が無いので、アプリの画像だけを残す。
+     */
+    private fun launch(name: String, answer: ((SessionCommand) -> CommandResult?)? = null, then: ComposeUiTest.() -> Unit = {}) =
+        captureFrame(name, SampleWorld.appState(NOW), answer = answer) {
+            onNodeWithText("新しいセッション").performClick()
+            waitForIdle()
+            then()
+        }
+
+    @Test
+    fun 新しいセッションの欄() = launch("launch")
+
+    @Test
+    fun 新しいフォルダーを作る() = launch("launch_folder") {
+        onNodeWithText("新しいフォルダー").performClick()
+        onNodeWithContentDescription("選んだフォルダーの中に作るフォルダーの名前").performTextInput("my-workspace")
+        waitForIdle()
+    }
+
+    @Test
+    fun clone_したあと() = launch(
+        "launch_cloned",
+        answer = { c -> if (c is SessionCommand.RepoClone) CommandResult(ok = true, path = "${SampleWorld.REPO}/cli") else null },
+    ) {
+        onNodeWithText("GitHub から clone").performClick()
+        onNodeWithContentDescription("リポジトリ（owner/name か、GitHub の URL）").performTextInput("cli/cli")
+        onNodeWithText("clone する").performClick()
+        waitUntil(timeoutMillis = 5_000) { shows("cli/cli を clone しました") }
+        scrollHomeTo(hasText("新しいセッションを起動する"))
+    }
+
+    /** Claude Code の注意は、Gasho.Web の e2e（launch.spec.ts）と同じ文。 */
+    @Test
+    fun 信頼するかの問い() = launch(
+        "launch_trust",
+        answer = { c ->
+            if (c is SessionCommand.SessionLaunch) CommandResult(ok = false, needsTrust = true, trustWarnings = listOf("このフォルダーの .mcp.json に MCP サーバーがあります。")) else null
+        },
+    ) {
+        onNodeWithText("起動する").performClick()
+        waitUntil(timeoutMillis = 5_000) { shows("信頼して起動する") }
+        scrollHomeTo(hasText("このフォルダーは、まだ Claude Code に信頼されていません"), margin = 200f)
+    }
+
+    /** 始められなかった理由の長いパスを、欄の端で折り返す（Gasho.Web c59fe76・ba4a2a7 の e2e と同じ文）。 */
+    @Test
+    fun 起動できなかった() = launch(
+        "launch_error",
+        answer = { c -> if (c is SessionCommand.SessionLaunch) CommandResult(ok = false, error = "ENOENT: no such file or directory, chdir '$LONG_PATH'") else null },
+    ) {
+        onNodeWithText("起動する").performClick()
+        waitUntil(timeoutMillis = 5_000) { shows(LONG_PATH, substring = true) }
+        scrollHomeTo(hasText("フォルダー"))
+    }
+
+    /** 伝えることは、Gasho.Web の e2e（launch.spec.ts）と同じ文。 */
+    @Test
+    fun 始まったが伝えることがある() = launch(
+        "launch_started",
+        answer = { c -> if (c is SessionCommand.SessionLaunch) CommandResult(ok = true, sessionId = "started", warning = "Remote Control を有効にできませんでした。") else null },
+    ) {
+        onNodeWithText("起動する").performClick()
+        waitUntil(timeoutMillis = 5_000) { shows("起動しました。") }
+    }
 }
 
-/** ホームの縦の一覧（「新しいセッション」のボタンを持つ、動かせる所）。 */
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.homeScroll(): SemanticsNodeInteraction = onNode(hasScrollAction() and hasAnyDescendant(hasText("新しいセッション")))
+private fun ComposeUiTest.shows(text: String, substring: Boolean = false): Boolean =
+    onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty()
+
+/** ホームの縦の一覧（見出しの「ホーム」を持つ、動かせる所）。 */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.homeScroll(): SemanticsNodeInteraction = onNode(hasScrollAction() and hasAnyDescendant(hasText("ホーム")))
 
 /**
  * [text] の文字のボタンを、ホームの見えている所の縦の真ん中へ動かしてから押す（Playwright の `scrollIntoViewIfNeeded` と `click`）。
