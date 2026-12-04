@@ -16,6 +16,8 @@ import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import com.russhwolf.settings.MapSettings
 import gasho.app.AppGraph
 import gasho.app.GashoApp
 import gasho.app.testGraph
@@ -29,6 +31,7 @@ import gasho.core.state.AppStore
 import gasho.core.state.route.Route
 import gasho.core.testing.BackInput
 import gasho.core.testing.FakeHub
+import gasho.core.testing.Phone
 import gasho.core.testing.SampleWorld
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,25 +50,33 @@ private const val SORT_ORDER_PATH = "${SampleWorld.REPO}-issue-38"
 
 /**
  * 登録してある状態からアプリを動かし、[hub] が見本の一覧（SampleWorld。ubuntu-gpu はオフライン）を送ったあとに [test] を流す。
- * 戻る操作は [back] から送る。
+ * 戻る操作は [back] から送る。端末の設定は [settings] に置く。[phone] なら、窓をスマホの大きさ（393 × 852dp）にする。
  */
 @OptIn(ExperimentalTestApi::class)
-internal fun runFrame(hub: FakeHub, back: BackInput, start: Route = Route.Home, test: ComposeUiTest.(AppGraph) -> Unit) {
+internal fun runFrame(
+    hub: FakeHub,
+    back: BackInput,
+    start: Route = Route.Home,
+    settings: MapSettings = MapSettings(),
+    phone: Boolean = false,
+    test: ComposeUiTest.(AppGraph) -> Unit,
+) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val store = AppStore(MemoryRegistrationStore(Registration(hub.server, hub.cookie)), hub, scope)
-    val graph = testGraph(scope, hub, start = start, store = store)
-    try {
-        runComposeUiTest {
-            setContent {
-                back.Attach()
-                GashoApp(graph)
-            }
-            runOnUiThread { store.start() }
-            waitUntil(timeoutMillis = 5_000) { runOnUiThread { hub.socket != null } }
-            runOnUiThread { hub.say(SampleWorld.snapshot(NOW, offline = true)) }
-            waitUntil(timeoutMillis = 5_000) { runOnUiThread { store.state.value.synced } }
-            test(graph)
+    val graph = testGraph(scope, hub, start = start, settings = settings, store = store)
+    val body: ComposeUiTest.() -> Unit = {
+        setContent {
+            back.Attach()
+            GashoApp(graph)
         }
+        runOnUiThread { store.start() }
+        waitUntil(timeoutMillis = 5_000) { runOnUiThread { hub.socket != null } }
+        runOnUiThread { hub.say(SampleWorld.snapshot(NOW, offline = true)) }
+        waitUntil(timeoutMillis = 5_000) { runOnUiThread { store.state.value.synced } }
+        test(graph)
+    }
+    try {
+        if (phone) runDesktopComposeUiTest(width = Phone.WIDTH_DP, height = Phone.HEIGHT_DP) { body() } else runComposeUiTest { body() }
     } finally {
         scope.cancel()
     }
@@ -80,7 +91,7 @@ class AppFrameTest {
     private val hub = FakeHub()
     private val back = BackInput()
 
-    private fun withFrame(start: Route = Route.Home, test: ComposeUiTest.(AppGraph) -> Unit) = runFrame(hub, back, start, test)
+    private fun withFrame(start: Route = Route.Home, test: ComposeUiTest.(AppGraph) -> Unit) = runFrame(hub, back, start, test = test)
 
     private fun ComposeUiTest.shows(text: String): Boolean = onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 

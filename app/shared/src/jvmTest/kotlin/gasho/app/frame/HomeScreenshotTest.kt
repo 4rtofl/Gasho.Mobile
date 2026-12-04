@@ -3,6 +3,7 @@ package gasho.app.frame
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
@@ -75,7 +76,7 @@ class HomeScreenshotTest {
 
 /** ホームの縦の一覧（「新しいセッション」のボタンを持つ、動かせる所）。 */
 @OptIn(ExperimentalTestApi::class)
-private fun ComposeUiTest.homeScroll(): SemanticsNodeInteraction = onNode(hasScrollAction() and hasAnyDescendant(hasText("新しいセッション")))
+internal fun ComposeUiTest.homeScroll(): SemanticsNodeInteraction = onNode(hasScrollAction() and hasAnyDescendant(hasText("新しいセッション")))
 
 /**
  * [text] の文字のボタンを、ホームの見えている所の縦の真ん中へ動かしてから押す（Playwright の `scrollIntoViewIfNeeded` と `click`）。
@@ -89,6 +90,17 @@ private fun ComposeUiTest.centerAndClick(text: String) {
     val target = node.positionInRoot.y + node.size.height / 2f
     home.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, target - home.fetchSemanticsNode().boundsInRoot.center.y) }
     button.performClick()
+}
+
+/** [matcher] の部品の上端が、ホームの見えている所の上端から [margin] dp の所に来るまで、ホームを動かす。 */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.scrollHomeTo(matcher: SemanticsMatcher, margin: Float = 12f) {
+    val home = homeScroll()
+    val node = onNode(matcher).fetchSemanticsNode()
+    val top = home.fetchSemanticsNode().boundsInRoot.top
+    // 画面は Phone.SCALE の密度で描くので、テストの窓の密度でなく、部品の密度で dp を px にする。
+    val px = margin * node.layoutInfo.density.density
+    home.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, node.positionInRoot.y - top - px) }
 }
 
 /** Web の見本と同じく、ホームを、見えている高さの 0.85 × [times] だけ下へ動かす（11-home-scroll-N）。 */
