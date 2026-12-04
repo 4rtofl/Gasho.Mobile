@@ -93,4 +93,17 @@ class MarkdownParseTest {
             assertNull(safeHref(bad), bad)
         }
     }
+
+    @Test
+    fun 入力欄では_記号の範囲と中身の形を_書いた文字の位置のまま返す() {
+        val text = "ボタンの色を **濃く** してください。\n`primary` を使う\n\n## 見出し\n> 引用\n- 項目\n```kt\nval a = 1\n```"
+        val looks = editorLooks(text)
+        fun of(look: EditorLook) = text.substring(look.from, look.to)
+        assertEquals(listOf("**", "**", "`", "`", "##", ">", "-", "```kt", "```"), looks.filterIsInstance<EditorLook.Mark>().map(::of))
+        assertEquals("**濃く**", of(looks.filterIsInstance<EditorLook.Strong>().single()))
+        assertEquals("`primary`", of(looks.filterIsInstance<EditorLook.Code>().single()))
+        assertEquals("## 見出し", of(looks.filterIsInstance<EditorLook.Heading>().single()))
+        assertEquals("> 引用", of(looks.filterIsInstance<EditorLook.Quote>().single()))
+        assertEquals(listOf("```kt", "val a = 1", "```"), looks.filterIsInstance<EditorLook.CodeLine>().map(::of))
+    }
 }
