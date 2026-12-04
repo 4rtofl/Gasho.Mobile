@@ -231,7 +231,7 @@ private fun LatestButton(visible: Boolean, listState: LazyListState, modifier: M
         Box(
             Modifier
                 .size(40.dp)
-                .shadow(10.dp, CircleShape)
+                .shadow(10.dp, CircleShape, clip = false)
                 .ring(tw.white.copy(alpha = 0.15f), 20.dp)
                 .clip(CircleShape)
                 .background(tw.neutral800.copy(alpha = 0.7f))

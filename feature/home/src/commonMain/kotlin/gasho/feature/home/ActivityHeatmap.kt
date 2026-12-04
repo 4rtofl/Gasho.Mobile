@@ -380,7 +380,7 @@ private fun HeatTooltip(at: Offset?, boundsWidth: Float, content: @Composable ()
             .alpha(alpha)
             .clearAndSetSemantics { }
             .widthIn(min = 112.dp)
-            .shadow(8.dp, shape, ambientColor = GashoTheme.tailwind.black, spotColor = GashoTheme.tailwind.black)
+            .shadow(8.dp, shape, clip = false, ambientColor = GashoTheme.tailwind.black, spotColor = GashoTheme.tailwind.black)
             .ring(GashoTheme.tailwind.white.copy(alpha = 0.07f), Radius.xl)
             .background(GashoTheme.tailwind.neutral900.copy(alpha = 0.95f), shape)
             .padding(horizontal = Space.s3, vertical = Space.s2),
