@@ -11,6 +11,10 @@ import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.close
+import io.ktor.utils.io.writeStringUtf8
+import kotlinx.io.IOException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -83,6 +87,26 @@ class GashoApiTest {
         assertEquals("試行が多すぎます。数分待ってから、もう一度入力してください。", apiErrorText(ApiException(429, "too many")))
         assertEquals("この端末は登録されていません。", apiErrorText(ApiException(401, "unauthorized")))
         assertEquals("Gasho サーバーにつながりません。", apiErrorText(IllegalStateException("refused")))
+    }
+
+    /**
+     * Gasho.Web 317c3ad: 本文を最後まで読めなかった答えを空の答え（`{}`）にすると、端末の画面が一覧の代わりにそれを並べようとして
+     * 画面全体が消えた。途中で切れた本文も、形の違う本文も、答えにせず失敗にして、画面は失敗の文を出す。
+     */
+    @Test
+    fun 答えの本文が途中で切れたり形が違ったりしたら_答えにせず失敗にする() = runTest {
+        val cut = api {
+            val body = ByteChannel()
+            body.writeStringUtf8("""[{"id":"d1","kind":"browser","name":"iPh""")
+            body.close(IOException("connection reset"))
+            respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType to listOf("application/json")))
+        }
+        val e = assertFailsWith<IOException> { cut.listDevices() }
+        assertEquals("Gasho サーバーにつながりません。", apiErrorText(e))
+
+        for (body in listOf("{}", "<html>Bad Gateway</html>", """[{"id":"d1"}]""")) {
+            assertFailsWith<Exception>(body) { api { json(body) }.listDevices() }
+        }
     }
 
     @Test
