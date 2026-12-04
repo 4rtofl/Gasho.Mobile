@@ -46,6 +46,7 @@ import gasho.core.designsystem.Space
 import gasho.core.designsystem.component.Icon
 import gasho.core.designsystem.component.IconButton
 import gasho.core.designsystem.component.Text
+import gasho.core.designsystem.component.breakAnywhere
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.icon.Lucide
 import gasho.core.designsystem.medium
@@ -282,7 +283,7 @@ private fun Card(s: Shown, exiting: Boolean, onDismiss: () -> Unit, onSelect: ()
                 }
                 if (card.description.isNotEmpty()) {
                     Text(
-                        card.description,
+                        breakAnywhere(card.description),
                         modifier = Modifier.padding(top = Space.s0_5),
                         style = textOf(11.sp, lineHeight = 1.375f),
                         color = tw.neutral400,
