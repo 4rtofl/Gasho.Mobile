@@ -21,6 +21,7 @@ import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.Button
 import gasho.core.designsystem.component.ButtonKind
 import gasho.core.designsystem.component.Text
+import gasho.core.designsystem.pageContent
 import gasho.core.designsystem.semibold
 import gasho.core.protocol.AgentKind
 import gasho.core.protocol.CommandResult
@@ -78,7 +79,7 @@ fun WorktreeScreen(ui: WorktreeUiState, actions: WorktreeActions, view: (@Compos
 /** サイドバーに無い worktree（`mx-auto max-w-3xl p-6 text-sm text-muted-foreground`）。 */
 @Composable
 private fun NotFound(ui: WorktreeUiState.NotFound, onHome: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp)) {
+    Column(Modifier.fillMaxSize().pageContent(768.dp, padding = 24.dp)) {
         // まわりの文字は `text-sm`（14px・行の高さ 20px）なので、行の下が 4px 空く。
         BackLink(onHome, Modifier.padding(bottom = 4.dp))
         Text(
@@ -142,7 +143,7 @@ private fun ColumnScope.WorktreeBody(ui: WorktreeUiState.Shown, actions: Worktre
     val muted = GashoTheme.colors.mutedForeground
     val type = GashoTheme.type
     Column(
-        Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).pageContent(768.dp, padding = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // `space-y-4` の余白はボタンの下に付き、ボタンの行はその余白までの高さになるので、題はボタンの 16px 下に来る。

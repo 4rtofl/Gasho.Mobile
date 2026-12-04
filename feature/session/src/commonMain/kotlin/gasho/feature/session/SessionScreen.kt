@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.Spinner
 import gasho.core.designsystem.component.Text
+import gasho.core.designsystem.pageContent
 import gasho.core.protocol.AgentKind
 import gasho.core.protocol.CommandResult
 import gasho.core.protocol.SessionInfo
@@ -145,7 +146,7 @@ private fun Shown(ui: SessionUiState.Shown, actions: SessionActions, headerShown
 @Composable
 private fun SessionNotShown(ui: SessionUiState.NotShown, onHome: () -> Unit) {
     val muted = GashoTheme.colors.mutedForeground
-    Column(Modifier.fillMaxSize().padding(24.dp)) {
+    Column(Modifier.fillMaxSize().pageContent(768.dp, padding = 24.dp)) {
         // まわりの文字は `text-sm`（14px・行の高さ 20px）なので、行の下が 4px 空く。
         BackLink(onHome, Modifier.padding(bottom = 4.dp))
         if (ui.starting) {

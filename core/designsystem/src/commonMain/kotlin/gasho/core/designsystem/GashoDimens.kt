@@ -81,9 +81,9 @@ fun Modifier.bleedX(amount: Dp): Modifier = layout { measurable, constraints ->
 }
 
 /**
- * 画面の本文（Web の `mx-auto max-w-* p-4 md:p-6`）。余白を含めて [maxWidth] まで広げて真ん中に寄せ、まわりを 16dp（幅の広い形では
- * 24dp）空ける。スクロールする所の内側に付ける（スクロールは、寄せた外でもできる）。
+ * 画面の本文（Web の `mx-auto max-w-* p-4 md:p-6`）。余白を含めて [maxWidth] まで広げて真ん中に寄せ、まわりを [padding]（既定は 16dp、
+ * 幅の広い形では 24dp）空ける。スクロールする所の内側に付ける（スクロールは、寄せた外でもできる）。
  */
 @Composable
-fun Modifier.pageContent(maxWidth: Dp): Modifier =
-    wrapContentWidth().widthIn(max = maxWidth).fillMaxWidth().padding(if (isDesktop()) Space.s6 else Space.s4)
+fun Modifier.pageContent(maxWidth: Dp, padding: Dp = if (isDesktop()) Space.s6 else Space.s4): Modifier =
+    wrapContentWidth().widthIn(max = maxWidth).fillMaxWidth().padding(padding)
