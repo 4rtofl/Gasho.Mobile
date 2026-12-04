@@ -19,6 +19,9 @@ internal fun Char.isJsWhitespace(): Boolean = when (this) {
     else -> false
 }
 
+/** JavaScript の正規表現の `\s` が当たる文字（[isJsWhitespace] と同じ）。正規表現の `[…]` の中に書く。Kotlin の `\s` は ASCII の空白だけ。 */
+const val JS_SPACE = "\\t\\n\\u000B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF"
+
 /** JavaScript の `trim()`。Kotlin の `trim()` は U+001C〜U+001F も消し、U+FEFF を消さないので使わない。 */
 fun String.jsTrim(): String = trim { it.isJsWhitespace() }
 

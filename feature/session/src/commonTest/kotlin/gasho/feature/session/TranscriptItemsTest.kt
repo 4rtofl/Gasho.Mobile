@@ -7,6 +7,11 @@ import gasho.core.protocol.SentFiles
 import gasho.core.protocol.TranscriptBlock
 import gasho.core.protocol.TranscriptEntry
 import gasho.core.protocol.TranscriptRole
+import gasho.core.state.ShellOutput
+import gasho.core.state.emptyShellInput
+import gasho.core.state.isShellInput
+import gasho.core.state.shellCommand
+import gasho.core.state.shellOutput
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -1,4 +1,7 @@
-package gasho.feature.session
+package gasho.core.state
+
+import gasho.core.state.worktree.JS_SPACE
+import gasho.core.state.worktree.jsTrim
 
 // Web の `lib/shell.ts` の写し（Gasho.Web de26cba）。Claude Code のシェルモード: `!` で始まる入力は、Claude に送らずに、
 // セッションのフォルダーでシェルのコマンドとして動く。Claude Code は、コマンドが終わってから、コマンドと出力を 2 つのあなたの発言として
@@ -29,7 +32,7 @@ fun shellCommand(text: String): String? = INPUT_RE.find(text)?.groupValues?.get(
 
 /** 記録されたシェルモードのコマンドの出力。ほかの文字なら null。途中で切られた部分は、そのまま残す。 */
 fun shellOutput(text: String): ShellOutput? {
-    val t = jsTrim(text)
+    val t = text.jsTrim()
     if (!t.startsWith(STDOUT_OPEN)) return null
     val rest = t.substring(STDOUT_OPEN.length)
     OUTPUT_RE.find(rest)?.let { m ->

@@ -4,6 +4,9 @@ import gasho.core.protocol.Compaction
 import gasho.core.protocol.TranscriptBlock
 import gasho.core.protocol.TranscriptEntry
 import gasho.core.protocol.TranscriptRole
+import gasho.core.state.ShellOutput
+import gasho.core.state.shellCommand
+import gasho.core.state.shellOutput
 
 // Web の `lib/transcript-items.ts` の写し（Gasho.Web de26cba）。会話に出すものを、出す順に並べる。Claude Code は、ツールの呼び出しと
 // その結果を 1 つずつ別の発言として記録するので、ツールを次々に呼ぶエージェントは画面を畳みで埋める。続けて呼んだツールは（Bash・Read・

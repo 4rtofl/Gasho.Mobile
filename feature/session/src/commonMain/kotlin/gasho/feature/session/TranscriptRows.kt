@@ -66,6 +66,7 @@ import gasho.core.designsystem.tabularNums
 import gasho.core.protocol.TranscriptBlock
 import gasho.core.protocol.TranscriptEntry
 import gasho.core.protocol.TranscriptRole
+import gasho.core.state.ShellOutput
 import gasho.core.state.format.clockTime
 import gasho.core.ui.LocalTimeZone
 

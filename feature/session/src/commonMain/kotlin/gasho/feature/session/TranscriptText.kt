@@ -5,6 +5,8 @@ import gasho.core.protocol.SentFileKind
 import gasho.core.protocol.TranscriptBlock
 import gasho.core.state.format.decimalNumber
 import gasho.core.state.format.encodeUriComponent
+import gasho.core.state.worktree.JS_SPACE
+import gasho.core.state.worktree.jsTrim
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -14,20 +16,6 @@ import kotlinx.serialization.json.JsonPrimitive
 
 // 会話に出す文字の計算。Web の `components/transcript.tsx`（`toolSummary`・`pretty`・`resultLabel`・`UserText`）と
 // `lib/sent-files.ts` の写し（Gasho.Web de26cba）。
-
-/** JavaScript の正規表現の `\s` と `String.trim` が空白とする文字。Kotlin の `\s` は ASCII の空白だけなので、こちらを使う。 */
-internal const val JS_SPACE = "\\t\\n\\u000B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF"
-
-private val JS_SPACES = Regex("[$JS_SPACE]")
-
-/** JavaScript の `String.trim`。 */
-internal fun jsTrim(text: String): String {
-    var a = 0
-    var b = text.length
-    while (a < b && JS_SPACES.matches(text[a].toString())) a++
-    while (b > a && JS_SPACES.matches(text[b - 1].toString())) b--
-    return text.substring(a, b)
-}
 
 /** ツールの呼び出しが何に対してか（コマンド・ファイル・パターン・URL…）。読めない入力（長くて切られた）は、そのまま。 */
 fun toolSummary(input: String): String {
@@ -148,7 +136,7 @@ private val ATTACHMENT_STAMP = Regex("^\\d{8}T\\d{6}-\\d+-")
 fun userParts(text: String): List<UserPart> {
     val parts = mutableListOf<UserPart>()
     for (line in text.split("\n")) {
-        val m = ATTACHMENT_LINE.find(jsTrim(line))
+        val m = ATTACHMENT_LINE.find(line.jsTrim())
         val last = parts.lastOrNull()
         val path = m?.groupValues?.get(1).orEmpty()
         val name = m?.groupValues?.get(2).orEmpty()
