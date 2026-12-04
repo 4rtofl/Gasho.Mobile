@@ -1,6 +1,6 @@
 package gasho.core.state.format
 
-// Web の数の書き方の写し（Gasho.Web e72a2cc）。`apps/web/src/views/home.tsx` の `compact`（トークン数）と、
+// Web の数の書き方の写し（Gasho.Web 6eaa88c）。`apps/web/src/views/home.tsx` の `compact`（トークン数）・`share`（割合）と、
 // `apps/web/src/components/ui/stat-card.tsx` の `numberFormat`・`defaultFormat`（Stat Card の数）。
 
 /**
@@ -11,6 +11,20 @@ fun compactNumber(n: Double): String = if (n < 10_000) decimalNumber(n, 0) else 
 
 /** [compactNumber] の Long 版。Web と同じく double にしてから書く（2^53 を超える数は丸まる）。 */
 fun compactNumber(n: Long): String = compactNumber(n.toDouble())
+
+/**
+ * home.tsx の `share`: [part] が [whole] に占める割合を、小数 1 桁までの % で書く（`33.3%`・`50%`）。0.1% に満たない割合は 0% と書かず
+ * 「0.1% 未満」にする。[whole] が 0 なら 0%。
+ */
+fun shareText(part: Double, whole: Double): String {
+    val pct = if (whole > 0) part / whole * 100 else 0.0
+    if (pct > 0 && pct < 0.1) return "0.1% 未満"
+    // `${Math.round(pct * 10) / 10}%`: JavaScript の `String(数)` は、区切らず、末尾の 0 を付けない。
+    val n = jsRound(pct * 10) / 10
+    val d = shortestDecimal(if (n.hasMinus()) -n else n)
+    val fraction = d.fractionPart()
+    return (if (n < 0) "-" else "") + d.integerPart() + (if (fraction.isEmpty()) "" else ".$fraction") + "%"
+}
 
 /**
  * stat-card.tsx の `numberFormat`（`Intl.NumberFormat("ja-JP", { maximumFractionDigits })`）。小数は [maxFractionDigits] 桁まで、

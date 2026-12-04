@@ -123,4 +123,17 @@ class NumbersTest {
         // Intl.NumberFormat は RangeError。
         assertFailsWith<IllegalArgumentException> { decimalNumber(1.0, 101) }
     }
+
+    @Test
+    fun 割合は小数1桁までで_0点1パーセントに満たなければ未満と書く() {
+        assertEquals("33.3%", shareText(1.0, 3.0))
+        assertEquals("50%", shareText(1.0, 2.0))
+        assertEquals("100%", shareText(5.0, 5.0))
+        assertEquals("0%", shareText(0.0, 5.0))
+        assertEquals("0%", shareText(3.0, 0.0))
+        assertEquals("0.1% 未満", shareText(1.0, 2000.0))
+        // ちょうど 0.1% は、0.1% と書く。
+        assertEquals("0.1%", shareText(1.0, 1000.0))
+        assertEquals("66.7%", shareText(2.0, 3.0))
+    }
 }

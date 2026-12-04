@@ -26,7 +26,28 @@ class SmallRulesTest {
     }
 
     @Test
+    fun トークンの日は日本時間の0時で区切る() {
+        // Web の `test/token-heatmap.test.tsx` の例。
+        assertEquals("2026-11-17", tokenDayOf(1_794_927_599_000L)) // 2026-11-17T14:59:59Z
+        assertEquals("2026-11-18", tokenDayOf(1_794_927_600_000L)) // 2026-11-17T15:00:00Z
+        assertEquals("1970-01-01", tokenDayOf(0L))
+        assertEquals("1969-12-31", tokenDayOf(-JST_HOURS * 3_600_000L - 1))
+    }
+
+    @Test
+    fun working_server_ごとの日を足し合わせて古い日から並べる() {
+        val days = mapOf(
+            "a" to listOf(TokenDay("2026-11-18", 5), TokenDay("2026-11-17", 1)),
+            "b" to listOf(TokenDay("2026-11-18", 7)),
+        )
+        assertEquals(listOf(TokenDay("2026-11-17", 1), TokenDay("2026-11-18", 12)), sumTokenDays(days))
+        assertEquals(emptyList(), sumTokenDays(emptyMap()))
+    }
+
+    @Test
     fun 名前は大文字と小文字を区別せずに並べる() {
         assertEquals(listOf("alpha", "Beta", "gamma", "Gamma"), listOf("gamma", "Beta", "Gamma", "alpha").sortedWith(NAME_ORDER))
     }
 }
+
+private const val JST_HOURS = 9L
