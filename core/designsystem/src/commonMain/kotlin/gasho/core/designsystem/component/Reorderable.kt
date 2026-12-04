@@ -2,7 +2,6 @@ package gasho.core.designsystem.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -42,23 +41,6 @@ import gasho.core.designsystem.GashoTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlin.math.ceil
-import kotlin.math.min
-
-/** 行が新しい場所へ滑るときのばね（Web の `SORT_SPRING`: stiffness 520、damping 44、mass 0.8）。 */
-private val SortSpring = spring<Float>(dampingRatio = 1.079f, stiffness = 650f)
-
-/** 押してからこれだけ動いたら、並べ替えを始める（Web の `DRAG_THRESHOLD`）。 */
-private val DragThreshold = 4.dp
-
-/** 並びを変えるのは、多くてもこの間隔に 1 回（Web の `MOVE_INTERVAL`。境目で指が震えても、並びが行き来しない）。 */
-private const val MOVE_INTERVAL_MS = 60L
-
-/** 一覧の上下の端からこの距離に指があると、一覧をスクロールする（Web の `SCROLL_EDGE`。端に近いほど速い）。 */
-private val ScrollEdge = 56.dp
-
-/** 端でのスクロールの速さ（Web の `SCROLL_SPEED`: 1 コマ（60 分の 1 秒）に 18px）。 */
-private val ScrollSpeed = 18.dp
 
 /** [ReorderableColumn] の行を描くときに使えるもの。 */
 interface ReorderScope {
@@ -259,7 +241,7 @@ private class ReorderState(private val scope: CoroutineScope) : ReorderScope {
         }
         scope.launch {
             anim.snapTo(visual - to)
-            anim.animateTo(0f, SortSpring)
+            anim.animateTo(0f, Sortable.spring)
             onEnd()
         }
     }
@@ -292,7 +274,7 @@ private class ReorderState(private val scope: CoroutineScope) : ReorderScope {
         val elapsed = if (lastFrame == 0L) 16L else (now - lastFrame).coerceIn(1L, 50L)
         lastFrame = now
         autoScroll(elapsed)
-        if (now - lastMove >= MOVE_INTERVAL_MS && reorder()) lastMove = now
+        if (now - lastMove >= Sortable.MOVE_INTERVAL_MS && reorder()) lastMove = now
     }
 
     /** 動かしている行の場所から、並びの中の場所を決めて移す（Web の `listIndex`）。移したら true。 */
@@ -319,16 +301,10 @@ private class ReorderState(private val scope: CoroutineScope) : ReorderScope {
         val visible = coords.boundsInRoot()
         if (visible.height <= 0f) return
         val pointer = coords.localToRoot(Offset(0f, startTop + dragDelta + grab)).y
-        val edge = min(with(density) { ScrollEdge.toPx() }, visible.height / 4)
-        val perFrame = with(density) { ScrollSpeed.toPx() } * elapsedMs / 16.667f
-        val speed = { depth: Float -> ceil(min(1f, depth / edge) * perFrame) }
-        val above = visible.top + edge - pointer
-        val below = pointer - (visible.bottom - edge)
-        val delta = when {
-            above > 0 -> -speed(above)
-            below > 0 -> speed(below)
-            else -> return
+        val delta = with(density) {
+            Sortable.autoScrollDelta(pointer, visible.top, visible.bottom, Sortable.scrollEdge.toPx(), Sortable.scrollSpeed.toPx(), elapsedMs)
         }
+        if (delta == 0f) return
         // 一覧が動いた分、指の下の行も並びの中で動く。
         dragDelta += scroll.dispatchRawDelta(delta)
     }
@@ -374,7 +350,7 @@ private class ReorderState(private val scope: CoroutineScope) : ReorderScope {
     }
 
     private fun announce(id: String, inOrder: List<String>) {
-        announcement = "「${label(id)}」を ${inOrder.indexOf(id) + 1} 番目に移動しました（全 ${inOrder.size} 件）"
+        announcement = Sortable.announcement(label(id), inOrder.indexOf(id), inOrder.size)
     }
 
     /** 読み上げの操作で 1 つ動かす（Web の `moveTo`）。動かした行を画面に入れる。 */
@@ -407,7 +383,7 @@ private class ReorderState(private val scope: CoroutineScope) : ReorderScope {
 
     override fun Modifier.dragHandle(key: String): Modifier =
         onPlaced { handles[key] = it }.pointerInput(key) {
-            val threshold = DragThreshold.toPx()
+            val threshold = Sortable.dragThreshold.toPx()
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 down.consume()
