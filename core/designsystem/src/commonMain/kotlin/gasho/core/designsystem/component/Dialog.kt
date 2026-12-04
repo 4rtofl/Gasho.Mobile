@@ -164,3 +164,17 @@ fun DialogCloseButton(enabled: Boolean, onClick: () -> Unit) {
         tint = GashoTheme.colors.mutedForeground,
     )
 }
+
+/**
+ * はい・いいえを聞くダイアログ（Web の `window.confirm`。ブラウザーは [message] と「キャンセル」「OK」を出す）。外を押しても
+ * 閉じない。
+ */
+@Composable
+fun ConfirmDialog(message: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    Dialog(title = message, onDismissRequest = onDismiss, dismissOnOutside = false, header = { Text(message, style = GashoTheme.type.sm) }) {
+        DialogButtons {
+            Button("キャンセル", onClick = onDismiss, kind = ButtonKind.Secondary)
+            Button("OK", onClick = onConfirm)
+        }
+    }
+}

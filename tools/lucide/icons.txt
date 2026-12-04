@@ -1,5 +1,5 @@
 # アプリで使う lucide の絵（Web と同じ名前）。足したら python3 -I tools/lucide/generate.py を流す。
-# Web の名前が lucide-react の別名のときは、元の名前を書く（Home → house、Trash2 → trash、AlertCircle → circle-exclamation-point、CheckCircle2 → circle-check、AlertTriangle → triangle-exclamation-point、History → rotate-ccw-clock、ShieldAlert → shield-exclamation-point、MessageCircleQuestion → message-circle-question-mark）。
+# Web の名前が lucide-react の別名のときは、元の名前を書く（Home → house、Trash2 → trash、AlertCircle → circle-exclamation-point、CheckCircle2 → circle-check、AlertTriangle → triangle-exclamation-point、History → rotate-ccw-clock、ShieldAlert → shield-exclamation-point、MessageCircleQuestion → message-circle-question-mark、WrapText → text-wrap）。
 # `名前@太さ` は、Web が strokeWidth を変えて使う絵（Lucide.<名前>Stroke<太さ> になる）。
 arrow-down
 arrow-left
@@ -19,18 +19,27 @@ circle-dot
 circle-exclamation-point
 circle-stop
 clipboard-list
+cloud
+code
 cpu
 download
 external-link
+eye
+file-image
 file-pen
+file-plus
+file-question-mark
+file-symlink
 file-text
 film
 fold-vertical
+folder
 folder-down
 folder-git-2
 folder-minus
 folder-open
 folder-plus
+folder-symlink
 folder-x
 gauge
 git-branch
@@ -60,6 +69,7 @@ plus
 power
 puzzle
 radio
+refresh-cw
 rocket
 rotate-ccw
 rotate-ccw-clock
@@ -71,6 +81,8 @@ shield-check
 shield-exclamation-point
 square
 square-terminal
+tag
+text-wrap
 trash
 triangle-exclamation-point
 workflow

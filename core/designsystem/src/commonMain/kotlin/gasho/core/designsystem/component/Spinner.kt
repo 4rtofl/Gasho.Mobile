@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.icon.Lucide
@@ -19,9 +20,14 @@ import gasho.core.designsystem.icon.Lucide
  * 「動きを減らす」設定では回さない（Web の `motion-reduce:animate-none`）。[contentDescription] が null なら読み上げで飛ばす。
  */
 @Composable
-fun Spinner(size: Dp, tint: Color, modifier: Modifier = Modifier, contentDescription: String? = null) {
+fun Spinner(size: Dp, tint: Color, modifier: Modifier = Modifier, contentDescription: String? = null) =
+    SpinningIcon(Lucide.LoaderCircle, size, tint, modifier, contentDescription)
+
+/** [icon] を [Spinner] と同じに回す（再読み込みのボタンの `RefreshCw` に `animate-spin` を付けたもの）。 */
+@Composable
+fun SpinningIcon(icon: ImageVector, size: Dp, tint: Color, modifier: Modifier = Modifier, contentDescription: String? = null) {
     if (GashoTheme.reduceMotion) {
-        Icon(Lucide.LoaderCircle, contentDescription, modifier, size = size, tint = tint)
+        Icon(icon, contentDescription, modifier, size = size, tint = tint)
         return
     }
     val turn = rememberInfiniteTransition(label = "spin").animateFloat(
@@ -30,5 +36,5 @@ fun Spinner(size: Dp, tint: Color, modifier: Modifier = Modifier, contentDescrip
         animationSpec = infiniteRepeatable(tween(1_000, easing = LinearEasing), RepeatMode.Restart),
         label = "spin",
     )
-    Icon(Lucide.LoaderCircle, contentDescription, modifier.graphicsLayer { rotationZ = turn.value }, size = size, tint = tint)
+    Icon(icon, contentDescription, modifier.graphicsLayer { rotationZ = turn.value }, size = size, tint = tint)
 }

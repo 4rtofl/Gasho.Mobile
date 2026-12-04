@@ -27,4 +27,18 @@ object ChartColors {
     val tokenOutput: Color = Color(0xFFD95926)
     val tokenCacheWrite: Color = Color(0xFF199E70)
     val tokenCacheRead: Color = Color(0xFFC98500)
+
+    /**
+     * ブランチのグラフの線の色（`components/commit-graph.tsx` の `COLORS`）。線の番号の順に使い、使い切ったら初めから使う。
+     */
+    val graphLanes: List<Color> = listOf(
+        Color(0xFF60A5FA),
+        Color(0xFF34D399),
+        Color(0xFFF472B6),
+        Color(0xFFFBBF24),
+        Color(0xFFA78BFA),
+        Color(0xFF22D3EE),
+        Color(0xFFFB923C),
+        Color(0xFFA3E635),
+    )
 }

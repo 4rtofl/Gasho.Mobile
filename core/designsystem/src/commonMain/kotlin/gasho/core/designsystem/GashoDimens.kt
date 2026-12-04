@@ -1,5 +1,8 @@
 package gasho.core.designsystem
 
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -47,4 +50,12 @@ object Size {
 
     /** これより狭いとスマホの形にする（`lib/media.ts` の `(min-width: 768px)`）。 */
     val desktopMinWidth = 768.dp
+}
+
+/** 親の余白の中で、左右へ [amount] ずつはみ出して広げる（Tailwind の `-mx-*`）。 */
+fun Modifier.bleedX(amount: Dp): Modifier = layout { measurable, constraints ->
+    val px = amount.roundToPx()
+    val wide = if (constraints.hasBoundedWidth) constraints.maxWidth + 2 * px else constraints.maxWidth
+    val placeable = measurable.measure(constraints.copy(minWidth = if (constraints.hasBoundedWidth) wide else constraints.minWidth, maxWidth = wide))
+    layout((placeable.width - 2 * px).coerceAtLeast(0), placeable.height) { placeable.place(-px, 0) }
 }
