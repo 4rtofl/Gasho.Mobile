@@ -57,6 +57,7 @@ class SessionActions(
     val onEndOutside: suspend (machine: String, sessionIds: List<String>) -> EndOutcome,
     /** Claude Code がフォルダーを信頼するか聞いた。無ければ、始められなかった理由として出す（信頼のダイアログは回 8 で作る）。 */
     val onAskTrust: ((warnings: List<String>) -> Unit)? = null,
+    val composer: ComposerActions = ComposerActions.None,
 )
 
 /**
@@ -109,6 +110,8 @@ private fun Shown(ui: SessionUiState.Shown, actions: SessionActions, headerShown
                     source = ui.media,
                     onLoadOlder = actions.onLoadOlder,
                     onRetry = actions.onRetry,
+                    pending = ui.pending,
+                    footer = { ComposerView(ui.composer, actions.composer) },
                 )
             }
         }

@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,8 +38,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -57,6 +64,7 @@ import gasho.core.designsystem.markdown.LocalChatScale
 import gasho.core.designsystem.markdown.scaled
 import gasho.core.designsystem.ring
 import gasho.core.state.TranscriptState
+import gasho.core.state.composer.PendingMessage
 import kotlinx.coroutines.launch
 
 // Web の `components/transcript.tsx` の `Transcript` の写し（Gasho.Web de26cba）。
@@ -74,7 +82,7 @@ private const val MESSAGE = "message"
  * 会話。上へ戻ると、読み込んだ所の上が見える前に前の発言を頼み、来たら上に足す（見ている行は key で同じ所に残る）。
  * 一番下にいるあいだは、新しい発言と画面の高さの変化に付いていく。[source]: 画像を読むセッション（working server が
  * オフラインのあいだ、まだ読んでいない会話は、出せない理由を言う）。[onLoadOlder] は読み込んだ所の前のページを、[onRetry] は
- * 最新のページを頼む。[footer] は下に重ねるもの（入力欄、回 6）。
+ * 最新のページを頼む。[pending] は、ここから送って会話にまだ出ていない発言（最後に出す）。[footer] は下に重ねるもの（入力欄）。
  */
 @Composable
 internal fun Transcript(
@@ -84,6 +92,7 @@ internal fun Transcript(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    pending: List<PendingMessage> = emptyList(),
     footer: (@Composable () -> Unit)? = null,
 ) {
     val all = state?.entries.orEmpty()
@@ -101,21 +110,22 @@ internal fun Transcript(
     val message = when {
         state == null && !source.online -> "working server がオフラインなので、会話を読めません。つながったら読み込みます。"
         state == null || (state.loading && all.isEmpty()) -> "読み込み中…"
-        all.isEmpty() && error == null -> "まだ会話がありません"
+        all.isEmpty() && error == null -> if (pending.isEmpty()) "まだ会話がありません" else ""
         else -> null
     }
-    val shown = message == null && all.isNotEmpty()
-    val lastIndex = (if (topRow) 1 else 0) + (if (errorRow) 1 else 0) + (if (message != null) 1 else items.size) - 1
+    val shown = (message == null && all.isNotEmpty()) || pending.isNotEmpty()
+    val rows = (if (message != null) 0 else items.size) + pending.size
+    val lastIndex = (if (topRow) 1 else 0) + (if (errorRow) 1 else 0) + (if (!message.isNullOrEmpty()) 1 else 0) + rows - 1
 
     // 一番下にいるか。スクロールしたときだけ決め直す（発言が来ても、付いていく前に変えない）。
     var atBottom by remember { mutableStateOf(true) }
     val seen = remember { Seen() }
-    if (shown && (seen.count == 0 || atBottom) && items.size != seen.count) {
+    if (shown && (seen.count == 0 || atBottom) && rows != seen.count) {
         // 最初に読んだときと、一番下にいるあいだに発言が来たとき。描く前に頼むので、ちらつかない。最後の行を上に合わせると、
         // 一番下より先へは動かないので、一番下になる。
         listState.requestScrollToItem(lastIndex.coerceAtLeast(0))
     }
-    seen.count = if (shown) items.size else 0
+    seen.count = if (shown) rows else 0
     LaunchedEffect(listState) {
         snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }.collect {
             atBottom = distanceToEnd(listState) < near
@@ -132,6 +142,12 @@ internal fun Transcript(
     val muted = colors.mutedForeground
     val sm = GashoTheme.type.sm.scaled(LocalChatScale.current)
     val xs = GashoTheme.type.xs.scaled(LocalChatScale.current)
+    // 入力欄の高さ。一覧の下に、その分と 48dp を空ける（一番下の発言が入力欄に隠れない）。
+    var footerHeight by remember { mutableIntStateOf(0) }
+    val footerDp = with(LocalDensity.current) { footerHeight.toDp() }
+    LaunchedEffect(footerHeight) {
+        if (atBottom && shown) listState.requestScrollToItem((listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+    }
     Box(modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalToolResults provides results, LocalMediaSource provides source) {
             LazyColumn(
@@ -140,7 +156,7 @@ internal fun Transcript(
                     // 入力欄が伸び縮みしたときや、ヘッダーを出したとき、一番下にいれば一番下に残る。
                     .onSizeChanged { if (atBottom && shown) listState.requestScrollToItem((listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) },
                 state = listState,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 48.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 48.dp + footerDp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (topRow) {
@@ -171,15 +187,25 @@ internal fun Transcript(
                     }
                 }
                 if (message != null) {
-                    item(MESSAGE) { Text(message, Modifier.fillMaxWidth(), style = sm, color = muted, textAlign = TextAlign.Center) }
+                    if (message.isNotEmpty()) item(MESSAGE) { Text(message, Modifier.fillMaxWidth(), style = sm, color = muted, textAlign = TextAlign.Center) }
                 } else {
                     items(items, key = { it.key }) { TranscriptRow(it) }
                 }
+                items(pending, key = { "pending-${it.id}" }) { PendingView(it) }
             }
         }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = if (footer == null) 8.dp else 0.dp)) {
             LatestButton(visible = shown && !atBottom, listState = listState, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp))
-            footer?.invoke()
+            if (footer != null) {
+                val background = colors.background
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { footerHeight = it.height }
+                        .drawBehind { drawFooterShade(background) }
+                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                ) { footer() }
+            }
         }
     }
 }
@@ -247,4 +273,21 @@ private fun LatestButton(visible: Boolean, listState: LazyListState, modifier: M
             Icon(Lucide.ArrowDown, contentDescription = null, size = 20.dp, tint = tw.neutral100)
         }
     }
+}
+
+/**
+ * 入力欄の後ろの会話を暗くする（`-top-10 bg-linear-to-b from-transparent to-background/85`、上から 3.5rem で現れる
+ * `mask-image`）。Web は後ろをぼかす（`backdrop-blur-md`）が、ここではぼかさない。
+ */
+private fun DrawScope.drawFooterShade(background: Color) {
+    val above = 40.dp.toPx()
+    val fade = 56.dp.toPx()
+    val height = size.height + above
+    val steps = 16
+    val stops = Array(steps + 1) { i ->
+        val y = height * i / steps
+        val alpha = 0.85f * (y / height) * minOf(1f, y / fade)
+        (i.toFloat() / steps) to background.copy(alpha = alpha)
+    }
+    drawRect(Brush.verticalGradient(*stops, startY = -above, endY = size.height), topLeft = Offset(0f, -above), size = Size(size.width, height))
 }

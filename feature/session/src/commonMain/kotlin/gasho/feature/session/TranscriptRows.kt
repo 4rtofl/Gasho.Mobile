@@ -34,8 +34,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -67,7 +67,10 @@ import gasho.core.protocol.TranscriptBlock
 import gasho.core.protocol.TranscriptEntry
 import gasho.core.protocol.TranscriptRole
 import gasho.core.state.ShellOutput
+import gasho.core.state.composer.PendingMessage
+import gasho.core.state.composer.PendingState
 import gasho.core.state.format.clockTime
+import gasho.core.state.isShellInput
 import gasho.core.ui.LocalTimeZone
 
 // Web の `components/transcript.tsx` の、会話の行を描く所の写し（Gasho.Web de26cba）。
@@ -357,6 +360,34 @@ private fun Bubble(fill: Boolean = false, padded: Boolean = true, content: @Comp
 @Composable
 private fun BubbleFoot(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier.fillMaxWidth(), style = chatPx(10f, 15f), color = GashoTheme.colors.mutedForeground, textAlign = TextAlign.End)
+}
+
+/**
+ * ここから送って、会話にまだ出ていない発言（Web の `PendingView`）。あなたの発言と同じ所と見た目で、時刻の代わりにどこまで
+ * 進んだかを出す。シェルのコマンドは、終わってから記録される: セッションに打ち込んだら、実行している。
+ */
+@Composable
+internal fun PendingView(p: PendingMessage) {
+    if (isShellInput(p.text)) {
+        val foot = when (p.state) {
+            PendingState.Queued -> "送信待ち（作業が終わったら実行します）"
+            PendingState.Sent -> "実行中…"
+            PendingState.Sending -> "送信中…"
+        }
+        ShellCard(p.text.substring(1), null, foot)
+        return
+    }
+    Bubble {
+        if (p.text.isNotEmpty()) UserText(p.text, markdown = true)
+        for (name in p.files) FileChip(name)
+        BubbleFoot(
+            when {
+                p.state == PendingState.Queued -> "送信待ち（作業が終わったら送ります）"
+                p.whileWorking -> "送信待ち（今の手順が終わったら届きます）"
+                else -> "送信中…"
+            },
+        )
+    }
 }
 
 /** 会話の 1 つの発言。何も出さない発言は、前もって外してある（[transcriptItems]）。 */

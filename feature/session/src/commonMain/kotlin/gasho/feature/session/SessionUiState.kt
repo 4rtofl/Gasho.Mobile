@@ -12,6 +12,9 @@ import gasho.core.protocol.SessionStatus
 import gasho.core.state.AppState
 import gasho.core.state.SessionKey
 import gasho.core.state.TranscriptState
+import gasho.core.state.composer.PendingMessage
+import gasho.core.state.composer.pendingShown
+import gasho.core.state.format.MemoryLevel
 import gasho.core.state.format.branchLabel
 import gasho.core.state.format.formatCost
 import gasho.core.state.format.githubTreeUrl
@@ -21,7 +24,6 @@ import gasho.core.state.format.memoryPercent
 import gasho.core.state.format.relativeTime
 import gasho.core.state.format.repoLabel
 import gasho.core.state.format.waitingLabel
-import gasho.core.state.format.MemoryLevel
 import gasho.core.state.isStarting
 import gasho.core.state.prefs.DismissedOutside
 import gasho.core.state.prefs.dismissedOf
@@ -60,6 +62,9 @@ sealed interface SessionUiState {
         val dismissedOutside: List<String>,
         /** タブの行の「＋」で、この worktree にセッションを始められるか。 */
         val canLaunch: Boolean,
+        val composer: ComposerUi,
+        /** ここから送って、会話にまだ出ていない発言（会話の最後に出す）。 */
+        val pending: List<PendingMessage> = emptyList(),
     ) : SessionUiState
 }
 
@@ -137,7 +142,10 @@ data class UsageDetailsUi(
 
 data class ContextDetails(val percent: Int, val tokens: String, val at: String)
 
-/** セッションの画面に出す値。[dismissed]: この端末で「Gasho の外で…」の帯を閉じた会話。 */
+/**
+ * セッションの画面に出す値。[dismissed]: この端末で「Gasho の外で…」の帯を閉じた会話。[inputs]: 入力欄の下書きなど。
+ * [sent]: このセッションにここから送った発言。
+ */
 fun sessionUiState(
     state: AppState,
     machine: String,
@@ -145,6 +153,8 @@ fun sessionUiState(
     dismissed: List<DismissedOutside>,
     now: Long,
     zone: TimeZone,
+    inputs: ComposerInputs = ComposerInputs(),
+    sent: List<PendingMessage> = emptyList(),
 ): SessionUiState {
     val m = state.machines.firstOrNull { it.id == machine }
     val s = m?.sessions?.firstOrNull { it.sessionId == sessionId }
@@ -152,6 +162,7 @@ fun sessionUiState(
     if (m == null || s == null || s.managed != true) return notShown(state, m, machine, sessionId, listed = s != null, now = now)
     val worktree = worktreesByLastUse(listOf(m)).first { it.id == worktreeId(machine, s) }
     val marks = showsAgents(state.machines)
+    val transcript = state.transcripts[SessionKey(machine, sessionId)]
     return SessionUiState.Shown(
         machine = m,
         session = s,
@@ -159,11 +170,13 @@ fun sessionUiState(
         unread = unreadSessions(state.notifications),
         marks = marks,
         header = sessionHeader(m, s, marks, now, zone),
-        transcript = state.transcripts[SessionKey(machine, sessionId)],
+        transcript = transcript,
         media = MediaSource(machine, sessionId, online = m.connected, connected = state.connected, origin = state.hub?.toString().orEmpty()),
         footer = sessionFooter(state, m, s, now, zone),
         dismissedOutside = dismissed.dismissedOf(worktree.id),
         canLaunch = m.connected && m.canLaunch == true,
+        composer = composerUi(m, s, transcript, inputs, now, zone),
+        pending = sent.filter { pendingShown(it, transcript?.entries.orEmpty(), transcript?.start ?: 0, s.pendingInputs ?: 0, now) },
     )
 }
 

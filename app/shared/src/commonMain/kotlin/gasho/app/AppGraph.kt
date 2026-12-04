@@ -5,6 +5,8 @@ import gasho.core.client.KtorHubTransport
 import gasho.core.client.RegistrationStore
 import gasho.core.client.gashoHttpClient
 import gasho.core.state.AppStore
+import gasho.core.state.composer.Composer
+import gasho.core.state.prefs.BackgroundListPrefs
 import gasho.core.state.prefs.ChatTextPrefs
 import gasho.core.state.prefs.DevicePrefs
 import gasho.core.state.prefs.HomeTilePrefs
@@ -40,6 +42,12 @@ class AppGraph(
 
     /** 「Gasho の外で…」の帯を閉じた会話。 */
     val outsideDismissed = OutsideDismissedPrefs(prefs)
+
+    /** 入力欄の上の「バックグラウンドで実行中」の一覧を出すか。 */
+    val backgroundList = BackgroundListPrefs(prefs)
+
+    /** セッションごとの入力欄の中身と、ここから送った発言。送る処理は、画面を離れても続く。 */
+    val composer = Composer(store)
 
     /**
      * セッションの画面のヘッダーを出しているか。スマホでは保存せず、セッションの画面を開くたびに閉じる（Web の

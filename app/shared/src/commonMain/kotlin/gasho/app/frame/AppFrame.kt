@@ -84,6 +84,8 @@ internal fun AppFrame(graph: AppGraph, state: AppState) {
 
     // セッションのある worktree と、worktree を始めたフォルダーを覚える（セッションが無くなっても、一覧に残す）。
     LaunchedEffect(state.machines) { graph.worktreeList.rememberFrom(state.machines) }
+    // /clear のあと、セッションは新しい id で続く: 入力欄の中身と送った発言も移す（画面に出ていないセッションも、画面が移る前に）。
+    LaunchedEffect(state.machines) { graph.composer.moveDrafts(state.machines) }
     // /clear のあと、セッションは新しい id で続く: その画面（と横のパネル）も移る。
     val movedTo = (route as? Route.Session)?.let { r -> movedSession(state.machines.firstOrNull { it.id == r.machine }, r.sessionId)?.sessionId }
     LaunchedEffect(route, movedTo) {
