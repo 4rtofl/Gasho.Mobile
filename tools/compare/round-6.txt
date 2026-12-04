@@ -1,0 +1,10 @@
+# 回 6: セッションの確認カード・入力欄（app/shared/screenshots/session_*.png・composer_*.png）と、並べる Web の見本（.reference/web/）。
+session_permission 24-session-permission
+session_question 25-session-question
+session_plan 26-session-plan
+session_queued 28-session-queued
+session_long 28-session-long
+composer_typed 33-composer-typed
+composer_model 33-composer-model
+composer_effort 33-composer-effort
+composer_slash 33-composer-slash

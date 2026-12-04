@@ -6,10 +6,13 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import gasho.app.AppGraph
 import gasho.core.state.AppState
 import gasho.core.state.SessionKey
 import gasho.core.state.TranscriptState
@@ -23,16 +26,19 @@ private const val MAC = SampleWorld.MAC_STUDIO
 /**
  * Web の見本の時刻にそろえる。world.ts の `NOW` は Playwright の worker が読み込んだときの時計で、発言の時刻は、同じ worker の
  * 前のテストが作った発言の数だけ進む。画面の「1 分前」は、撮ったときの時計（見本のファイルの時刻）で数える。
- * 20〜31 の見本は 1 つ目の worker（`NOW` は 2026-12-04 01:48:10 日本時間）、32 は 2 つ目の worker（01:53:00）で撮った。
+ * 20〜31 の見本は 1 つ目の worker（`NOW` は 2026-12-04 01:48:10 日本時間）、32・33 は 2 つ目の worker（01:53:00）で撮った。
+ * [shot] の from（テストより前に作った発言の数）は、見本の発言の時刻から決めた。world.ts は 1 つのテストで 40 進む。
  */
 private const val WEB_NOW = 1_796_316_490_000L
 private const val WEB_NOW_2 = 1_796_316_780_000L
 private const val SECOND = 1_000L
 
 /**
- * 回 5 のセッションの画面を、Web の見本と同じ状態で描く（docs/screens.md の「5. セッション（1）」）。
- * 見本: 20-session-busy（と -top・-scroll-1〜4）、21-session-header、23-session-usage、29-session-empty、30-session-loading、
- * 30-session-error、31-session-offline、32-session-reconnecting。Web は開いたセッションの通知を読むので、そのセッションの通知は既読にする。
+ * 回 5・6 のセッションの画面を、Web の見本と同じ状態で描く（docs/screens.md の「5. セッション（1）」「6. セッション（2）」）。
+ * 見本: 20-session-busy（と -top・-scroll-1〜4）、21-session-header、23-session-usage、24-session-permission、25-session-question、
+ * 26-session-plan、28-session-queued、28-session-long、29-session-empty、30-session-loading、30-session-error、31-session-offline、
+ * 32-session-reconnecting、33-composer-typed・-model・-effort・-slash。Web は開いたセッションの通知を読むので、そのセッションの
+ * 通知は既読にする。
  */
 @OptIn(ExperimentalTestApi::class)
 class SessionScreenshotTest {
@@ -50,11 +56,12 @@ class SessionScreenshotTest {
         offline: Boolean = false,
         connected: Boolean = true,
         change: (AppState) -> AppState = { it },
+        prepare: (AppGraph) -> Unit = {},
         before: ComposeUiTest.() -> Unit = {},
     ) {
         val world = SampleWorld.appState(now, offline = offline, connected = connected, readSessions = setOf(id), transcriptsFrom = from)
         val state = world.copy(usage = world.usage.mapValues { (_, u) -> u.copy(usage = u.usage?.copy(at = clock)) })
-        captureFrame(name, change(state), start = Route.Session(machine, id), clock = clock, before = before)
+        captureFrame(name, change(state), start = Route.Session(machine, id), clock = clock, prepare = prepare, before = before)
     }
 
     /** 作業中のセッション。見本の 20-session-busy は、撮る前に同じ worker で発言を 81 個作っていた。 */
@@ -89,6 +96,62 @@ class SessionScreenshotTest {
     @Test
     fun 下の欄の詳しい表示() = shot("session_usage", Ids.BUSY, WEB_NOW + 46 * SECOND, from = 201) {
         onAllNodes(hasContentDescription("詳細を開く", substring = true)).onFirst().performClick()
+        waitForIdle()
+    }
+
+    @Test
+    fun 権限の確認() = shot("session_permission", Ids.WAITING, WEB_NOW + 49 * SECOND, from = 241)
+
+    @Test
+    fun 質問() = shot("session_question", Ids.QUESTION, WEB_NOW + 51 * SECOND, from = 281)
+
+    @Test
+    fun 計画の承認() = shot("session_plan", Ids.PLAN, WEB_NOW + 52 * SECOND, from = 321)
+
+    /** セッションで 1 件が送信待ち（作業が終わったら送る）。 */
+    @Test
+    fun 送信待ち() = shot("session_queued", Ids.IDLE, WEB_NOW + 59 * SECOND, from = 401)
+
+    @Test
+    fun 長い名前と長い発言() = shot("session_long", Ids.LONG, WEB_NOW + 61 * SECOND, from = 401)
+
+    /** Web の見本と同じく、入力欄に Markdown を書く（2 行目は改行してから書く）。 */
+    private fun typed(name: String, at: Long, then: ComposeUiTest.() -> Unit = {}) =
+        shot(name, Ids.IDLE, WEB_NOW_2 + at, from = 81, now = WEB_NOW_2) {
+            val box = onNode(hasSetTextAction())
+            box.performClick()
+            box.performTextInput("ボタンの色を **濃く** してください。\n`primary` を使う")
+            waitForIdle()
+            then()
+        }
+
+    @Test
+    fun 入力欄に書く() = typed("composer_typed", 13 * SECOND)
+
+    @Test
+    fun モデルを選ぶ() = typed("composer_model", 14 * SECOND) {
+        onNode(hasContentDescription("モデル：", substring = true)).performClick()
+        waitForIdle()
+    }
+
+    @Test
+    fun Effort_を選ぶ() = typed("composer_effort", 14 * SECOND) {
+        onNode(hasContentDescription("Effort：", substring = true)).performClick()
+        waitForIdle()
+    }
+
+    /** 空の会話で「/」を書き、working server から読んだスキルを候補に出す。 */
+    @Test
+    fun スキルの候補() = shot(
+        "composer_slash",
+        Ids.EMPTY,
+        WEB_NOW_2 + 17 * SECOND,
+        now = WEB_NOW_2,
+        prepare = { it.composer.skills.put(SessionKey(MAC, Ids.EMPTY), SampleWorld.skills(), WEB_NOW_2 + 15 * SECOND) },
+    ) {
+        val box = onNode(hasSetTextAction())
+        box.performClick()
+        box.performTextInput("/")
         waitForIdle()
     }
 
