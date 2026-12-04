@@ -48,7 +48,6 @@ import gasho.core.designsystem.component.PanelButton
 import gasho.core.designsystem.component.PanelButtonLook
 import gasho.core.designsystem.component.SidePanel
 import gasho.core.designsystem.component.Text
-import gasho.core.designsystem.component.breakAnywhere
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.icon.Lucide
@@ -216,12 +215,12 @@ fun FilePanel(ui: FileUiState, actions: FileActions) {
             }
             Column(verticalArrangement = Arrangement.spacedBy(Space.s3)) {
                 if (!online) MutedText("${ui.place.machineName} はオフラインです。")
-                ui.error?.let { ErrorText(breakAnywhere(it)) }
+                ui.error?.let { ErrorText(it) }
                 if (file == null && draft == null && ui.loading) MutedText("読み込み中…")
                 if (draft != null && (conflict || ui.stale)) {
                     ConflictNotice(refused = conflict, saving = saving, onOverwrite = { save(overwrite = true) }, onReload = { if (dirty) asking = Asking.Reload else discardAndReload() })
                 }
-                if (draft != null) error?.let { ErrorText(breakAnywhere(it)) }
+                if (draft != null) error?.let { ErrorText(it) }
                 val at = savedAt
                 if (draft != null && at != null && !dirty && error == null) {
                     Text("保存しました（${clockTime(at, zone)}）", style = GashoTheme.type.xs, color = GashoTheme.tailwind.emerald400)

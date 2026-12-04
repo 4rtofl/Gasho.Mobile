@@ -34,7 +34,6 @@ import gasho.core.designsystem.component.PanelButton
 import gasho.core.designsystem.component.RepoTabs
 import gasho.core.designsystem.component.SidePanel
 import gasho.core.designsystem.component.Text
-import gasho.core.designsystem.component.breakAnywhere
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.cssBorder
 import gasho.core.designsystem.icon.Lucide
@@ -88,7 +87,7 @@ fun GraphPanel(ui: GraphUiState, actions: GraphActions) {
                 }
             }
             if (!ui.online) Text("${ui.machineName} はオフラインです。", style = GashoTheme.type.sm, color = muted)
-            ui.error?.let { ErrorText(breakAnywhere(it)) }
+            ui.error?.let { ErrorText(it) }
             if (!ui.loaded && ui.loading) Text("読み込み中…", style = GashoTheme.type.sm, color = muted)
             if (ui.loaded) {
                 BranchList(ui.branches, ui.branchListOpen, actions.onBranchList)

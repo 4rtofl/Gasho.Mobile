@@ -93,7 +93,7 @@ fun FolderPanel(ui: FolderUiState, actions: FolderActions) {
         if (creating) NewFileForm(ui.path, onCreate = actions.onCreate, onCancel = { creating = false })
         Column(verticalArrangement = Arrangement.spacedBy(Space.s3)) {
             if (!ui.place.online) MutedText("${ui.place.machineName} はオフラインです。")
-            ui.error?.let { ErrorText(breakAnywhere(it)) }
+            ui.error?.let { ErrorText(it) }
             val entries = ui.entries
             if (entries == null && ui.loading) MutedText("読み込み中…")
             if (entries != null) {
