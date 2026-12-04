@@ -115,6 +115,10 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: konan-${{ runner.os }}-
+      # テストの実行ファイルを先に全部作ってから、シミュレーターで流す。同じ Gradle の実行で並べると、3 コアの機械で
+      # Kotlin/Native のリンクとテストが重なり、本物の WebSocket を開くテスト（RealEngineTest）が時間切れになる。
+      - name: iOS のテストの実行ファイルを作る
+        run: ./gradlew linkDebugTestIosSimulatorArm64 -Pgasho.ios=true -Pgasho.android=false
       - name: 共通のテストを iOS のシミュレーターで流す
         run: ./gradlew iosSimulatorArm64Test -Pgasho.ios=true -Pgasho.android=false --continue
       - name: Xcode のプロジェクトを作る
