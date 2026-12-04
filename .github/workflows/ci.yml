@@ -34,6 +34,10 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+      - name: 日本語の字体を入れる
+        # 等幅の字体に無い日本語の字は、端末の日本語の字体で描かれる。ランナーには日本語の字体が無く、太い字で描かれるので、
+        # 端末と同じく日本語の字体を入れる（docs/decisions.md の「画面のテストの画像」）。
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends fonts-noto-cjk
       - name: 機能の画面が色を直に作っていないかを見る
         run: |
           # 機能の画面は core/designsystem の GashoTheme の色だけを使う（docs/architecture.md）。
