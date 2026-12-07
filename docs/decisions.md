@@ -122,6 +122,12 @@ Gasho.Mobile を作るときに決めたことと、その理由。4rtofl/Gasho.
 
 **理由**: 画面のテスト（Roborazzi）は 1 つの window しか撮れず、別の window のメニューやダイアログは画像に入らない。同じ window に描けば、Web の見本（メニューやダイアログを開いた画面）と同じ画像を撮って比べられる。Web も、Radix の Portal で同じページの一番上に描いている。重ねたものの下は、読み上げから外し（Web の `aria-modal`）、戻る操作では重ねたものから先に閉じる。Popover は Radix の `modal={false}` と同じく、下を読み上げから外さず、外を押したら閉じるのと一緒に押した所の部品も押す（回 14）。
 
+## 送られたファイルの保存（4rtofl/Gasho.Epic#73）
+
+**決めたこと**: Claude が送ったファイル（ただのファイル・画像・動画）は、端末へ保存せず、端末の共有シートに渡す。登録の Cookie を付けて Gasho サーバーの `/media/…` から一時フォルダーに取り（`core/client` の `downloadMedia`）、Android は `FileProvider`（`<applicationId>.files`、アプリの cache の `shared/`）と `ACTION_SEND`、iOS は `UIActivityViewController`（アプリの一時フォルダーの `gasho-shared/`）で渡す（`app/shared` の `rememberShareSheet` の `expect`・`actual`）。取ったファイルは、次に渡すときに消す。1 つずつ取り、取っているあいだに押したものは無視する。取る処理はアプリの枠の scope で動かし、会話の行が画面から外れても続ける。
+
+**理由**: 種類によらず同じ作りで済む。iOS の共有シートには「"ファイル"に保存」があり、画像・動画なら「画像を保存」「ビデオを保存」も出るので、写真ライブラリーへの許可の要求が要らない。渡した先がいつ読み終えるかは分からないので、渡してすぐには消さない。
+
 ## CI で部品を取る所
 
 **決めたこと**: CI では、Google が置いている Maven Central の写し（`maven-central.storage-download.googleapis.com/maven2/`）を Maven Central より先に見る。写しに無いものだけを Maven Central から取る。手元では Maven Central から直に取る。部品を取れなかったときは、間を空けて 6 回まで取り直す（`gradle.properties`）。

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 共有シートに渡すファイルを置く所（app/shared の ShareSheet.android.kt）。アプリの cache の shared/ だけを渡せる。 -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>

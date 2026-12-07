@@ -55,6 +55,7 @@ import gasho.core.designsystem.atLeastSm
 import gasho.core.designsystem.component.CloseOnBack
 import gasho.core.designsystem.component.Icon
 import gasho.core.designsystem.component.Layer
+import gasho.core.designsystem.component.Spinner
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.checkers
 import gasho.core.designsystem.component.tappable
@@ -74,6 +75,7 @@ import kotlin.math.min
 // Web の `components/sent-files.tsx` の写し（Gasho.Web de26cba、0e135fa の「つなぎ直したら読み直す」を含む）。Claude が送った
 // ファイル（Claude Code の SendUserFile）を会話の中に: 画像はそのまま、ほかのファイルは名前で。画像は、出すときに Gasho サーバーを
 // 通して working server から読む（GET /media/…）ので、今のファイルの中身を出す。動画はアプリでは再生できないので、名前で出す。
+// Web の保存の代わりに、ただのファイルと動画は名前を押すと、画像はビューアーの「共有」で、端末の共有シートに渡す（SentFileShare.kt）。
 
 /** 会話を出しているセッション（画像を読む所）。[online]: その working server がつながっている（つながっているときだけ読める）。 */
 data class MediaSource(
@@ -119,6 +121,7 @@ private fun fitNoLarger(): ContentScale {
 @Composable
 internal fun SentFilesView(sent: SentFiles, error: String?) {
     val source = LocalMediaSource.current
+    val share = LocalSentFileShare.current
     var viewing by remember { mutableStateOf<Int?>(null) }
     val layout = sentFilesLayout(sent.files, sent.attach == true)
     val canShow = source?.online == true
@@ -168,9 +171,27 @@ internal fun SentFilesView(sent: SentFiles, error: String?) {
                         SentFileKind.Video -> Lucide.Film
                         else -> Lucide.FileText
                     }
-                    FileChip(fileName(f.path), icon, onClick = if (canShow && f.kind == SentFileKind.Image) ({ open(f) }) else null)
+                    val name = fileName(f.path)
+                    // 画像はビューアーで出し、そこから渡す。
+                    val url = if (canShow && source != null && share != null && f.kind != SentFileKind.Image) source.url(f) else null
+                    FileChip(
+                        name,
+                        icon,
+                        trailing = if (url != null) Lucide.Share else null,
+                        busy = url != null && share?.busy == url,
+                        onClick = when {
+                            canShow && f.kind == SentFileKind.Image -> ({ open(f) })
+                            url != null && share != null -> ({ share.share(url, name) })
+                            else -> null
+                        },
+                    )
                 }
             }
+        }
+        // 渡せなかったら、その理由（Gasho サーバーと working server の言う文）。
+        val failure = share?.failure
+        if (failure != null && source != null && sent.files.any { source.url(it) == failure.url }) {
+            Text("共有できませんでした：${failure.message}", style = xs, color = GashoTheme.tailwind.red400)
         }
         sent.caption?.takeIf { it.isNotEmpty() }?.let {
             val style = GashoTheme.type.xs.copy(fontSize = 13.sp).relaxed.scaled(LocalChatScale.current)
@@ -180,7 +201,7 @@ internal fun SentFilesView(sent: SentFiles, error: String?) {
     }
     val at = viewing
     if (at != null && at >= 0 && source != null) {
-        Viewer(viewable, at, source, onIndex = { viewing = it }, onClose = { viewing = null })
+        Viewer(viewable, at, source, share, onIndex = { viewing = it }, onClose = { viewing = null })
     }
 }
 
@@ -244,7 +265,7 @@ private fun Picture(file: SentFile, source: MediaSource, cell: Boolean, onOpen: 
 
 /** 大きく見る所のボタン（`size-9 rounded-full text-white/85`）。 */
 @Composable
-private fun ViewerButton(label: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ViewerButton(label: String, icon: ImageVector, modifier: Modifier = Modifier, busy: Boolean = false, onClick: () -> Unit) {
     Box(
         modifier
             .size(36.dp)
@@ -253,7 +274,8 @@ private fun ViewerButton(label: String, icon: ImageVector, modifier: Modifier = 
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, size = 20.dp, tint = GashoTheme.tailwind.white.copy(alpha = 0.85f))
+        val tint = GashoTheme.tailwind.white.copy(alpha = 0.85f)
+        if (busy) Spinner(20.dp, tint) else Icon(icon, contentDescription = null, size = 20.dp, tint = tint)
     }
 }
 
@@ -262,7 +284,7 @@ private fun ViewerButton(label: String, icon: ImageVector, modifier: Modifier = 
  * ボタンでほかの画像へ。画像の横を押すと閉じる。
  */
 @Composable
-private fun Viewer(files: List<SentFile>, index: Int, source: MediaSource, onIndex: (Int) -> Unit, onClose: () -> Unit) {
+private fun Viewer(files: List<SentFile>, index: Int, source: MediaSource, share: SentFileShare?, onIndex: (Int) -> Unit, onClose: () -> Unit) {
     val file = files.getOrNull(index) ?: return
     val src = source.url(file)
     var actual by remember(index) { mutableStateOf(false) }
@@ -285,7 +307,17 @@ private fun Viewer(files: List<SentFile>, index: Int, source: MediaSource, onInd
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (many) Text("${index + 1} / ${files.size}", Modifier.padding(horizontal = 4.dp), style = GashoTheme.type.xs.tabularNums, color = white.copy(alpha = 0.6f))
+                // Web の「保存」の代わり。
+                if (share != null) ViewerButton("共有", Lucide.Share, busy = share.busy == src) { share.share(src, fileName(file.path)) }
                 ViewerButton("閉じる", Lucide.X, onClick = onClose)
+            }
+            share?.failure?.takeIf { it.url == src }?.let {
+                Text(
+                    "共有できませんでした：${it.message}",
+                    Modifier.fillMaxWidth().padding(horizontal = padX + 4.dp, vertical = 4.dp),
+                    style = GashoTheme.type.xs,
+                    color = GashoTheme.tailwind.red400,
+                )
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().pointerInput(onClose) { detectTapGestures { onClose() } }) {
                 val painter = rememberAsyncImagePainter(src, onError = { failed = true })

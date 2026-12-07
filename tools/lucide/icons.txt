@@ -80,6 +80,7 @@ search
 send
 server
 settings
+share
 shield-check
 shield-exclamation-point
 square

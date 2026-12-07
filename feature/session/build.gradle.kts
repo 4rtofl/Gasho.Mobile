@@ -10,5 +10,9 @@ kotlin {
             // 入力欄の添付: 写真とビデオ、ファイルを OS の選ぶ画面で選ぶ。
             implementation(libs.filekit.dialogs.compose)
         }
+        // 画面のテストで、送られた画像を Gasho サーバーから読まずに描く。
+        jvmTest.dependencies {
+            implementation(libs.coil.test)
+        }
     }
 }
