@@ -8,7 +8,9 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
+import kotlinx.io.Sink
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -30,17 +32,25 @@ suspend fun downloadMedia(http: HttpClient, url: String, cookie: String?, into: 
         }
         val channel = response.bodyAsChannel()
         try {
-            SystemFileSystem.sink(into).buffered().use { sink ->
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    val n = channel.readAvailable(buffer, 0, buffer.size)
-                    if (n == -1) break
-                    sink.write(buffer, 0, n)
-                }
-            }
+            SystemFileSystem.sink(into).buffered().use { channel.copyAllTo(it) }
         } catch (e: Throwable) {
             runCatching { SystemFileSystem.delete(into, mustExist = false) }
             throw e
         }
         response.contentType()?.withoutParameters()?.toString()
     }
+
+/**
+ * channel の中身を、閉じるまで読んだ分ずつ [sink] に書く。途中で切れて理由つきで閉じたら、その理由を投げる。
+ * ktor-io（3.6.2）の readAvailable は、理由つきで閉じた channel に、理由を投げずに終わり（-1）を返す（先に `awaitContent` で
+ * 待ったときだけ投げる）。読み終えて次を待つ前に切れると、切れたのに取れたことになるので、終わったあとに閉じた理由を見る。
+ */
+internal suspend fun ByteReadChannel.copyAllTo(sink: Sink) {
+    val buffer = ByteArray(64 * 1024)
+    while (true) {
+        val n = readAvailable(buffer, 0, buffer.size)
+        if (n == -1) break
+        sink.write(buffer, 0, n)
+    }
+    closedCause?.let { throw it }
+}

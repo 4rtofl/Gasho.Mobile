@@ -13,6 +13,7 @@ import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.close
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.Buffer
 import kotlinx.io.IOException
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
@@ -95,5 +96,32 @@ class MediaDownloadTest {
         }
         assertFailsWith<IOException> { downloadMedia(cut, url, null, into) }
         assertFalse(SystemFileSystem.exists(into))
+    }
+
+    /**
+     * 読み手が中身を読み終えて、次を待つ前に切れたとき。ktor-io の readAvailable は、理由つきで閉じた channel に、理由を投げずに
+     * 終わり（-1）を返す。Android の CI で、上のテストがこの順になり、切れたのに取れたことになった（JVM の MockEngine は答えの
+     * 中身を別の channel に写すので、この順を外から作れない。読んで書く所を直に確かめる）。
+     */
+    @Test
+    fun 読み終えたあとに切れても失敗にする() = runTest {
+        for (size in listOf(0, 1_000, 100_000)) {
+            val body = ByteChannel()
+            body.writeFully(ByteArray(size) { it.toByte() })
+            body.close(IOException("connection reset"))
+            val written = Buffer()
+            assertFailsWith<IOException>("$size バイトのあとに切れた") { body.copyAllTo(written) }
+        }
+    }
+
+    @Test
+    fun ふつうに閉じたら全部を書く() = runTest {
+        val bytes = Random(5).nextBytes(150_000)
+        val body = ByteChannel()
+        body.writeFully(bytes)
+        body.close()
+        val written = Buffer()
+        body.copyAllTo(written)
+        assertContentEquals(bytes, written.readByteArray())
     }
 }
