@@ -18,6 +18,7 @@ sealed interface HubToClient {
         val notifications: List<GashoNotification>,
         val events: List<MachineHookEvent>,
         val operations: List<MachineHookEvent>? = null,
+        val sentAt: List<RoundedLong>? = null,
         val plugins: List<PluginInfo>? = null,
         val catalog: gasho.core.protocol.PluginCatalog? = null,
         val pluginEvents: List<gasho.core.protocol.PluginEvent>? = null,

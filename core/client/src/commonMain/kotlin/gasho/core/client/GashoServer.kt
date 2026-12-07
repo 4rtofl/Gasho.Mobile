@@ -14,10 +14,14 @@ class GashoServer private constructor(val origin: Url) {
     /** `/api/...` などの HTTP の URL。 */
     fun http(path: String): Url = URLBuilder(origin).apply { encodedPath = path }.build()
 
-    /** 画面の WebSocket（`/ws/client`）の URL。http は ws、https は wss にする。 */
+    /**
+     * 画面の WebSocket（`/ws/client`）の URL。http は ws、https は wss にする。
+     * 操作の記録は最新の分だけを頼み、指示は Gasho サーバーが送る時刻（`sentAt`）から数える。古い Gasho サーバーは引数を見ずに 48 時間分を送る。
+     */
     fun webSocket(): Url = URLBuilder(origin).apply {
         protocol = if (origin.protocol == URLProtocol.HTTPS) URLProtocol.WSS else URLProtocol.WS
         encodedPath = "/ws/client"
+        parameters.append("operations", "latest")
     }.build()
 
     override fun toString(): String = origin.toString()

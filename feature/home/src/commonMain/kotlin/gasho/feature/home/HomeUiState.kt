@@ -144,7 +144,7 @@ fun homeUiState(state: AppState, now: Long, zone: TimeZone): HomeUiState {
         busy = tile(SessionStatus.Busy),
         waiting = tile(SessionStatus.Waiting),
         idle = tile(SessionStatus.Idle),
-        sent = sentTile(state.operations, now, zone),
+        sent = sentTile(state.operations, state.sent, now, zone),
         sessions = rows.map { sessionCard(it, now, zone) },
         tokens = tokenTile(rows, now, zone),
         heatmap = tokenHeatmap(state, now),
@@ -189,11 +189,12 @@ private fun names(labels: List<String>): String = when {
 
 /**
  * 過去 24 時間に Gasho から送った指示（`Gasho:session.input` の操作）を、2 時間ごとに数える（Web の `sentTrend`）。
- * 前の 24 時間の数は、手元の操作の記録が [MAX_OPERATIONS] 件より少ないか、いちばん古いものが 48 時間より前のときだけ数える
- * （そうでなければ、記録から落ちた分があるかもしれない）。
+ * 指示の時刻は、Gasho サーバーが送ったもの（[sentAt]）を使い、送らない古い Gasho サーバーなら操作の記録から拾う。
+ * 前の 24 時間の数は、手元の時刻（または操作の記録）が [MAX_OPERATIONS] 件より少ないか、いちばん古いものが 48 時間より前のときだけ数える
+ * （そうでなければ、落ちた分があるかもしれない）。
  */
-internal fun sentTile(operations: List<MachineHookEvent>, now: Long, zone: TimeZone): SentTile {
-    val sent = operations.filter { it.event == "Gasho:session.input" }.map { it.at }
+internal fun sentTile(operations: List<MachineHookEvent>, sentAt: List<Long>?, now: Long, zone: TimeZone): SentTile {
+    val sent = sentAt ?: operations.filter { it.event == "Gasho:session.input" }.map { it.at }
     val start = now - 24 * HOUR
     val step = 2 * HOUR
     val trend = List(12) { i ->
@@ -201,8 +202,9 @@ internal fun sentTile(operations: List<MachineHookEvent>, now: Long, zone: TimeZ
         sent.count { it >= from && it < from + step }
     }
     val labels = List(12) { i -> "${clockTime(start + i * step, zone)}〜${clockTime(start + (i + 1) * step, zone)}" }
-    val oldest = operations.firstOrNull()?.at ?: now
-    val covered = operations.size < MAX_OPERATIONS || oldest <= now - 48 * HOUR
+    val kept = sentAt ?: operations.map { it.at }
+    val oldest = kept.firstOrNull() ?: now
+    val covered = kept.size < MAX_OPERATIONS || oldest <= now - 48 * HOUR
     val previous = if (covered) sent.count { it >= now - 48 * HOUR && it < start } else null
     return SentTile(total = trend.sum(), trend = trend, labels = labels, previous = previous)
 }

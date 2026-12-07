@@ -27,9 +27,9 @@ class GashoServerTest {
     fun API_と_WebSocket_の_URL_を作る() {
         val http = GashoServer.parse("100.64.1.2:7740")!!
         assertEquals("http://100.64.1.2:7740/api/pair", http.http("/api/pair").toString())
-        assertEquals("ws://100.64.1.2:7740/ws/client", http.webSocket().toString())
+        assertEquals("ws://100.64.1.2:7740/ws/client?operations=latest", http.webSocket().toString())
         val https = GashoServer.parse("https://gasho.example.ts.net")!!
-        assertEquals("wss://gasho.example.ts.net/ws/client", https.webSocket().toString())
+        assertEquals("wss://gasho.example.ts.net/ws/client?operations=latest", https.webSocket().toString())
     }
 
     @Test

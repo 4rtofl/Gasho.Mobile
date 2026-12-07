@@ -83,8 +83,16 @@ data class AppState(
     val tokenDaysReported: Boolean = false,
     val notifications: List<GashoNotification> = emptyList(),
     val events: List<MachineHookEvent> = emptyList(),
-    /** Gasho サーバーが頼まれてしたことの記録（`Gasho:` で始まる event）。古い順。 */
+    /**
+     * Gasho サーバーが頼まれてしたことの記録（`Gasho:` で始まる event）。古い順。
+     * 指示の時刻（[sent]）を送る Gasho サーバーからは最新の 20 件だけが届く。
+     */
     val operations: List<MachineHookEvent> = emptyList(),
+    /**
+     * Gasho から送った指示（`Gasho:session.input`）の時刻。古い順。Gasho サーバーが snapshot で送った直近 48 時間の分（`sentAt`）に、
+     * そのあと届いた分を足す。送らない古い Gasho サーバーなら null で、指示は [operations] から数える。
+     */
+    val sent: List<Long>? = null,
     val transcripts: Map<SessionKey, TranscriptState> = emptyMap(),
     val graphs: Map<GraphKey, GraphState> = emptyMap(),
     val dirs: Map<FileKey, DirState> = emptyMap(),
