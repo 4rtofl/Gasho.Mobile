@@ -768,6 +768,15 @@ object Lucide {
         }
     }
 
+    /** `share` */
+    val Share: ImageVector by lazy {
+        lucide("Share") {
+            path("M12 2v13")
+            path("m16 6-4-4-4 4")
+            path("M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8")
+        }
+    }
+
     /** `shield-check` */
     val ShieldCheck: ImageVector by lazy {
         lucide("ShieldCheck") {

@@ -34,8 +34,15 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.kotlinx.coroutines.swing)
         }
+        // androidMain は、その target を作るときだけある（build-logic の GashoPlatforms）。
+        matching { it.name == "androidMain" }.configureEach {
+            // 送られたファイルを共有シートに渡す（FileProvider）。
+            dependencies { implementation(libs.androidx.core) }
+        }
         jvmTest.dependencies {
             implementation(project(":core:testing"))
+            // 送られたファイルを取って共有シートに渡すテストで、Gasho サーバーの答えを作る。
+            implementation(libs.ktor.client.mock)
         }
     }
     // iOS のアプリ（app/ios）が読み込む framework。

@@ -3,6 +3,7 @@ package gasho.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import coil3.compose.setSingletonImageLoaderFactory
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -24,6 +25,7 @@ import gasho.feature.pair.PairScreen
 import gasho.feature.pair.UnreachableScreen
 import gasho.feature.pair.guessDeviceName
 import gasho.feature.pair.pairUiState
+import gasho.feature.session.LocalSentFileShare
 
 /**
  * アプリ全体。iOS・Android・デスクトップで同じものを出す。登録の前は、Web の `App.tsx` と同じく `AppState.auth` で表示を
@@ -47,28 +49,32 @@ fun GashoApp(graph: AppGraph, leaveApp: (() -> Unit)? = null) {
         LaunchedEffect(state.auth) {
             if (state.auth != Auth.Unregistered) changingServer = false
         }
+        // Claude が送ったファイルを共有シートに渡す（登録の Cookie を付けて取る）。画面を移っても取り続ける。
+        val share = rememberSentFileShare(graph.registrations)
         // メニュー・ダイアログ・ドロワーは、この上に重ねて描く。
-        LayerHost(Modifier.fillMaxSize().background(GashoTheme.colors.background)) {
-            when (state.auth) {
-                Auth.Checking -> LoadingScreen()
-                Auth.Unreachable -> UnreachableScreen(
-                    onChangeServer = {
-                        changingServer = true
-                        store.changeServer()
-                    },
-                )
-                Auth.Unregistered -> {
-                    NavigationBackHandler(
-                        state = rememberNavigationEventState(NavigationEventInfo.None),
-                        isBackEnabled = changingServer,
-                        onBackCompleted = {
-                            changingServer = false
-                            store.start()
+        CompositionLocalProvider(LocalSentFileShare provides share) {
+            LayerHost(Modifier.fillMaxSize().background(GashoTheme.colors.background)) {
+                when (state.auth) {
+                    Auth.Checking -> LoadingScreen()
+                    Auth.Unreachable -> UnreachableScreen(
+                        onChangeServer = {
+                            changingServer = true
+                            store.changeServer()
                         },
                     )
-                    PairScreen(pairUiState(state, guessDeviceName()), onPair = store::pair)
+                    Auth.Unregistered -> {
+                        NavigationBackHandler(
+                            state = rememberNavigationEventState(NavigationEventInfo.None),
+                            isBackEnabled = changingServer,
+                            onBackCompleted = {
+                                changingServer = false
+                                store.start()
+                            },
+                        )
+                        PairScreen(pairUiState(state, guessDeviceName()), onPair = store::pair)
+                    }
+                    Auth.Registered -> AppFrame(graph, state, leaveApp)
                 }
-                Auth.Registered -> AppFrame(graph, state, leaveApp)
             }
         }
     }

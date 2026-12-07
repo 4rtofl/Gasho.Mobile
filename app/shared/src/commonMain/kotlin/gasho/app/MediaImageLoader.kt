@@ -27,12 +27,14 @@ internal fun mediaImageLoader(context: PlatformContext, registrations: Registrat
 /** 登録した Gasho サーバーへの読み込みにだけ、登録の Cookie を付ける。 */
 private class DeviceCookie(private val registrations: RegistrationStore) : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
-        val registration = registrations.read()
-        val url = chain.request.data as? String
-        if (registration == null || url == null || !url.startsWith(registration.server.toString().trimEnd('/') + "/")) return chain.proceed()
+        val url = chain.request.data as? String ?: return chain.proceed()
+        val cookie = registrations.read()?.cookieFor(url) ?: return chain.proceed()
         val headers = chain.request.httpHeaders.newBuilder()
-            .set(HttpHeaders.Cookie, "${Registration.COOKIE_NAME}=${registration.cookie}")
+            .set(HttpHeaders.Cookie, "${Registration.COOKIE_NAME}=$cookie")
             .build()
         return chain.withRequest(chain.request.newBuilder().httpHeaders(headers).build()).proceed()
     }
 }
+
+/** [url] が登録した Gasho サーバーのものなら、付ける Cookie の値。ほかの所には付けない。 */
+internal fun Registration.cookieFor(url: String): String? = cookie.takeIf { url.startsWith(server.toString().trimEnd('/') + "/") }

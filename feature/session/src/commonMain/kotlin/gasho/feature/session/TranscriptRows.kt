@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.Icon
+import gasho.core.designsystem.component.Spinner
 import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.component.tappable
 import gasho.core.designsystem.cssBorder
@@ -258,9 +259,19 @@ private fun OrphanResult(block: TranscriptBlock.ToolResult) {
     }
 }
 
-/** ファイルの札（`rounded-lg bg-white/[0.06] px-2 py-1 text-xs`）。[onClick] があれば押せる（画像を大きく出す）。 */
+/**
+ * ファイルの札（`rounded-lg bg-white/[0.06] px-2 py-1 text-xs`）。[onClick] があれば押せる（画像を大きく出す、共有シートに渡す）。
+ * [trailing]: 名前の後ろの絵（押すと共有シートに渡す札の共有の絵）。[busy]: 取っている途中なら、[icon] の代わりに回る輪を出す。
+ */
 @Composable
-internal fun FileChip(name: String, icon: ImageVector = Lucide.Paperclip, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+internal fun FileChip(
+    name: String,
+    icon: ImageVector = Lucide.Paperclip,
+    modifier: Modifier = Modifier,
+    trailing: ImageVector? = null,
+    busy: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
     Row(
         modifier
             .clip(RoundedCornerShape(8.dp))
@@ -270,8 +281,10 @@ internal fun FileChip(name: String, icon: ImageVector = Lucide.Paperclip, modifi
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, size = 14.dp, tint = GashoTheme.colors.foreground)
-        Text(name, style = chat(GashoTheme.type.xs), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (busy) Spinner(14.dp, GashoTheme.colors.foreground) else Icon(icon, contentDescription = null, size = 14.dp, tint = GashoTheme.colors.foreground)
+        // 後ろの絵があるときは、長い名前を縮めて絵を残す。
+        Text(name, if (trailing != null) Modifier.weight(1f, fill = false) else Modifier, style = chat(GashoTheme.type.xs), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        trailing?.let { Icon(it, contentDescription = null, size = 14.dp, tint = GashoTheme.colors.mutedForeground) }
     }
 }
 
