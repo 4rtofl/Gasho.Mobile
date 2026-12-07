@@ -11,6 +11,7 @@ import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIViewController
+import platform.UIKit.popoverPresentationController
 
 /**
  * iOS の共有シート（`UIActivityViewController`）。アプリの一時フォルダーの `gasho-shared/` に取ったファイルの URL を渡す。
