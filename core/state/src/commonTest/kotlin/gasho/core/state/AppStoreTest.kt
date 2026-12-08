@@ -9,6 +9,7 @@ import gasho.core.protocol.CommandResult
 import gasho.core.protocol.FileStamp
 import gasho.core.protocol.HubToClient
 import gasho.core.protocol.SessionCommand
+import gasho.core.protocol.WatchedSession
 import gasho.core.testing.FakeHub
 import gasho.core.testing.FakeHub.Companion.machine
 import gasho.core.testing.FakeHub.Companion.session
@@ -85,7 +86,8 @@ class AppStoreTest {
         assertEquals(Auth.Registered, store.state.value.auth)
         assertEquals("iPhone", store.state.value.me?.name)
         assertTrue(store.state.value.connected)
-        assertEquals(listOf<ClientToHub>(ClientToHub.Presence(visible = true)), hub.sent)
+        // 会話を表示していないことも知らせる（知らせないと、Gasho サーバーは全部の会話の追記を送る）。
+        assertEquals(listOf(ClientToHub.Presence(visible = true), ClientToHub.TranscriptWatch(emptyList())), hub.sent)
         assertFalse(store.state.value.synced)
 
         hub.say(snapshot(machine("mac", sessions = listOf(session("s1")))))
@@ -287,6 +289,7 @@ class AppStoreTest {
     @Test
     fun つなぎ直したら_開いている会話と_読み込み中のフォルダーとファイルを頼み直す() = runTest {
         val store = synced()
+        store.showTranscript("mac", "s1")
         store.loadTranscript("mac", "s1")
         store.loadDir("mac", "s1", "")
         store.loadFile("mac", "s1", "README.md")
@@ -303,12 +306,57 @@ class AppStoreTest {
         assertEquals(
             listOf(
                 ClientToHub.Presence(visible = true),
+                ClientToHub.TranscriptWatch(listOf(WatchedSession("mac", "s1"))),
                 ClientToHub.TranscriptGet("mac", "s1", before = null, limit = PAGE_SIZE),
                 ClientToHub.DirGet("mac", "s1", ""),
                 ClientToHub.FileGet("mac", "s1", "README.md"),
             ),
             hub.socket!!.received,
         )
+    }
+
+    @Test
+    fun 表示している会話を知らせ_表示しなくなった会話は_60_秒で消し_つなぎ直しても読み直さない() = runTest {
+        val store = synced()
+        val s1 = SessionKey("mac", "s1")
+        val s2 = SessionKey("mac", "s2")
+        fun open(key: SessionKey): () -> Unit {
+            val end = store.showTranscript(key.machine, key.sessionId)
+            store.loadTranscript(key.machine, key.sessionId)
+            runCurrent()
+            hub.say(HubToClient.TranscriptPage(key.machine, key.sessionId, entries = emptyList(), start = 0, total = 0))
+            runCurrent()
+            return end
+        }
+        fun watch(vararg keys: SessionKey) = ClientToHub.TranscriptWatch(keys.map { WatchedSession(it.machine, it.sessionId) })
+
+        val endS1 = open(s1)
+        // 会話を読む前に知らせる。読んだあとに足された発言が届く。
+        assertEquals(listOf(watch(s1), ClientToHub.TranscriptGet("mac", "s1", before = null, limit = PAGE_SIZE)), hub.sent.takeLast(2))
+        val endS2 = open(s2)
+        assertEquals(watch(s1, s2), hub.sent.filterIsInstance<ClientToHub.TranscriptWatch>().last())
+
+        endS1()
+        endS2()
+        assertEquals(watch(), hub.sent.last())
+        // s2 は、消える前に出し直したので残る。
+        val againS2 = store.showTranscript("mac", "s2")
+        wait(KEEP_HIDDEN - 1.milliseconds)
+        assertEquals(setOf(s1, s2), store.state.value.transcripts.keys)
+        wait(1.milliseconds)
+        assertEquals(setOf(s2), store.state.value.transcripts.keys)
+
+        // s1 を読み直して閉じる。消えるまでは持つが、つなぎ直しても読み直さない。
+        open(s1)()
+        hub.drop()
+        runCurrent()
+        wait(1.seconds)
+        assertEquals(setOf(s1, s2), store.state.value.transcripts.keys)
+        assertEquals(
+            listOf(ClientToHub.Presence(visible = true), watch(s2), ClientToHub.TranscriptGet("mac", "s2", before = null, limit = PAGE_SIZE)),
+            hub.socket!!.received,
+        )
+        againS2()
     }
 
     @Test

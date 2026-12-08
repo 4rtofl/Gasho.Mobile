@@ -62,6 +62,7 @@ import gasho.core.protocol.TranscriptPage
 import gasho.core.protocol.UpdateFailure
 import gasho.core.protocol.UpdateRollback
 import gasho.core.protocol.UsageWindow
+import gasho.core.protocol.WatchedSession
 import gasho.core.protocol.WorktreeChanges
 import kotlinx.serialization.descriptors.SerialDescriptor
 
@@ -141,4 +142,5 @@ val KOTLIN_OBJECTS: Map<String, SerialDescriptor> = mapOf(
     "CommandResult" to CommandResult.serializer().descriptor,
     "SkillInfo" to SkillInfo.serializer().descriptor,
     "PastConversation" to PastConversation.serializer().descriptor,
+    "ClientToHub.sessions" to WatchedSession.serializer().descriptor,
 )
