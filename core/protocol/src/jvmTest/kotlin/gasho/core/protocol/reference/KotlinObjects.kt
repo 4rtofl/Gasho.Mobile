@@ -1,6 +1,10 @@
 package gasho.core.protocol.reference
 
+import gasho.core.protocol.AccountLogin
+import gasho.core.protocol.AgentAccount
+import gasho.core.protocol.AgentAccounts
 import gasho.core.protocol.AgentInfo
+import gasho.core.protocol.MachineAccounts
 import gasho.core.protocol.AskedOption
 import gasho.core.protocol.AskedQuestion
 import gasho.core.protocol.BackgroundTask
@@ -103,6 +107,10 @@ val KOTLIN_OBJECTS: Map<String, SerialDescriptor> = mapOf(
     "PushInfo.subscriptions" to PushInfo.Subscription.serializer().descriptor,
     "MachineMemory" to MachineMemory.serializer().descriptor,
     "AgentInfo" to AgentInfo.serializer().descriptor,
+    "AgentAccount" to AgentAccount.serializer().descriptor,
+    "AccountLogin" to AccountLogin.serializer().descriptor,
+    "AgentAccounts" to AgentAccounts.serializer().descriptor,
+    "MachineAccounts" to MachineAccounts.serializer().descriptor,
     "MachineInfo" to MachineInfo.serializer().descriptor,
     "DaemonUpdateInfo" to DaemonUpdateInfo.serializer().descriptor,
     "DaemonUpdateInfo.progress" to DaemonUpdateInfo.Progress.serializer().descriptor,

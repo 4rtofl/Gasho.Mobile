@@ -13,6 +13,50 @@ data class AgentInfo(
     val operations: List<AgentOperation>? = null,
 )
 
+/**
+ * working server に保存したエージェントのアカウント（`AgentAccount`）。`id` は、エージェントの元のフォルダー（~/.claude・~/.codex）の
+ * ものが "home"、ほかは乱数。`plan` は Claude の subscriptionType、Codex の planType。`default` は新しいセッションが使うもの。
+ */
+@Serializable
+data class AgentAccount(
+    val id: String,
+    val status: AgentStatus,
+    val email: String? = null,
+    val plan: String? = null,
+    val default: Boolean,
+)
+
+/** 進行中の新しいアカウントのログイン（`AccountLogin`）。`userCode` は Codex の device code、`needsCode` は Claude がコードを待つこと。 */
+@Serializable
+data class AccountLogin(
+    val loginId: String,
+    val url: String,
+    val userCode: String? = null,
+    val needsCode: Boolean,
+    val startedAt: RoundedLong,
+    val error: String? = null,
+)
+
+/** あるエージェントのアカウントと、進行中のログイン（1 種類に 1 つ）（`AgentAccounts`）。 */
+@Serializable
+data class AgentAccounts(
+    val accounts: List<AgentAccount>,
+    val login: AccountLogin? = null,
+)
+
+/** working server に保存したアカウントを、エージェントごとに（`MachineAccounts`）。Claude と Codex だけ。 */
+@Serializable
+data class MachineAccounts(
+    val claude: AgentAccounts? = null,
+    val codex: AgentAccounts? = null,
+) {
+    operator fun get(kind: AgentKind): AgentAccounts? = when (kind) {
+        AgentKind.Claude -> claude
+        AgentKind.Codex -> codex
+        else -> null
+    }
+}
+
 /** Claude Code の /model の一覧にあるモデル（`ModelOption`）。 */
 @Serializable
 data class ModelOption(
@@ -43,11 +87,15 @@ data class MachineInfo(
     val canReadUsage: Boolean? = null,
     /** `MachineAgents`。キーは [AgentKind] の値。入っていないエージェントは無い。 */
     val agents: Map<String, AgentInfo>? = null,
+    val canManageAccounts: Boolean? = null,
+    val accounts: MachineAccounts? = null,
     val update: DaemonUpdateInfo? = null,
     val repos: List<RegisteredRepo>? = null,
     val worktreeNames: Map<String, String>? = null,
 ) {
     fun agent(kind: AgentKind): AgentInfo? = agents?.get(kind.value)
+
+    fun accounts(kind: AgentKind): AgentAccounts? = accounts?.get(kind)
 }
 
 /** Gasho から gasho-daemon を更新できるか、と更新の進み具合（`DaemonUpdateInfo`）。 */

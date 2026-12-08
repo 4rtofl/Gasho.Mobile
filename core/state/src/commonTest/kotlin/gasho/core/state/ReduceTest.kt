@@ -1,5 +1,6 @@
 package gasho.core.state
 
+import gasho.core.protocol.GashoJson
 import gasho.core.protocol.GashoNotification
 import gasho.core.protocol.GitGraph
 import gasho.core.protocol.HubToClient
@@ -56,6 +57,22 @@ class ReduceTest {
         old = reduce(old, HubToClient.Event(event(6, "Gasho:session.input")), now)
         assertEquals(null, old.sent)
         assertEquals(listOf(5L, 6L), old.operations.map { it.at })
+    }
+
+    @Test
+    fun アカウントや知らない項目を載せた_working_server_も一覧に出す() {
+        val json = """{"type":"snapshot","notifications":[],"events":[],"machines":[
+            {"id":"b","name":"ubuntu","connected":true,"lastSeen":1,"sessions":[],"canManageAccounts":true,
+             "accounts":{"claude":{"accounts":[{"id":"home","status":"available","email":"a@example.com","default":true}],
+               "login":{"loginId":"l1","url":"https://claude.ai/oauth","needsCode":true,"startedAt":1}},
+               "antigravity":{"accounts":[],"future":1}},"somethingNew":{"x":1}},
+            {"id":"a","name":"Mac","connected":false,"lastSeen":1,"sessions":[]}
+        ]}"""
+        val s = reduce(AppState(), GashoJson.decodeFromString(HubToClient.serializer(), json), now)
+
+        assertEquals(true, s.synced)
+        assertEquals(listOf("ubuntu", "Mac"), s.machines.map { it.name })
+        assertEquals("a@example.com", s.machines.first().accounts?.claude?.accounts?.single()?.email)
     }
 
     @Test
