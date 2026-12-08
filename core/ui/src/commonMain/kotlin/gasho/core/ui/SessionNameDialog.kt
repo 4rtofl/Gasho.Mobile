@@ -122,10 +122,10 @@ fun SessionNameDialog(
                 )
             } else {
                 Text(
-                    if (sessionAgent(session) == AgentKind.Codex) {
-                        "Gasho と Codex での名前を変えます。"
-                    } else {
-                        "Gasho と公式アプリでの名前を変えます。Claude Code には /rename で伝えます（作業中なら、作業が終わってから）。"
+                    when (sessionAgent(session)) {
+                        AgentKind.Codex -> "Gasho と Codex での名前を変えます。"
+                        AgentKind.Antigravity -> "Gasho での名前を変えます。Antigravity の会話の題名は変わりません。"
+                        else -> "Gasho と公式アプリでの名前を変えます。Claude Code には /rename で伝えます（作業中なら、作業が終わってから）。"
                     },
                     style = GashoTheme.type.sm,
                     color = muted,

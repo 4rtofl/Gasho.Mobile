@@ -18,7 +18,12 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import gasho.app.AppGraph
+import gasho.core.protocol.AgentInfo
+import gasho.core.protocol.AgentKind
+import gasho.core.protocol.AgentOperation
+import gasho.core.protocol.AgentStatus
 import gasho.core.protocol.CommandResult
+import gasho.core.protocol.EffortLevel
 import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.SessionInfo
 import gasho.core.state.AppState
@@ -298,6 +303,68 @@ class SessionScreenshotTest {
     fun 起動している途中() {
         val id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
         shot("session_starting", id, WEB_NOW, change = { it.copy(starting = it.starting + (SessionKey(MAC, id) to WEB_NOW)) })
+    }
+
+    // Antigravity のセッション（4rtofl/Gasho.Mobile#18）。Web の見本は無い。上の見本と同じ状態で、mac-studio に Antigravity を足し、
+    // 開くセッションを Antigravity のものにする。
+
+    /** 印と呼び名が Antigravity になり、質問は「Antigravity からの質問」。モデルの欄は出さない。 */
+    @Test
+    fun Antigravity_の質問() =
+        shot("antigravity_question", Ids.QUESTION, WEB_NOW + 51 * SECOND, from = 281, change = { antigravity(it, Ids.QUESTION) })
+
+    /** 権限の確認は「許可」と「拒否」だけ（「今後も許可」は無い）。 */
+    @Test
+    fun Antigravity_の権限の確認() =
+        shot("antigravity_permission", Ids.WAITING, WEB_NOW + 49 * SECOND, from = 241, change = { antigravity(it, Ids.WAITING) })
+
+    /** Antigravity のセッションでは、フォークを出さない。 */
+    @Test
+    fun Antigravity_のセッションのメニュー() = antigravityTabs("antigravity_menu", 24 * SECOND) { openTabMenu() }
+
+    @Test
+    fun Antigravity_のセッションの名前の変更() = antigravityTabs("antigravity_rename", 25 * SECOND) { pickInTabMenu("名前を変更…") }
+
+    @Test
+    fun Antigravity_のセッションの削除() = antigravityTabs("antigravity_remove", 26 * SECOND) { pickInTabMenu("削除…") }
+
+    /** 「＋」の長押しで、Antigravity を選べる。ログインしていなければ押せず、理由と直し方を出す。 */
+    @Test
+    fun Antigravity_にログインしていない所で_エージェントを選んで起動() =
+        antigravityTabs("antigravity_launch_menu", 27 * SECOND, status = AgentStatus.LoginRequired) {
+            onNode(hasContentDescription("この worktree で新しいセッションを起動")).performTouchInput { longClick() }
+            waitForIdle()
+        }
+
+    private fun antigravityTabs(name: String, at: Long, status: AgentStatus = AgentStatus.Available, then: ComposeUiTest.() -> Unit) =
+        shot(name, Ids.IDLE, WEB_NOW_3 + at, from = 41, now = WEB_NOW_3, change = { antigravity(it, Ids.IDLE, status) }) {
+            onNode(hasContentDescription("ヘッダーを表示")).performClick()
+            waitForIdle()
+            then()
+        }
+}
+
+/**
+ * mac-studio に Antigravity（gasho-daemon 1.23.2 以降の、モデルの一覧を学ぶ前の operations）を足し、[id] のセッションを Antigravity の
+ * ものにする。権限の確認には「今後も許可」を付けない（gasho-daemon は付けない）。
+ */
+private fun antigravity(state: AppState, id: String, status: AgentStatus = AgentStatus.Available): AppState {
+    val agy = AgentInfo(
+        status = status,
+        version = "1.5.26",
+        canLaunch = true,
+        operations = listOf(AgentOperation.Effort, AgentOperation.Files, AgentOperation.Skills),
+    )
+    val withAgent = state.copy(
+        machines = state.machines.map { m -> if (m.id != MAC) m else m.copy(agents = m.agents.orEmpty() + (AgentKind.Antigravity.value to agy)) },
+    )
+    return withSession(withAgent, id) { s ->
+        s.copy(
+            agent = AgentKind.Antigravity,
+            model = "gemini-4-neon",
+            effort = EffortLevel.High,
+            permissionRequests = s.permissionRequests?.map { it.copy(always = null) },
+        )
     }
 }
 

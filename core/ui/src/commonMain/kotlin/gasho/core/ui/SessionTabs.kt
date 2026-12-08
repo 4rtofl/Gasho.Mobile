@@ -62,9 +62,10 @@ import gasho.core.state.worktree.SessionAction
 import gasho.core.state.worktree.SessionActionRequest
 import gasho.core.state.worktree.WorktreeSessions
 import gasho.core.state.worktree.agentName
+import gasho.core.state.worktree.agentProblem
 import gasho.core.state.worktree.canDo
-import gasho.core.state.worktree.codexOffered
-import gasho.core.state.worktree.codexProblem
+import gasho.core.state.worktree.choosesAgent
+import gasho.core.state.worktree.offeredAgents
 import gasho.core.state.worktree.sessionActionsUnavailable
 import gasho.core.state.worktree.sessionAgent
 import gasho.core.state.worktree.sessionDot
@@ -85,7 +86,7 @@ data class LaunchButton(val canLaunch: Boolean, val launching: Boolean)
  * タブを長押しすると、セッションのメニュー（名前の変更・フォーク・削除）を出し、選んだものを [onAction] に渡す（ダイアログは
  * アプリの枠が出す: タブが描き直されても、フォークで画面が変わっても残す）。タブの「×」は、作業を止めるか送信待ちを捨てる
  * ときは [onAction] の削除で先に聞き、それ以外はすぐ [onRemove] で消す。消せなかった理由は、行に場所が無いことがあるので
- * [onNotice] で画面の上に出す。「＋」は既定のエージェントで始め（[onLaunch] に null）、Codex を使える working server では
+ * [onNotice] で画面の上に出す。「＋」は既定のエージェントで始め（[onLaunch] に null）、Codex や Antigravity を選べる working server では
  * 長押しでエージェントを選ぶ。[connected]: Gasho サーバーにつながっているか（過去の会話の一覧が、つながり直したら読み直す）。
  * [trailing] は、タブを横に動かしても見えたままにする行の右端のもの（幅の広い形の、ヘッダーを出し入れするボタン。`mr-2`）。
  */
@@ -179,8 +180,9 @@ internal fun TabSquareButton(
 }
 
 /**
- * 「＋」（Web の `LaunchMenu` を付けたボタン）。押すと既定のエージェントで始める。Codex を使える working server では、長押しで
- * エージェントを選んで始める（既定のエージェントは変えない）。Codex を使えなければ、その理由を添えて押せなくする。
+ * 「＋」（Web の `LaunchMenu` を付けたボタン）。押すと既定のエージェントで始める。Claude Code のほかのエージェント（Codex・
+ * Antigravity）を選べる working server では、長押しでエージェントを選んで始める（既定のエージェントは変えない）。使えないエージェントは、
+ * その理由を添えて押せなくする。
  */
 @Composable
 private fun NewSessionButton(machine: MachineInfo, launch: LaunchButton, onLaunch: (AgentKind?) -> Unit) {
@@ -191,21 +193,20 @@ private fun NewSessionButton(machine: MachineInfo, launch: LaunchButton, onLaunc
         label = "この worktree で新しいセッションを起動",
         onClick = { onLaunch(null) },
         longClickLabel = "エージェントを選んで起動",
-        onLongClick = if (codexOffered(machine)) ({ at -> menuAt = at }) else null,
+        onLongClick = if (choosesAgent(machine)) ({ at -> menuAt = at }) else null,
     ) {
         if (launch.launching) Spinner(16.dp, colors.mutedForeground) else Icon(Lucide.Plus, contentDescription = null, size = 16.dp, tint = colors.mutedForeground)
     }
     val at = menuAt ?: return
-    val problem = codexProblem(machine)
     val pick = { agent: AgentKind ->
         menuAt = null
         onLaunch(agent)
     }
     Menu(anchor = MenuAnchor.At(at), onDismiss = { menuAt = null }, label = "エージェントを選んで起動") {
         MenuLabel("エージェントを選んで起動")
-        MenuItem(agentName(AgentKind.Claude), onClick = { pick(AgentKind.Claude) })
-        MenuItem(agentName(AgentKind.Codex), onClick = { pick(AgentKind.Codex) }, enabled = problem == null)
-        problem?.let { MenuNote(it) }
+        val agents = offeredAgents(machine)
+        for (agent in agents) MenuItem(agentName(agent), onClick = { pick(agent) }, enabled = agentProblem(machine, agent) == null)
+        for (agent in agents) agentProblem(machine, agent)?.let { MenuNote(it) }
     }
 }
 

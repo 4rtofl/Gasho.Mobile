@@ -105,6 +105,13 @@ class DevicesScreenshotTest {
         onNodeWithText("すべて更新（1）").performClick()
     }
 
+    /**
+     * Antigravity（4rtofl/Gasho.Mobile#18）。Web の見本は無い。mac-studio は agy にログインしていない（直し方のコマンドを出す）。
+     * ubuntu-gpu は Antigravity を知る gasho-daemon（1.23.2）だが、agy が見つからない。
+     */
+    @Test
+    fun Antigravity_にログインしていない_agy_が見つからない() = devices("devices_antigravity", antigravityStates(), Route.Devices(DevicesSection.Updates))
+
     @Test
     fun Gasho_サーバーを戻す() = devices("devices_server_back_confirm", updating()) {
         onNodeWithText("0.28.0 に戻す").performScrollTo().performClick()
@@ -157,6 +164,22 @@ private fun updating(): AppState {
                 SampleWorld.UBUNTU_GPU -> m.copy(
                     update = DaemonUpdateInfo(canUpdate = true, progress = DaemonUpdateInfo.Progress("0.42.0", DaemonUpdateStep.Restart, NOW - 3 * 60_000)),
                 )
+                else -> m
+            }
+        },
+    )
+}
+
+/** [Antigravity_にログインしていない_agy_が見つからない] の状態。ubuntu-gpu は、オフラインの見本をつながったことにする。 */
+private fun antigravityStates(): AppState {
+    val state = SampleWorld.appState(NOW, offline = true)
+    return state.copy(
+        machines = state.machines.map { m ->
+            when (m.id) {
+                SampleWorld.MAC_STUDIO -> m.copy(
+                    agents = m.agents.orEmpty() + (AgentKind.Antigravity.value to AgentInfo(status = AgentStatus.LoginRequired, version = "1.5.26", canLaunch = true)),
+                )
+                SampleWorld.UBUNTU_GPU -> m.copy(connected = true, lastSeen = NOW, daemonVersion = "1.23.2")
                 else -> m
             }
         },

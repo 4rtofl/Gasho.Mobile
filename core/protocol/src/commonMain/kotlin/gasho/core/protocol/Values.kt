@@ -156,7 +156,7 @@ value class NotificationKind(val value: String) {
     }
 }
 
-/** コーディングのエージェント（`AgentKind`）。 */
+/** コーディングのエージェント（`AgentKind`）。antigravity は Antigravity CLI（`agy acp`）。 */
 @Serializable
 @JvmInline
 value class AgentKind(val value: String) {
@@ -165,8 +165,9 @@ value class AgentKind(val value: String) {
     companion object {
         val Claude = AgentKind("claude")
         val Codex = AgentKind("codex")
+        val Antigravity = AgentKind("antigravity")
 
-        val known: List<AgentKind> = listOf(Claude, Codex)
+        val known: List<AgentKind> = listOf(Claude, Codex, Antigravity)
     }
 }
 
