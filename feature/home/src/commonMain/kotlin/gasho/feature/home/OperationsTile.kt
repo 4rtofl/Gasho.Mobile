@@ -40,6 +40,7 @@ private fun operationIcon(event: String): ImageVector = when (event) {
     "Gasho:file.write" -> Lucide.FilePen
     "Gasho:worktree.remove" -> Lucide.FolderX
     "Gasho:daemon.update" -> Lucide.CircleArrowUp
+    "Gasho:terminal.open", "Gasho:terminal.close", "Gasho:terminal.end" -> Lucide.SquareTerminal
     else -> if (event.startsWith("Gasho:plugin.")) Lucide.Puzzle else Lucide.Send
 }
 
