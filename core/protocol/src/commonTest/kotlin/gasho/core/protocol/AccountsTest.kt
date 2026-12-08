@@ -63,7 +63,7 @@ class AccountsTest {
     }
 
     @Test
-    fun 知らないエージェントと状態と項目のアカウントを落とさずに読む() {
+    fun 知らないエージェントは読み飛ばし_知らない状態と項目のアカウントを落とさずに読む() {
         val future = """{
             "antigravity":{"accounts":[{"id":"home","status":"available","default":true}]},
             "claude":{"accounts":[{"id":"home","status":"expired","default":true,"org":"acme"}],"pending":2}
@@ -75,7 +75,7 @@ class AccountsTest {
 
         val m = snapshot.machines.single()
         assertEquals(listOf("mac"), snapshot.machines.map { it.name })
-        assertEquals("home", m.accounts?.get("antigravity")?.accounts?.single()?.id)
+        assertNull(m.accounts?.get(AgentKind("antigravity")))
         val home = m.accounts(AgentKind.Claude)!!.accounts.single()
         assertEquals(AgentStatus("expired"), home.status)
         assertNull(m.accounts(AgentKind.Claude)!!.login)

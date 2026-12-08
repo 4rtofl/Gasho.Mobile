@@ -72,7 +72,7 @@ class ReduceTest {
 
         assertEquals(true, s.synced)
         assertEquals(listOf("ubuntu", "Mac"), s.machines.map { it.name })
-        assertEquals("a@example.com", s.machines.first().accounts?.get("claude")?.accounts?.single()?.email)
+        assertEquals("a@example.com", s.machines.first().accounts?.claude?.accounts?.single()?.email)
     }
 
     @Test

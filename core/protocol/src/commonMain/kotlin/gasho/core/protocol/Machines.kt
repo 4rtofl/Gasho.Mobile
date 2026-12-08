@@ -44,6 +44,19 @@ data class AgentAccounts(
     val login: AccountLogin? = null,
 )
 
+/** working server に保存したアカウントを、エージェントごとに（`MachineAccounts`）。Claude と Codex だけ。 */
+@Serializable
+data class MachineAccounts(
+    val claude: AgentAccounts? = null,
+    val codex: AgentAccounts? = null,
+) {
+    operator fun get(kind: AgentKind): AgentAccounts? = when (kind) {
+        AgentKind.Claude -> claude
+        AgentKind.Codex -> codex
+        else -> null
+    }
+}
+
 /** Claude Code の /model の一覧にあるモデル（`ModelOption`）。 */
 @Serializable
 data class ModelOption(
@@ -75,15 +88,14 @@ data class MachineInfo(
     /** `MachineAgents`。キーは [AgentKind] の値。入っていないエージェントは無い。 */
     val agents: Map<String, AgentInfo>? = null,
     val canManageAccounts: Boolean? = null,
-    /** `MachineAccounts`。キーは [AgentKind] の値。 */
-    val accounts: Map<String, AgentAccounts>? = null,
+    val accounts: MachineAccounts? = null,
     val update: DaemonUpdateInfo? = null,
     val repos: List<RegisteredRepo>? = null,
     val worktreeNames: Map<String, String>? = null,
 ) {
     fun agent(kind: AgentKind): AgentInfo? = agents?.get(kind.value)
 
-    fun accounts(kind: AgentKind): AgentAccounts? = accounts?.get(kind.value)
+    fun accounts(kind: AgentKind): AgentAccounts? = accounts?.get(kind)
 }
 
 /** Gasho から gasho-daemon を更新できるか、と更新の進み具合（`DaemonUpdateInfo`）。 */
