@@ -1,6 +1,7 @@
 package gasho.app.frame
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -99,6 +100,12 @@ internal fun Session(
         composer.drafts.update(key) { d -> if (d.unsent.isEmpty()) d else d.copy(unsent = notRecordedYet(d.unsent, t.entries, t.start, zone)) }
     }
 
+    // 会話を読む前に、表示していると知らせる。読んだあとに足された発言が、このアプリに届く。
+    val managed = shown != null
+    DisposableEffect(machine, sessionId, managed) {
+        val end = if (managed) store.showTranscript(machine, sessionId) else null
+        onDispose { end?.invoke() }
+    }
     LaunchedEffect(machine, sessionId, online) {
         if (online) store.loadTranscript(machine, sessionId)
     }

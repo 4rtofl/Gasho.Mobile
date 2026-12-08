@@ -21,11 +21,14 @@ import gasho.core.protocol.HubToClient
 import gasho.core.protocol.PluginCommand
 import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.SessionModel
+import gasho.core.protocol.WatchedSession
 import gasho.core.state.worktree.UPDATE_ALL_WAIT
 import gasho.core.state.worktree.UpdateOutcome
 import gasho.core.state.worktree.updateOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,6 +55,12 @@ val SERVER_TIMEOUT: Duration = 20.seconds
 /** ファイルを書く答えを待つ時間。Gasho サーバーが working server を待つ時間より少し長い（Web と同じ）。 */
 val FILE_WRITE_TIMEOUT: Duration = 20.seconds
 
+/**
+ * 表示しなくなった会話を持っておく時間（Web と同じ）。そのあいだに開き直すと、上へ遡って読んだ分が、読み直した最新のページの上に
+ * 残る。Gasho サーバーは、そのあいだに足された発言を送らない。
+ */
+val KEEP_HIDDEN: Duration = 60.seconds
+
 /** 答えが来たら、始めたセッションのページを開く操作。 */
 private fun SessionCommand.starts(): Boolean =
     this is SessionCommand.SessionLaunch || this is SessionCommand.SessionFork || this is SessionCommand.SessionResume
@@ -75,6 +84,12 @@ class AppStore(
 
     private var connection: HubConnection? = null
     private var visible = true
+
+    /** 表示している会話と、それを表示している部分の数。 */
+    private val shown = mutableMapOf<SessionKey, Int>()
+
+    /** 表示しなくなった会話を、[KEEP_HIDDEN] たってから消すもの。 */
+    private val hidden = mutableMapOf<SessionKey, Job>()
 
     internal fun now(): Long = clock.now().toEpochMilliseconds()
 
@@ -159,6 +174,8 @@ class AppStore(
     fun becomeUnregistered() {
         connection?.stop()
         connection = null
+        hidden.values.forEach { it.cancel() }
+        hidden.clear()
         mutableState.value = AppState(auth = Auth.Unregistered, hub = mutableState.value.hub)
     }
 
@@ -217,12 +234,14 @@ class AppStore(
     }
 
     /**
-     * つないだ直後に頼み直す。画面にある会話は最新のページを読み直す（切れているあいだの発言を取りこぼしたかもしれない）。
-     * 切れる直前に頼んだグラフ・フォルダー・ファイルは失われているので、頼み直す。
+     * つないだ直後に頼み直す。表示している会話を知らせ、その会話は最新のページを読み直す（切れているあいだの発言を取りこぼしたかも
+     * しれない）。知らせを先に送るので、読み直したあとに足された発言は届く。切れる直前に頼んだグラフ・フォルダー・ファイルは
+     * 失われているので、頼み直す。
      */
     private fun askAgain() {
+        sendWatch()
         val s = state.value
-        for (key in s.transcripts.keys) requestPage(key, before = null)
+        for (key in shown.keys) if (key in s.transcripts) requestPage(key, before = null)
         for ((key, g) in s.graphs) if (g.loading) send(ClientToHub.GitGraphGet(key.machine, key.sessionId, key.repo.ifEmpty { null }))
         for ((key, d) in s.dirs) if (d.loading) send(ClientToHub.DirGet(key.machine, key.sessionId, key.path))
         for ((key, f) in s.files) if (f.loading && key.path.isNotEmpty()) send(ClientToHub.FileGet(key.machine, key.sessionId, key.path))
@@ -230,6 +249,40 @@ class AppStore(
 
     /** 送る。つながっていなければ送らずに false。 */
     fun send(message: ClientToHub): Boolean = connection?.send(message) ?: false
+
+    /**
+     * 会話を画面に出す。返した関数を呼ぶまで、Gasho サーバーはこの会話に足された発言を送る。会話を読む前に呼ぶ。
+     * 表示しなくなった会話は、[KEEP_HIDDEN] たったら消す（そのあいだに出し直せば残す）。
+     */
+    fun showTranscript(machine: String, sessionId: String): () -> Unit {
+        val key = SessionKey(machine, sessionId)
+        hidden.remove(key)?.cancel()
+        val parts = shown[key] ?: 0
+        shown[key] = parts + 1
+        if (parts == 0) sendWatch()
+        var ended = false
+        return end@{
+            if (ended) return@end
+            ended = true
+            val left = (shown[key] ?: 1) - 1
+            if (left > 0) {
+                shown[key] = left
+                return@end
+            }
+            shown.remove(key)
+            sendWatch()
+            hidden[key] = scope.launch {
+                delay(KEEP_HIDDEN)
+                hidden.remove(key)
+                mutableState.update { it.copy(transcripts = it.transcripts - key) }
+            }
+        }
+    }
+
+    /** 表示している会話を Gasho サーバーに知らせる。その会話に足された発言だけが届く。 */
+    private fun sendWatch() {
+        send(ClientToHub.TranscriptWatch(shown.keys.map { WatchedSession(it.machine, it.sessionId) }))
+    }
 
     /** 最新のページを読む。[older] なら、読み込んである発言より前のページを読む。 */
     fun loadTranscript(machine: String, sessionId: String, older: Boolean = false) {

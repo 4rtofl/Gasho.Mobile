@@ -16,6 +16,13 @@ sealed interface ClientToHub {
     @Serializable
     data class TranscriptGet(val machine: String, val sessionId: String, val before: RoundedInt? = null, val limit: RoundedInt) : ClientToHub
 
+    /**
+     * アプリが今表示している会話（100 件まで）。前に送った一覧と入れ替える。Gasho サーバーは、この会話の `transcript.append` だけを
+     * 送る（gasho-hub 1.12.0 から。4rtofl/Gasho.Hub の docs/transcripts.md）。送らないあいだは、全部の会話の追記が届く。
+     */
+    @Serializable
+    data class TranscriptWatch(val sessions: List<WatchedSession>) : ClientToHub
+
     @Serializable
     data class GitGraphGet(val machine: String, val sessionId: String, val repo: String? = null) : ClientToHub
 
@@ -91,6 +98,7 @@ sealed interface ClientToHub {
         serialName = "gasho.ClientToHub",
         cases = listOf(
             tagged("transcript.get", TranscriptGet.serializer()),
+            tagged("transcript.watch", TranscriptWatch.serializer()),
             tagged("git.graph.get", GitGraphGet.serializer()),
             tagged("dir.get", DirGet.serializer()),
             tagged("file.get", FileGet.serializer()),
@@ -116,6 +124,10 @@ sealed interface ClientToHub {
         unknownJson = { (it as? Unknown)?.json },
     )
 }
+
+/** [ClientToHub.TranscriptWatch] の会話。 */
+@Serializable
+data class WatchedSession(val machine: String, val sessionId: String)
 
 /** [ClientToHub.Command]: [SessionCommand] の JSON に `requestId` と `machine` を足して読み書きする。 */
 private object CommandCase : TaggedCase<ClientToHub> {

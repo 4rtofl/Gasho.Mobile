@@ -2,7 +2,7 @@
 
 `index.ts` は、4rtofl/Gasho.Web の `packages/protocol/src/index.ts` を変えずに写したもの。`core/protocol` の Kotlin の型は、これから手で写した（`docs/decisions.md` の「protocol の型」）。
 
-- 元の commit: `d9ceaa3d61c7cda8ba41181ff7a0b2655cecf60b`（Gasho.Web の main、2026-12-03）
+- 元の commit: `d9ceaa3d61c7cda8ba41181ff7a0b2655cecf60b`（Gasho.Web の main、2026-12-03）。`transcript.watch` だけは、4rtofl/Gasho.Web#40 で足した同じ文を先に写した（4rtofl/Gasho.Epic#43）
 - `core/protocol` の `jvmTest`（`ReferenceProtocolTest`）が、この `index.ts` の `HubToClient`・`ClientToHub` からたどれる型と、Kotlin の型を比べる。
 
 ## 元の protocol が変わったとき
