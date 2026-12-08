@@ -151,7 +151,7 @@ class HomeUiStateTest {
             sent(now - 60_000L),
             MachineHookEvent(sessionId = Ids.BUSY, event = "Stop", at = now - 60_000L, machine = MAC_STUDIO),
         )
-        val tile = sentTile(ops, now, tokyo)
+        val tile = sentTile(ops, null, now, tokyo)
         assertEquals(3, tile.total)
         assertEquals(listOf(1) + List(10) { 0 } + listOf(2), tile.trend)
         // NOW は日本時間の 12 月 4 日 12:00。
@@ -163,11 +163,31 @@ class HomeUiStateTest {
     @Test
     fun 前の24時間は_操作の記録が48時間前まで届いていなければ数えない() {
         val full = List(MAX_OPERATIONS) { sent(now - 10 * hour + it) }
-        assertNull(sentTile(full, now, tokyo).previous)
+        assertNull(sentTile(full, null, now, tokyo).previous)
         // いちばん古いものが 48 時間より前なら、記録が満杯でも前の 24 時間はそろっている。
         val old = listOf(sent(now - 49 * hour)) + full.drop(1)
-        assertEquals(0, sentTile(old, now, tokyo).previous)
-        assertEquals(0, sentTile(emptyList(), now, tokyo).previous)
+        assertEquals(0, sentTile(old, null, now, tokyo).previous)
+        assertEquals(0, sentTile(emptyList(), null, now, tokyo).previous)
+        // Gasho サーバーが送った指示の時刻でも同じ。
+        val times = full.map { it.at }
+        assertNull(sentTile(emptyList(), times, now, tokyo).previous)
+        assertEquals(0, sentTile(emptyList(), times.drop(1), now, tokyo).previous)
+    }
+
+    @Test
+    fun 送った指示は_Gasho_サーバーが送った時刻から数えても_48時間分の操作の記録から数えた値と同じ() {
+        // 前の 24 時間に 1 件、過去 24 時間に 5 件。ほかの操作に混ざっている。
+        val inputs = listOf(30 * hour, 23 * hour + 30 * 60_000L, 21 * hour, 15 * hour, 9 * hour, hour).map { now - it }
+        val ops = (inputs.map { sent(it) } + List(30) { MachineHookEvent(sessionId = Ids.BUSY, event = "Gasho:session.rename", at = now - 50 * 60_000L + it * 60_000L, machine = MAC_STUDIO) })
+            .sortedBy { it.at }
+        val latest = ops.takeLast(20)
+        assertEquals(listOf(1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1), sentTile(ops, null, now, tokyo).trend)
+        // 時計が進むと区切りも動く。それでも同じ。
+        for (t in listOf(now, now + 90 * 60_000L, now + 5 * hour, now + 25 * hour)) {
+            assertEquals(sentTile(ops, null, t, tokyo), sentTile(latest, inputs, t, tokyo))
+        }
+        val state = SampleWorld.appState(now)
+        assertEquals(ui(state.copy(operations = ops)).sent, ui(state.copy(operations = latest, sent = inputs)).sent)
     }
 
     @Test

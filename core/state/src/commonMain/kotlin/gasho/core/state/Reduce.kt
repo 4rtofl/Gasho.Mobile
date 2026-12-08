@@ -6,7 +6,7 @@ import gasho.core.protocol.MachineHookEvent
 /** 持っておく event の数。 */
 const val MAX_EVENTS = 300
 
-/** 持っておく、Gasho サーバーが頼まれてしたことの記録の数（Gasho サーバーが送る数の上限、`Store.recentOperations`）。 */
+/** 持っておく、Gasho サーバーが頼まれてしたことの記録と指示の時刻の数（Gasho サーバーが送る数の上限、store の `RecentOperations`・`SentTimes`）。 */
 const val MAX_OPERATIONS = 2000
 
 /** 持っておく通知の数。 */
@@ -40,6 +40,7 @@ fun reduce(state: AppState, message: HubToClient, now: Long): AppState = when (m
         notifications = message.notifications,
         events = message.events.takeLast(MAX_EVENTS),
         operations = (message.operations ?: message.events.filter { it.isOperation() }).takeLast(MAX_OPERATIONS),
+        sent = message.sentAt?.takeLast(MAX_OPERATIONS),
         plugins = message.plugins.orEmpty(),
         catalog = message.catalog,
         latest = message.latest,
@@ -104,6 +105,7 @@ fun reduce(state: AppState, message: HubToClient, now: Long): AppState = when (m
     is HubToClient.Event -> state.copy(
         events = (state.events + message.event).takeLast(MAX_EVENTS),
         operations = if (message.event.isOperation()) (state.operations + message.event).takeLast(MAX_OPERATIONS) else state.operations,
+        sent = if (message.event.event == "Gasho:session.input") state.sent?.let { (it + message.event.at).takeLast(MAX_OPERATIONS) } else state.sent,
     )
     // 読めなかったときは、前に読んだものを、理由と一緒に出し続ける。
     is HubToClient.GitGraph -> {

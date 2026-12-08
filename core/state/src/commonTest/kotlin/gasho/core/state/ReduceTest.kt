@@ -43,6 +43,22 @@ class ReduceTest {
     }
 
     @Test
+    fun 指示の時刻は_snapshot_で受け取り_そのあと届いた指示を足す_古い_Gasho_サーバーなら持たない() {
+        val latest = listOf(event(5, "Gasho:session.rename"))
+        var s = reduce(AppState(), snapshot(machine("mac")).copy(operations = latest, sentAt = listOf(1L, 2L)), now)
+        assertEquals(listOf(1L, 2L), s.sent)
+        s = reduce(s, HubToClient.Event(event(6, "Gasho:session.input")), now)
+        s = reduce(s, HubToClient.Event(event(7, "Gasho:session.rename")), now)
+        assertEquals(listOf(1L, 2L, 6L), s.sent)
+        assertEquals(listOf(5L, 6L, 7L), s.operations.map { it.at })
+
+        var old = reduce(AppState(), snapshot(machine("mac")).copy(operations = latest), now)
+        old = reduce(old, HubToClient.Event(event(6, "Gasho:session.input")), now)
+        assertEquals(null, old.sent)
+        assertEquals(listOf(5L, 6L), old.operations.map { it.at })
+    }
+
+    @Test
     fun working_server_は置き換えて名前の順に並べる() {
         var s = reduce(AppState(), snapshot(machine("b", "ubuntu"), machine("a", "Mac")), now)
         s = reduce(s, HubToClient.Machine(machine("b", "ubuntu", sessions = listOf(session("s9")))), now)

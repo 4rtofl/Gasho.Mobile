@@ -37,6 +37,9 @@ internal val OPERATION_EVENTS: List<String> = listOf(
     "Gasho:plugin.update",
     "Gasho:plugin.remove",
     "Gasho:daemon.update",
+    "Gasho:terminal.open",
+    "Gasho:terminal.close",
+    "Gasho:terminal.end",
 )
 
 /** 「最近の操作」のタイルに出す操作の数（Web の `OPERATIONS_SHOWN`）。 */
@@ -92,6 +95,16 @@ internal fun operationText(e: MachineHookEvent): String {
         "Gasho:plugin.update" -> "プラグインを更新：$summary"
         "Gasho:plugin.remove" -> "プラグインを外した：${LINK.replaceFirst(summary, "")}"
         "Gasho:plugin.call" -> summary
+        // プラグインのターミナル（プラグインの API 1.22）: 「Name：フォルダー」。プラグインの名前だけを出す。
+        "Gasho:terminal.open", "Gasho:terminal.close", "Gasho:terminal.end" -> {
+            val what = when (e.event) {
+                "Gasho:terminal.open" -> "ターミナルを開いた"
+                "Gasho:terminal.close" -> "ターミナルを閉じた"
+                else -> "ターミナルを終了"
+            }
+            val plugin = summary.substringBefore("：")
+            if (plugin.isNotEmpty()) "$what：$plugin" else what
+        }
         // 「0.15.0 → 0.16.0」: 動いていた版と、頼んだ版。
         "Gasho:daemon.update" -> "gasho-daemon を更新：$summary"
         // フォルダーを、最後の名前で。Claude Code に信頼させたときは「[trust]」が付く。

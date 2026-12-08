@@ -38,6 +38,27 @@ class OperationsTest {
     }
 
     @Test
+    fun プラグインのターミナルは_プラグインの名前で() {
+        assertEquals("ターミナルを開いた：Terminal", text("terminal.open", "Terminal：/Users/me/work/gasho-app"))
+        assertEquals("ターミナルを閉じた：Terminal", text("terminal.close", "Terminal：/Users/me/work/gasho-app (by iPhone)"))
+        assertEquals("ターミナルを終了：Terminal", text("terminal.end", "Terminal：/Users/me/work/gasho-app"))
+        assertEquals("ターミナルを開いた", text("terminal.open"))
+    }
+
+    @Test
+    fun ターミナルの記録も_最近の操作に出す() {
+        // Gasho サーバーは操作の記録を最新の 20 件だけ送る。Web でターミナルを使うと、その大半が terminal.* になる。
+        val inputs = (1..2).map { op("session.input", "指示 $it", at = now - (30 - it) * minute) }
+        val terminals = (1..18).map { i ->
+            op(if (i % 2 == 1) "terminal.open" else "terminal.close", "Terminal：/Users/me/work/gasho-app", at = now - (20 - i) * minute)
+        }
+        val got = lines(*(inputs + terminals).toTypedArray())
+        assertEquals(OPERATIONS_SHOWN, got.size)
+        assertEquals("ターミナルを閉じた：Terminal", got.first().text)
+        assertEquals(setOf("Gasho:terminal.open", "Gasho:terminal.close"), got.map { it.event }.toSet())
+    }
+
+    @Test
     fun フォルダーとリポジトリとファイルは_最後の名前で() {
         assertEquals("起動：gasho-app", text("session.launch", "/Users/me/work/gasho-app"))
         assertEquals("信頼して起動：gasho-app", text("session.launch", "/Users/me/work/gasho-app/ [trust]"))
