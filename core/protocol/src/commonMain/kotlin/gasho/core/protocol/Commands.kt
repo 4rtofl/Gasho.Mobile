@@ -109,6 +109,23 @@ sealed interface SessionCommand {
         val via: String? = null,
     ) : SessionCommand
 
+    // アカウントの操作（4rtofl/Gasho.Epic#161）。アプリはまだ送らないが、写しの決まりどおり型は写す。
+
+    @Serializable
+    data class AccountLoginStart(val agent: AgentKind) : SessionCommand
+
+    @Serializable
+    data class AccountLoginCode(val loginId: String, val code: String) : SessionCommand
+
+    @Serializable
+    data class AccountLoginCancel(val loginId: String) : SessionCommand
+
+    @Serializable
+    data class AccountLogout(val agent: AgentKind, val account: String) : SessionCommand
+
+    @Serializable
+    data class AccountDefaultSet(val agent: AgentKind, val account: String) : SessionCommand
+
     object Serializer : TaggedUnionSerializer<SessionCommand>(
         serialName = "gasho.SessionCommand",
         cases = listOf(
@@ -132,6 +149,11 @@ sealed interface SessionCommand {
             tagged("file.write", FileWrite.serializer()),
             tagged("daemon.update", DaemonUpdate.serializer()),
             tagged("worktree.remove", WorktreeRemove.serializer()),
+            tagged("account.login.start", AccountLoginStart.serializer()),
+            tagged("account.login.code", AccountLoginCode.serializer()),
+            tagged("account.login.cancel", AccountLoginCancel.serializer()),
+            tagged("account.logout", AccountLogout.serializer()),
+            tagged("account.default.set", AccountDefaultSet.serializer()),
         ),
         unknown = { type, _ -> throw SerializationException("知らない working server への操作です: $type") },
         unknownJson = { null },
@@ -163,6 +185,9 @@ data class CommandResult(
     val ended: List<String>? = null,
     val changes: WorktreeChanges? = null,
     val skills: List<SkillInfo>? = null,
+    val login: AccountLogin? = null,
+    /** account.default.set（Codex）：app-server を起動し直して止まったターンの数。 */
+    val stoppedTurns: RoundedInt? = null,
 )
 
 /** セッションの Claude Code が `/` のあとに受け付けるスキルとコマンド（`SkillInfo`）。 */
