@@ -170,16 +170,16 @@ private fun updating(): AppState {
     )
 }
 
-/** [Antigravity_にログインしていない_agy_が見つからない] の状態。 */
+/** [Antigravity_にログインしていない_agy_が見つからない] の状態。ubuntu-gpu は、オフラインの見本をつながったことにする。 */
 private fun antigravityStates(): AppState {
-    val state = SampleWorld.appState(NOW)
+    val state = SampleWorld.appState(NOW, offline = true)
     return state.copy(
         machines = state.machines.map { m ->
             when (m.id) {
                 SampleWorld.MAC_STUDIO -> m.copy(
                     agents = m.agents.orEmpty() + (AgentKind.Antigravity.value to AgentInfo(status = AgentStatus.LoginRequired, version = "1.5.26", canLaunch = true)),
                 )
-                SampleWorld.UBUNTU_GPU -> m.copy(connected = true, daemonVersion = "1.23.2")
+                SampleWorld.UBUNTU_GPU -> m.copy(connected = true, lastSeen = NOW, daemonVersion = "1.23.2")
                 else -> m
             }
         },
