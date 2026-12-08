@@ -2,8 +2,13 @@ package gasho.core.state.composer
 
 import gasho.core.client.MemoryRegistrationStore
 import gasho.core.client.Registration
+import gasho.core.protocol.AgentInfo
+import gasho.core.protocol.AgentKind
+import gasho.core.protocol.AgentOperation
+import gasho.core.protocol.AgentStatus
 import gasho.core.protocol.CommandResult
 import gasho.core.protocol.EffortLevel
+import gasho.core.protocol.InputFeature
 import gasho.core.protocol.ModelOption
 import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.SessionModel
@@ -153,6 +158,23 @@ class ComposerTest {
         assertEquals("画像_.png", savedName("../「画像」.png"))
         assertEquals("a__b-c_d.txt", savedName("C:\\x\\a_「b-c😀😀d.txt"))
         assertEquals("file", savedName("._😀"))
+    }
+
+    @Test
+    fun Claude_Code_のほかのセッションには_Claude_Code_のモデルを出さず_Effort_はエージェントができれば出す() {
+        val ops = listOf(AgentOperation.Model, AgentOperation.Effort, AgentOperation.Files, AgentOperation.Skills)
+        val mac = machine("mac").copy(
+            features = InputFeature.known,
+            agents = mapOf(
+                AgentKind.Claude.value to AgentInfo(status = AgentStatus.Available, operations = AgentOperation.known),
+                AgentKind.Codex.value to AgentInfo(status = AgentStatus.Available, canLaunch = true, operations = ops),
+                AgentKind.Antigravity.value to AgentInfo(status = AgentStatus.Available, canLaunch = true, operations = ops),
+            ),
+        )
+        assertEquals(InputFeature.known, inputFeatures(mac, session("c")))
+        val others = listOf(InputFeature.Effort, InputFeature.Files)
+        assertEquals(others, inputFeatures(mac, session("x").copy(agent = AgentKind.Codex)))
+        assertEquals(others, inputFeatures(mac, session("a").copy(agent = AgentKind.Antigravity)))
     }
 
     @Test

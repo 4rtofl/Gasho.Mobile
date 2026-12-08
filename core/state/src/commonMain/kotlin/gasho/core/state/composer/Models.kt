@@ -1,5 +1,6 @@
 package gasho.core.state.composer
 
+import gasho.core.protocol.AgentKind
 import gasho.core.protocol.AgentOperation
 import gasho.core.protocol.EffortLevel
 import gasho.core.protocol.InputFeature
@@ -8,6 +9,7 @@ import gasho.core.protocol.SessionInfo
 import gasho.core.protocol.SessionModel
 import gasho.core.state.format.relativeTime
 import gasho.core.state.worktree.canDo
+import gasho.core.state.worktree.sessionAgent
 import kotlinx.datetime.TimeZone
 
 // Web の `components/session-controls.tsx` の `MODELS`・`EFFORTS` と、`views/session.tsx` の `modelOptions`・`currentModel`・
@@ -114,6 +116,13 @@ fun modelOptions(
     }
 }
 
-/** 入力欄で選べるもの（working server が知らせたもの、古い gasho-daemon は版から決めたもの）のうち、セッションのエージェントができるもの。 */
+/**
+ * 入力欄で選べるもの（working server が知らせたもの、古い gasho-daemon は版から決めたもの）のうち、セッションのエージェントができるもの。
+ * モデルは、Claude Code のセッションだけで選ぶ。ここで選べるのは Claude Code のモデル（[SessionModel]）だけで、Codex・Antigravity は
+ * エージェントごとのモデルの一覧（`AgentInfo.models`）で切り替えるが、その仕組みはまだアプリに無いため（4rtofl/Gasho.Mobile#18）。
+ * Effort は、Claude Code の値（`effort`）で送り、gasho-daemon がそのエージェントの近い値に寄せる。
+ */
 fun inputFeatures(machine: MachineInfo, session: SessionInfo): List<InputFeature> =
-    (machine.features ?: legacyFeatures(machine.daemonVersion)).filter { canDo(machine, session, AgentOperation(it.value)) }
+    (machine.features ?: legacyFeatures(machine.daemonVersion)).filter {
+        canDo(machine, session, AgentOperation(it.value)) && (it != InputFeature.Model || sessionAgent(session) == AgentKind.Claude)
+    }

@@ -132,7 +132,7 @@ Web の画面（4rtofl/Gasho.Web の `apps/web/src`）と同じものをアプ�
 
 - 状態: タブとセッションのメニュー（長押し）、名前の変更・フォーク・削除のダイアログ、過去の会話、休止中・再開中の帯。
 - 決めたこと:
-  - タブを長押しすると、押した所にセッションのメニュー（名前の変更・フォーク・削除）を出す（Web の右クリックの代わりに、回 2 の行のメニューと同じく OS の長押し）。「＋」は押すと既定のエージェントで起動し、Codex を選べる working server では、長押しでエージェントを選ぶメニューを出す（Web の `LaunchMenu`。選んでも既定は変えない）。
+  - タブを長押しすると、押した所にセッションのメニュー（名前の変更・フォーク・削除）を出す（Web の右クリックの代わりに、回 2 の行のメニューと同じく OS の長押し）。「＋」は押すと既定のエージェントで起動し、Claude Code のほかのエージェント（Codex・Antigravity）を選べる working server では、長押しでエージェントを選ぶメニューを出す（Web の `LaunchMenu`。選んでも既定は変えない）。
   - 名前の変更・フォーク・削除のダイアログは、アプリの枠（`app/shared` の `AppFrame`）が出す（Web の `SessionActionDialog`）。タブが描き直されても、フォークで新しいセッションへ移っても、答えと知らせを出すまで残す。削除は、メニューを開いたあとに変わったかもしれないので、今のセッションの形で聞く。
   - 過去の会話の一覧は、開くたびに読み直し、開いているあいだに Gasho サーバーとつながり直したら、もう一度読む（Gasho.Web b324e26）。
   - 休止の知らせは、Web と同じく、休止から戻っている途中と、戻れなかったときだけ、入力欄の上に出す。戻れなかったら「もう一度再開」で `session.wake` を送る。その失敗の理由は、休止の状態が頼んだときのままのあいだだけ出す。
@@ -285,6 +285,19 @@ Web は、窓の幅が 768px 以上（`lib/media.ts` の `DESKTOP`、Tailwind �
 - Web と違うところ:
   - ファイルのパネルの新しいファイルの欄と、ファイルを編集する欄の字は、スマホでも 14px と 12.5px にする（Web は 640px 未満で 16px）。Web の 16px は、iOS の Safari が欄を拡大しないための値で、アプリの欄は拡大しない。セッションの画面の入力欄は、Web と同じくスマホで 16px にしている（回 6）。
   - サイドバーの「畳む」の右に、Web の ⌘B の印を出さない。アプリはキーボードのショートカットを作らない（`docs/decisions.md`）。畳んだサイドバーで、Web がマウスを載せたときに出す名前の吹き出しは出さない（読み上げでは名前を読む）。Web と同じく、畳んだかは覚えず、アプリを開くたびに開いた形で出す。
+
+## Antigravity のセッション（4rtofl/Gasho.Mobile#18）
+
+Web（4rtofl/Gasho.Web#62）と同時に作ったので、Web の見本は無い。gasho-daemon の形（4rtofl/Gasho.Daemon#130・#147）と、Web の作業で決めた形に合わせた。
+
+- エージェントは Claude Code・Codex・Antigravity の一覧（`core/state` の `LAUNCH_AGENTS`）で扱い、Codex とそれ以外の 2 択の分岐をやめた。Claude Code のほかのエージェントは、gasho-daemon が起動できると言う（`canLaunch`）ときだけ選べる。
+- 呼び名と、会話や質問のカードでの呼び方は「Antigravity」。印は、公式のロゴを使わない仮の印（角の丸い四角を #9B7BF7 で塗り、白の太い「A」。Web と同じ）。
+- ログインの案内は `agy acp --login`。未ログインなら、「＋」のメニューと起動の欄で Antigravity を押せなくし、「<working server> で agy acp --login を実行すると使えます。」を出す。端末の画面にも状態とコマンドを出す。
+- agy が入っていなければ、gasho-daemon は Antigravity を知らせないので、「＋」のメニューと起動の欄には出さない。Antigravity を知る gasho-daemon（1.23.2 以降）なのに知らせないときだけ、端末の画面に「agy が見つかりません」と直し方を出す。古い gasho-daemon では、入っていないのか知らないのか分からないので、何も出さない。
+- Antigravity が持たない操作（フォーク・シェル・バックグラウンド）は、エージェントの `operations` に従って出さない。権限の確認は、gasho-daemon が「今後も許可」を付けないので、「許可」と「拒否」だけになる。
+- 名前の変更は Gasho の側だけで、削除は Gasho の一覧から外すだけ（会話は agy に残り、過去の会話から開き直せる）なので、ダイアログの文をそう変えた。
+- モデルと思考レベルは、Codex と同じく、エージェントごとのモデルの一覧（`AgentInfo.models`・`agentModel`・`agentEffort`・`agentDefaults`）の仕組みがアプリに入るまで選べるようにしない。入力欄では、Claude Code のほかのセッションに Claude Code のモデルの一覧を出さない。Effort は、エージェントが `effort` を持てば Claude Code の値で選んで送り、gasho-daemon がそのエージェントの近い思考レベルに寄せる。設定の既定のモデルと Effort は、Antigravity のセッションには使わない。
+- 画面のテスト: `antigravity_question`・`antigravity_permission`・`antigravity_menu`・`antigravity_rename`・`antigravity_remove`・`antigravity_launch_menu`・`devices_antigravity`。
 
 ## どの画面にも共通すること
 

@@ -86,8 +86,8 @@ data class RemoveDialogUiState(
     val branch: String?,
     val machineName: String,
     val sessions: List<EndingSession>,
-    /** 終わるセッションに Codex のものがあるか（文を変える）。 */
-    val codex: Boolean,
+    /** 終わるセッションに Claude Code のほかのエージェント（Codex・Antigravity）のものがあるか（文を変える）。 */
+    val otherAgents: Boolean,
 )
 
 /** 一緒に終わるセッション。 */
@@ -107,7 +107,7 @@ fun removeDialogUiState(w: WorktreeSessions): RemoveDialogUiState {
                 working = shownStatus(it) == SessionStatus.Busy || it.status == SessionStatus.Waiting,
             )
         },
-        codex = sessions.any { it.agent == AgentKind.Codex },
+        otherAgents = sessions.any { it.agent != null && it.agent != AgentKind.Claude },
     )
 }
 
@@ -218,7 +218,7 @@ fun RemoveDialog(ui: RemoveDialogUiState, onRemove: suspend (deleteBranch: Boole
             val count = sessions.size
             val what = when {
                 count == 0 -> "worktree のフォルダーを削除します（git worktree remove）。"
-                ui.codex -> "中の $count 件のセッションを終了し、worktree のフォルダーを削除します（git worktree remove）。"
+                ui.otherAgents -> "中の $count 件のセッションを終了し、worktree のフォルダーを削除します（git worktree remove）。"
                 else -> "中の $count 件のセッションの Claude Code を終了し、worktree のフォルダーを削除します（git worktree remove）。"
             }
             Text(what + if (working) "作業中のセッションは、作業が途中で止まります。" else "", style = GashoTheme.type.sm, color = muted)

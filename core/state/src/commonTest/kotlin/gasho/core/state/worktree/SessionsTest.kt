@@ -400,13 +400,14 @@ class SessionsTest {
         assertEquals(AgentKind.Claude, launchAgentFor(claudeOnly, AgentKind.Codex))
         // gasho-daemon 0.30.0 は Codex を知らせるが、起動できない。
         val reports = machine("m", agents = codex(canLaunch = null))
-        assertFalse(codexOffered(reports))
+        assertFalse(agentOffered(reports, AgentKind.Codex))
+        assertFalse(choosesAgent(reports))
         assertFalse(showsAgents(listOf(reports)))
         // 印は、どこかで Codex を使えるようになったら出す。
         assertFalse(showsAgents(listOf(claudeOnly)))
         assertFalse(showsAgents(listOf(machine("m", agents = codex(AgentStatus.LoginRequired)))))
         assertTrue(showsAgents(listOf(claudeOnly, withCodex)))
-        assertEquals("Linux で codex login を実行すると使えます。", codexProblem(machine("m", name = "Linux", agents = codex(AgentStatus.LoginRequired))))
+        assertEquals("Linux で codex login を実行すると使えます。", agentProblem(machine("m", name = "Linux", agents = codex(AgentStatus.LoginRequired)), AgentKind.Codex))
     }
 
     @Test
@@ -423,5 +424,55 @@ class SessionsTest {
         assertFalse(canDo(m, session("x", agent = AgentKind.Codex), AgentOperation.Fork))
         assertTrue(canDo(machine("old"), session("c"), AgentOperation.Fork))
         assertFalse(canDo(machine("old"), session("x", agent = AgentKind.Codex), AgentOperation.Fork))
+    }
+
+    @Test
+    fun Antigravity_は_Codex_と同じく_起動できると知らせた所で選べ_未ログインなら理由と直し方を出す() {
+        fun agy(status: AgentStatus = AgentStatus.Available) =
+            AgentKind.Antigravity.value to AgentInfo(status = status, version = "1.5.26", canLaunch = true, operations = listOf(AgentOperation.Effort))
+        val codex = AgentKind.Codex.value to AgentInfo(status = AgentStatus.Available, version = "0.170.0", canLaunch = true, operations = emptyList())
+        val both = machine("m", name = "Linux", agents = mapOf(codex, agy()))
+        val agyOnly = machine("m", name = "Linux", agents = mapOf(agy()))
+        val loggedOut = machine("m", name = "Linux", agents = mapOf(codex, agy(AgentStatus.LoginRequired)))
+        val claudeOnly = machine("m", name = "Linux")
+
+        assertEquals(listOf(AgentKind.Claude, AgentKind.Codex, AgentKind.Antigravity), offeredAgents(both))
+        assertEquals(listOf(AgentKind.Claude, AgentKind.Antigravity), offeredAgents(agyOnly))
+        assertEquals(listOf(AgentKind.Claude), offeredAgents(claudeOnly))
+        assertTrue(choosesAgent(agyOnly))
+        assertFalse(choosesAgent(claudeOnly))
+
+        assertEquals(AgentKind.Antigravity, launchAgentFor(both, AgentKind.Antigravity))
+        assertEquals(AgentKind.Antigravity, launchAgentFor(agyOnly, AgentKind.Antigravity))
+        assertEquals(AgentKind.Claude, launchAgentFor(loggedOut, AgentKind.Antigravity))
+        assertEquals(AgentKind.Codex, launchAgentFor(loggedOut, AgentKind.Codex))
+        assertEquals(AgentKind.Claude, launchAgentFor(claudeOnly, AgentKind.Antigravity))
+        // 知らないエージェントを既定にしていても、Claude Code で始める。
+        assertEquals(AgentKind.Claude, launchAgentFor(both, AgentKind("future")))
+
+        assertEquals("Linux で agy acp --login を実行すると使えます。", agentProblem(loggedOut, AgentKind.Antigravity))
+        assertNull(agentProblem(loggedOut, AgentKind.Codex))
+        assertEquals("Linux の Antigravity の状態を確かめられません。", agentProblem(machine("m", name = "Linux", agents = mapOf(agy(AgentStatus.Unknown))), AgentKind.Antigravity))
+        assertEquals("agy acp --login", agentLoginCommand(AgentKind.Antigravity))
+        assertEquals("Antigravity", agentName(AgentKind.Antigravity))
+        assertEquals("Antigravity", agentSpeaker(AgentKind.Antigravity))
+
+        // 印は、Antigravity だけを使える所でも出す。
+        assertTrue(showsAgents(listOf(claudeOnly, agyOnly)))
+        assertFalse(showsAgents(listOf(machine("m", agents = mapOf(agy(AgentStatus.LoginRequired))))))
+
+        // Antigravity が持たない操作は出さない。
+        assertFalse(canDo(both, session("x", agent = AgentKind.Antigravity), AgentOperation.Fork))
+        assertTrue(canDo(both, session("x", agent = AgentKind.Antigravity), AgentOperation.Effort))
+    }
+
+    @Test
+    fun agy_が見つからないと言うのは_Antigravity_を知る_gasho_daemon_だけ() {
+        assertTrue(antigravityMissing(machine("m", daemonVersion = "1.23.2")))
+        assertTrue(antigravityMissing(machine("m", daemonVersion = "1.30.0")))
+        assertFalse(antigravityMissing(machine("m", daemonVersion = "1.23.1")))
+        assertFalse(antigravityMissing(machine("m")))
+        val agy = AgentKind.Antigravity.value to AgentInfo(status = AgentStatus.LoginRequired, canLaunch = true)
+        assertFalse(antigravityMissing(machine("m", daemonVersion = "1.23.2", agents = mapOf(agy))))
     }
 }

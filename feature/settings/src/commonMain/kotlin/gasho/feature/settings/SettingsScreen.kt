@@ -106,7 +106,7 @@ fun SettingsScreen(ui: SettingsUiState, actions: SettingsActions, sample: @Compo
             Text("この端末で使う設定です。スマホと PC で別々に決められます。", style = GashoTheme.type.sm, color = colors.mutedForeground)
         }
         ChatTextSection(ui, actions, sample)
-        ui.defaultAgent?.let { DefaultAgentSection(it, "default-agent" in ui.open, actions) }
+        ui.defaultAgent?.let { DefaultAgentSection(it, ui.agents, "default-agent" in ui.open, actions) }
         if (ui.serverKnown) {
             DefaultModelSection(ui, actions)
             DefaultEffortSection(ui.defaultEffort, "default-effort" in ui.open, actions)
@@ -185,16 +185,19 @@ private fun PickError(error: String?) {
 @Composable
 private fun Current(text: String) = Text(text, style = GashoTheme.type.sm)
 
-/** 新しいセッションを起動するエージェント（Web の `DefaultAgentSection`）。Codex を使える working server があるときだけ出す。 */
+/**
+ * 新しいセッションを起動するエージェント（Web の `DefaultAgentSection`）。Claude Code のほかのエージェントを選べる working server が
+ * あるときだけ出す。[agents] は、どこかの working server で選べるもの。
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DefaultAgentSection(current: AgentKind, open: Boolean, actions: SettingsActions) {
+private fun DefaultAgentSection(current: AgentKind, agents: List<AgentKind>, open: Boolean, actions: SettingsActions) {
     val (picker, pick) = rememberPick(actions.setDefaultAgent)
     AccordionSection(
         title = "既定のエージェント",
         open = open,
         onOpenChange = { actions.setOpen("default-agent", it) },
-        description = "「＋」で起動するエージェントです。どのブラウザーでも同じです。Codex を使えない working server では、Claude Code を起動します。",
+        description = "「＋」で起動するエージェントです。どのブラウザーでも同じです。そのエージェントを使えない working server では、Claude Code を起動します。",
         actions = { Current(agentName(current)) },
     ) {
         FlowRow(
@@ -202,7 +205,7 @@ private fun DefaultAgentSection(current: AgentKind, open: Boolean, actions: Sett
             horizontalArrangement = Arrangement.spacedBy(Space.s2),
             verticalArrangement = Arrangement.spacedBy(Space.s2),
         ) {
-            for (agent in listOf(AgentKind.Claude, AgentKind.Codex)) Choice(agentName(agent), current == agent) { pick(agent) }
+            for (agent in agents) Choice(agentName(agent), current == agent) { pick(agent) }
         }
         PickError(picker.error)
     }
@@ -219,7 +222,7 @@ private fun DefaultModelSection(ui: SettingsUiState, actions: SettingsActions) {
         open = "default-model" in ui.open,
         onOpenChange = { actions.setOpen("default-model", it) },
         icon = Lucide.Cpu,
-        description = "新しく起動する Claude Code のセッション（画面、プラグイン、gasho-daemon session launch）のモデルです。どのブラウザーでも同じです。起動したあとは、入力欄でそのセッションだけ切り替えられます。Codex のセッションと、開き直し・フォークには使いません。",
+        description = "新しく起動する Claude Code のセッション（画面、プラグイン、gasho-daemon session launch）のモデルです。どのブラウザーでも同じです。起動したあとは、入力欄でそのセッションだけ切り替えられます。Codex・Antigravity のセッションと、開き直し・フォークには使いません。",
         actions = { Current(if (ui.defaultModel == SessionModel.Default || selected == null) CLAUDE_DEFAULT else selected.name) },
     ) {
         Column(Modifier.widthIn(max = 384.dp), verticalArrangement = Arrangement.spacedBy(Space.s1_5)) {
@@ -252,7 +255,7 @@ private fun DefaultEffortSection(current: EffortLevel?, open: Boolean, actions: 
         open = open,
         onOpenChange = { actions.setOpen("default-effort", it) },
         icon = Lucide.Gauge,
-        description = "新しく起動する Claude Code のセッション（画面、プラグイン、gasho-daemon session launch）の Effort です。どのブラウザーでも同じです。モデルにその Effort が無いときは、そのモデルにある近い Effort で起動します。Codex のセッションと、開き直し・フォークには使いません。",
+        description = "新しく起動する Claude Code のセッション（画面、プラグイン、gasho-daemon session launch）の Effort です。どのブラウザーでも同じです。モデルにその Effort が無いときは、そのモデルにある近い Effort で起動します。Codex・Antigravity のセッションと、開き直し・フォークには使いません。",
         actions = { Current(EFFORTS.firstOrNull { it.id == current }?.name ?: CLAUDE_DEFAULT) },
     ) {
         SemiGauge(

@@ -10,10 +10,12 @@ import gasho.core.state.AppBuild
 import gasho.core.state.AppState
 import gasho.core.state.composer.MODELS
 import gasho.core.state.composer.ModelChoice
-import gasho.core.state.worktree.codexOffered
+import gasho.core.state.worktree.LAUNCH_AGENTS
+import gasho.core.state.worktree.choosesAgent
 import gasho.core.state.worktree.hubNewerPublished
 import gasho.core.state.worktree.hubUpdateTo
 import gasho.core.state.worktree.newerPublished
+import gasho.core.state.worktree.offeredAgents
 import gasho.core.state.worktree.updateTo
 
 // Web の `apps/web/src/views/settings.tsx` の、欄を出すかと中身を決める所と、`lib/versions.ts` の写し（Gasho.Web de26cba）。
@@ -24,8 +26,10 @@ data class SettingsUiState(
     val chatTextSize: Int,
     /** 開いている欄のキー（この端末の設定）。 */
     val open: Set<String>,
-    /** 既定のエージェント。Codex を使える working server が無いあいだは null（欄を出さない）。 */
+    /** 既定のエージェント。Claude Code のほかのエージェントを選べる working server が無いあいだは null（欄を出さない）。 */
     val defaultAgent: AgentKind?,
+    /** 既定にできるエージェント（どこかの working server で選べるもの）。 */
+    val agents: List<AgentKind>,
     /** Gasho サーバーの設定を受け取ったか。受け取るまでは、既定のモデルと Effort の欄を出さない。 */
     val serverKnown: Boolean,
     val defaultModel: SessionModel,
@@ -47,7 +51,8 @@ fun settingsUiState(state: AppState, chatTextSize: Int, open: Set<String>, build
     return SettingsUiState(
         chatTextSize = chatTextSize,
         open = open,
-        defaultAgent = server?.defaultAgent?.takeIf { machines.any(::codexOffered) },
+        defaultAgent = server?.defaultAgent?.takeIf { machines.any(::choosesAgent) },
+        agents = LAUNCH_AGENTS.filter { agent -> agent == server?.defaultAgent || machines.any { agent in offeredAgents(it) } },
         serverKnown = server != null,
         defaultModel = server?.defaultModel ?: SessionModel.Default,
         models = MODELS.filter { offersFable || it.id != SessionModel.Fable },

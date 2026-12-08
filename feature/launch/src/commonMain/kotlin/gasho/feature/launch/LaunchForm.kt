@@ -58,15 +58,16 @@ import gasho.core.protocol.CommandResult
 import gasho.core.protocol.MachineInfo
 import gasho.core.state.worktree.LaunchInitial
 import gasho.core.state.worktree.agentName
+import gasho.core.state.worktree.agentProblem
+import gasho.core.state.worktree.agentUsable
 import gasho.core.state.worktree.childPath
-import gasho.core.state.worktree.codexOffered
-import gasho.core.state.worktree.codexProblem
-import gasho.core.state.worktree.codexUsable
+import gasho.core.state.worktree.choosesAgent
 import gasho.core.state.worktree.daemonAtLeast
 import gasho.core.state.worktree.folderChoices
 import gasho.core.state.worktree.folderNameProblem
 import gasho.core.state.worktree.jsTrim
 import gasho.core.state.worktree.launchAgentFor
+import gasho.core.state.worktree.offeredAgents
 import gasho.core.state.worktree.repoFolderName
 import gasho.core.state.worktree.repoProblem
 import gasho.core.ui.AmberNote
@@ -136,7 +137,7 @@ internal fun LaunchForm(
     var pickedAgent by remember { mutableStateOf(initial?.agent ?: if (initial?.trust != null) AgentKind.Claude else null) }
     val agent = when {
         machine == null -> AgentKind.Claude
-        pickedAgent == AgentKind.Codex && !codexUsable(machine) -> AgentKind.Claude
+        pickedAgent?.let { !agentUsable(machine, it) } == true -> AgentKind.Claude
         else -> pickedAgent ?: launchAgentFor(machine, defaultAgent)
     }
     // gasho-daemon 0.10.0 から、フォルダーを作り、clone し、Claude Code のフォルダーを信頼するかの問いに答える。
@@ -336,7 +337,7 @@ internal fun LaunchForm(
                     enabled = !pending,
                 )
             }
-            val nameLabel = if (agent == AgentKind.Codex) "名前（任意）" else "名前（任意。公式アプリにこの名前で出ます）"
+            val nameLabel = if (agent != AgentKind.Claude) "名前（任意）" else "名前（任意。公式アプリにこの名前で出ます）"
             Field(nameLabel) {
                 TextField(
                     state = name,
@@ -345,6 +346,7 @@ internal fun LaunchForm(
                     // gasho-daemon 0.10.0 から、名前の無いセッションには最初のメッセージから名前を付ける。
                     placeholder = when {
                         agent == AgentKind.Codex -> "空なら、Codex が付けます"
+                        agent == AgentKind.Antigravity -> "空なら、最初のメッセージから付けます"
                         daemonAtLeast(machine, 0, 10) -> "空なら、最初のメッセージから付けます"
                         else -> "例：Bobert の調査"
                     },
@@ -355,15 +357,12 @@ internal fun LaunchForm(
             }
         }
 
-        if (codexOffered(machine)) {
+        if (choosesAgent(machine)) {
             Field("エージェント") {
                 Column {
                     Select(
                         value = agent.value,
-                        options = listOf(
-                            SelectOption(AgentKind.Claude.value, agentName(AgentKind.Claude)),
-                            SelectOption(AgentKind.Codex.value, agentName(AgentKind.Codex), enabled = codexUsable(machine)),
-                        ),
+                        options = offeredAgents(machine).map { SelectOption(it.value, agentName(it), enabled = agentProblem(machine, it) == null) },
                         onSelect = { v ->
                             pickedAgent = AgentKind(v)
                             trustAsked = null
@@ -372,7 +371,9 @@ internal fun LaunchForm(
                         label = "エージェント",
                         enabled = !pending,
                     )
-                    codexProblem(machine)?.let { Text(it, Modifier.padding(top = Space.s1_5), style = type.xs, color = muted) }
+                    for (other in offeredAgents(machine)) {
+                        agentProblem(machine, other)?.let { Text(it, Modifier.padding(top = Space.s1_5), style = type.xs, color = muted) }
+                    }
                 }
             }
         }

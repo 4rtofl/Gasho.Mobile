@@ -41,19 +41,20 @@ fun RemoveSessionDialog(machine: MachineInfo, session: SessionInfo, onRemove: su
     val scope = rememberCoroutineScope()
     val muted = GashoTheme.colors.mutedForeground
     val stops = workRemovalStops(session)
-    val codex = sessionAgent(session) == AgentKind.Codex
+    val agent = sessionAgent(session)
     val label = sessionLabel(session)
     Dialog(title = "セッションを削除しますか？", onDismissRequest = onClose, canDismiss = !busy, dismissOnOutside = false) {
         Column(Modifier.padding(top = Space.s2), verticalArrangement = Arrangement.spacedBy(Space.s1_5)) {
             val first = buildString {
-                append(if (codex) "「$label」を Gasho の一覧から外します。" else "「$label」の Claude Code を終了し、Gasho の一覧から外します。")
+                append(if (agent != AgentKind.Claude) "「$label」を Gasho の一覧から外します。" else "「$label」の Claude Code を終了し、Gasho の一覧から外します。")
                 if (stops.working) append("作業の途中で止まります。")
                 if (stops.pending > 0) append("送信待ちの ${stops.pending} 件は送りません。")
             }
             Text(first, style = GashoTheme.type.sm, color = muted)
             val second = buildAnnotatedString {
                 when {
-                    codex -> append("会話は Codex に残り、${machine.name} の codex resume で開けます。")
+                    agent == AgentKind.Codex -> append("会話は Codex に残り、${machine.name} の codex resume で開けます。")
+                    agent == AgentKind.Antigravity -> append("会話は Antigravity に残ります。タブの左の過去の会話に agy の題名で出て、開き直せます（過去の画像は戻りません）。")
                     machine.canResume == true -> append("会話の記録は ${machine.name} に残ります。タブの左の過去の会話から開き直せます。")
                     else -> {
                         append("会話の記録は ${machine.name} に残ります。端末で ")

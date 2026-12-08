@@ -61,6 +61,7 @@ import gasho.core.state.worktree.RESTART_SLOW_MS
 import gasho.core.state.worktree.agentLoginCommand
 import gasho.core.state.worktree.agentName
 import gasho.core.state.worktree.agentStatusLabel
+import gasho.core.state.worktree.antigravityMissing
 import gasho.core.state.worktree.changesUrl
 import gasho.core.state.worktree.codexOutdated
 import gasho.core.state.worktree.compareVersions
@@ -342,6 +343,8 @@ private fun MachineRow(
         if (m.connected) {
             m.agent(AgentKind.Claude)?.let { AgentState(AgentKind.Claude, it) }
             m.agent(AgentKind.Codex)?.let { AgentState(AgentKind.Codex, it) }
+            m.agent(AgentKind.Antigravity)?.let { AgentState(AgentKind.Antigravity, it) }
+            if (antigravityMissing(m)) AntigravityMissing()
             Outcomes(u?.rolledBack, u?.failed?.takeIf { progress == null || progress.step == DaemonUpdateStep.Trial }, now)
         }
         failure?.let { Note(it, GashoTheme.tailwind.red400) }
@@ -370,6 +373,23 @@ private fun AgentState(agent: AgentKind, info: AgentInfo) {
         if (agent == AgentKind.Codex && codexOutdated(info)) {
             Note("Gasho で確かめた版（$CODEX_CHECKED_VERSION）より古いバージョンです。", GashoTheme.tailwind.amber500)
         }
+    }
+}
+
+/** Antigravity を知る gasho-daemon で、agy が見つからないこと（Web の `AgentState` の agy が無いときと同じ文）。 */
+@Composable
+private fun AntigravityMissing() {
+    val colors = GashoTheme.colors
+    Column(Modifier.padding(top = Space.s1)) {
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(fontFamily = GashoTheme.type.mono)) { append(agentName(AgentKind.Antigravity)) }
+                append("：agy が見つかりません")
+            },
+            style = GashoTheme.type.xs,
+            color = colors.mutedForeground,
+        )
+        Note("Antigravity CLI（agy）を入れ、gasho-daemon から agy を実行できるようにすると使えます。", colors.mutedForeground)
     }
 }
 

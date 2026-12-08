@@ -109,7 +109,7 @@ suspend fun removeSession(store: AppStore, navigator: Navigator, machine: String
 suspend fun launchSession(store: AppStore, machine: String, cwd: String, agent: AgentKind, name: String? = null, trust: Boolean = false): CommandResult =
     store.sendCommand(
         machine,
-        SessionCommand.SessionLaunch(cwd = cwd, name = name, trust = trust.takeIf { it }, agent = agent.takeIf { it == AgentKind.Codex }),
+        SessionCommand.SessionLaunch(cwd = cwd, name = name, trust = trust.takeIf { it }, agent = agent.takeIf { it != AgentKind.Claude }),
         LAUNCH_WAIT,
     ).result
 

@@ -32,7 +32,7 @@ import gasho.core.designsystem.medium
 import gasho.core.protocol.AgentKind
 import gasho.core.protocol.MachineInfo
 import gasho.core.state.worktree.LaunchInitial
-import gasho.core.state.worktree.codexOffered
+import gasho.core.state.worktree.choosesAgent
 
 // Web の `views/launch.tsx` の `LaunchPanel`・`LaunchDialog`・`Description` の写し（Gasho.Web de26cba）。同じ欄（[LaunchForm]）を、
 // ホームの「新しいセッション」の下と、始められなかったフォルダーのために開くダイアログに出す。
@@ -108,10 +108,10 @@ fun LaunchDialog(
     }
 }
 
-/** 欄の説明（`text-xs text-muted-foreground` で描く）。Codex を選べる working server があれば、エージェントの名前を言わない。 */
+/** 欄の説明（`text-xs text-muted-foreground` で描く）。Claude Code のほかのエージェントを選べる working server があれば、エージェントの名前を言わない。 */
 @Composable
 private fun description(machines: List<MachineInfo>): AnnotatedString =
-    if (machines.any(::codexOffered)) {
+    if (machines.any(::choosesAgent)) {
         AnnotatedString("working server でセッションを起動します。Gasho から入力できます。")
     } else {
         buildAnnotatedString {
