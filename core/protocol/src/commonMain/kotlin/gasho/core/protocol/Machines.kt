@@ -85,6 +85,7 @@ data class MachineInfo(
     val canRemoveWorktree: Boolean? = null,
     val canListSkills: Boolean? = null,
     val canReadUsage: Boolean? = null,
+    val canReadAccountUsage: Boolean? = null,
     /** `MachineAgents`。キーは [AgentKind] の値。入っていないエージェントは無い。 */
     val agents: Map<String, AgentInfo>? = null,
     val canManageAccounts: Boolean? = null,

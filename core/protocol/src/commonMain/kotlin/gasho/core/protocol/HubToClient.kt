@@ -34,7 +34,12 @@ sealed interface HubToClient {
     data class Machine(val machine: MachineInfo) : HubToClient
 
     @Serializable
-    data class MachineUsage(val machine: String, val usage: gasho.core.protocol.MachineUsage? = null) : HubToClient
+    data class MachineUsage(
+        val machine: String,
+        val usage: gasho.core.protocol.MachineUsage? = null,
+        val agent: UsageAgent? = null,
+        val account: String? = null,
+    ) : HubToClient
 
     @Serializable
     data class MachineMemory(val machine: String, val memory: gasho.core.protocol.MachineMemory? = null) : HubToClient

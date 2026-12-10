@@ -34,6 +34,7 @@ import gasho.core.protocol.TaggedClass
 import gasho.core.protocol.TaggedUnionSerializer
 import gasho.core.protocol.TranscriptBlock
 import gasho.core.protocol.TranscriptRole
+import gasho.core.protocol.UsageAgent
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.StructureKind
@@ -262,6 +263,7 @@ private object KotlinProtocol {
         "PluginDaemonState" to PluginDaemonState.known.map { it.value },
         "SessionModel" to SessionModel.known.map { it.value },
         "EffortLevel" to EffortLevel.known.map { it.value },
+        "UsageAgent" to UsageAgent.known.map { it.value },
         "SwitchField" to SwitchField.known.map { it.value },
         "InputFeature" to InputFeature.known.map { it.value },
         "SessionInfo.hibernation" to Hibernation.known.map { it.value },

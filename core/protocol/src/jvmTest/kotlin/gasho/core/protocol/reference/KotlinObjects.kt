@@ -9,6 +9,8 @@ import gasho.core.protocol.AskedOption
 import gasho.core.protocol.AskedQuestion
 import gasho.core.protocol.BackgroundTask
 import gasho.core.protocol.CatalogPlugin
+import gasho.core.protocol.CodexLimitWindow
+import gasho.core.protocol.CodexLimits
 import gasho.core.protocol.CommandResult
 import gasho.core.protocol.ContextWindow
 import gasho.core.protocol.DaemonUpdateInfo
@@ -93,6 +95,8 @@ val KOTLIN_OBJECTS: Map<String, SerialDescriptor> = mapOf(
     "PlanUsage" to PlanUsage.serializer().descriptor,
     "PlanUsage.models" to PlanUsage.ModelUsageWindow.serializer().descriptor,
     "MachineUsage" to MachineUsage.serializer().descriptor,
+    "CodexLimitWindow" to CodexLimitWindow.serializer().descriptor,
+    "CodexLimits" to CodexLimits.serializer().descriptor,
     "TokenUsage" to TokenUsage.serializer().descriptor,
     "SentFile" to SentFile.serializer().descriptor,
     "SentFiles" to SentFiles.serializer().descriptor,

@@ -42,7 +42,12 @@ sealed interface ClientToHub {
     data object TokenDaysGet : ClientToHub
 
     @Serializable
-    data class UsageGet(val machine: String, val maxAgeMs: RoundedLong) : ClientToHub
+    data class UsageGet(
+        val machine: String,
+        val maxAgeMs: RoundedLong,
+        val agent: UsageAgent? = null,
+        val account: String? = null,
+    ) : ClientToHub
 
     @Serializable
     data class HubUpdate(val requestId: String, val version: String) : ClientToHub
