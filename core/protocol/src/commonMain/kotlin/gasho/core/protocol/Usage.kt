@@ -55,6 +55,7 @@ data class PlanUsage(
     val sevenDay: PlanUsageWindow? = null,
     val sevenDaySonnet: PlanUsageWindow? = null,
     val models: List<ModelUsageWindow>,
+    val account: String? = null,
 ) {
     /** 1 つのモデルの週の上限（`PlanUsageWindow & { name: string }`）。 */
     @Serializable
@@ -65,12 +66,30 @@ data class PlanUsage(
     )
 }
 
+/** Codex が使う ChatGPT のプランの 1 つの上限（`CodexLimitWindow`）。`percent` は 0〜100。 */
+@Serializable
+data class CodexLimitWindow(
+    val percent: Double,
+    val minutes: RoundedInt? = null,
+    val resetsAt: RoundedLong? = null,
+)
+
+/** Codex の app-server が伝えたプランの上限（`CodexLimits`）。 */
+@Serializable
+data class CodexLimits(
+    val primary: CodexLimitWindow? = null,
+    val secondary: CodexLimitWindow? = null,
+    val plan: String? = null,
+    val at: RoundedLong,
+)
+
 /** Gasho サーバーが知っている working server のプランの使用量（`MachineUsage`）。 */
 @Serializable
 data class MachineUsage(
     val usage: PlanUsage? = null,
     val error: String? = null,
     val reading: Boolean? = null,
+    val codex: CodexLimits? = null,
 )
 
 /** 返答ごとに Claude Code が記録するトークン（`TokenUsage`）。 */

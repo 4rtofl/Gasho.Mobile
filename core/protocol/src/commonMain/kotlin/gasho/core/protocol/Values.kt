@@ -171,6 +171,20 @@ value class AgentKind(val value: String) {
     }
 }
 
+/** 使用量を読むエージェント（`usage.get`・`machine.usage` の `agent`）。 */
+@Serializable
+@JvmInline
+value class UsageAgent(val value: String) {
+    override fun toString(): String = value
+
+    companion object {
+        val Claude = UsageAgent("claude")
+        val Codex = UsageAgent("codex")
+
+        val known: List<UsageAgent> = listOf(Claude, Codex)
+    }
+}
+
 /** エージェントを使えるか（`AgentStatus`）。 */
 @Serializable
 @JvmInline
