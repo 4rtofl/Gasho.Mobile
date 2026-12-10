@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
-/** working server のアカウント（4rtofl/Gasho.Epic#161、4rtofl/Gasho.Mobile#22）を載せたメッセージを読めるか。 */
+/** working server のアカウント（4rtofl/Gasho.Epic#161、4rtofl/Gasho.Mobile#22、4rtofl/Gasho.Epic#498）を載せたメッセージを読めるか。 */
 class AccountsTest {
     private fun read(json: String): HubToClient = GashoJson.decodeFromString(HubToClient.serializer(), json)
 
@@ -60,6 +60,22 @@ class AccountsTest {
         assertNull(m.accounts)
         assertNull(m.canManageAccounts)
         assertNull(m.accounts(AgentKind.Claude))
+        assertNull(m.canPickAccount)
+        assertNull(m.canPickCodexAccount)
+    }
+
+    @Test
+    fun アカウントを選べる_MachineInfo_とセッションのアカウントを読む() {
+        val session = """{"sessionId":"s1","cwd":"/repo","status":"idle","rcMode":"server","prLinks":[],"account":"k3f9"}"""
+        val message = read(
+            """{"type":"machine","machine":{"id":"m1","name":"mac","connected":true,"lastSeen":1700000000000,"sessions":[$session],
+                "canPickAccount":true,"canPickCodexAccount":false}}""",
+        )
+
+        val m = assertIs<HubToClient.Machine>(message).machine
+        assertEquals(true, m.canPickAccount)
+        assertEquals(false, m.canPickCodexAccount)
+        assertEquals("k3f9", m.sessions.single().account)
     }
 
     @Test
@@ -101,13 +117,23 @@ class AccountsTest {
     }
 
     @Test
+    fun セッションが使っていてログアウトしなかった答えの_inUse_を読む() {
+        val message = read("""{"type":"command.result","requestId":"r3","machine":"m1","result":{"ok":false,"inUse":["s1","s2"]}}""")
+
+        assertEquals(listOf("s1", "s2"), assertIs<HubToClient.CommandResult>(message).result.inUse)
+    }
+
+    @Test
     fun アカウントの操作を_type_で書き_同じ形に読み戻す() {
         val commands = mapOf(
             "account.login.start" to SessionCommand.AccountLoginStart(AgentKind.Codex),
             "account.login.code" to SessionCommand.AccountLoginCode(loginId = "l1", code = "abc#def"),
             "account.login.cancel" to SessionCommand.AccountLoginCancel(loginId = "l1"),
-            "account.logout" to SessionCommand.AccountLogout(AgentKind.Claude, account = "k3f9"),
+            "account.logout" to SessionCommand.AccountLogout(AgentKind.Claude, account = "k3f9", force = true),
             "account.default.set" to SessionCommand.AccountDefaultSet(AgentKind.Claude, account = "home"),
+            "session.launch" to SessionCommand.SessionLaunch(cwd = "/repo", agent = AgentKind.Claude, account = "k3f9"),
+            "session.fork" to SessionCommand.SessionFork(sessionId = "s1", account = "k3f9"),
+            "session.resume" to SessionCommand.SessionResume(sessionId = "s1", account = "home"),
         )
 
         for ((type, command) in commands) {
@@ -116,6 +142,24 @@ class AccountsTest {
 
             assertEquals(JsonPrimitive(type), GashoJson.parseToJsonElement(json).jsonObject["type"])
             assertEquals(message, GashoJson.decodeFromString(ClientToHub.serializer(), json))
+        }
+    }
+
+    @Test
+    fun アカウントを選ばない操作は_account_も_force_も書かない() {
+        val commands = listOf(
+            SessionCommand.SessionLaunch(cwd = "/repo"),
+            SessionCommand.SessionFork(sessionId = "s1"),
+            SessionCommand.SessionResume(sessionId = "s1"),
+            SessionCommand.AccountLogout(AgentKind.Claude, account = "k3f9"),
+        )
+
+        for (command in commands) {
+            val json = GashoJson.encodeToString(ClientToHub.serializer(), ClientToHub.Command(requestId = "r1", machine = "m1", command = command))
+            val fields = GashoJson.parseToJsonElement(json).jsonObject.keys
+
+            assertEquals(false, "force" in fields, json)
+            assertEquals(command is SessionCommand.AccountLogout, "account" in fields, json)
         }
     }
 }

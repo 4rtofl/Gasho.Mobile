@@ -89,6 +89,8 @@ data class MachineInfo(
     val agents: Map<String, AgentInfo>? = null,
     val canManageAccounts: Boolean? = null,
     val accounts: MachineAccounts? = null,
+    val canPickAccount: Boolean? = null,
+    val canPickCodexAccount: Boolean? = null,
     val update: DaemonUpdateInfo? = null,
     val repos: List<RegisteredRepo>? = null,
     val worktreeNames: Map<String, String>? = null,
