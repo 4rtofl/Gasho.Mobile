@@ -89,6 +89,7 @@ data class SessionInfo(
     val managed: Boolean? = null,
     val pendingInputs: RoundedInt? = null,
     val previousSessionIds: List<String>? = null,
+    val account: String? = null,
     val repos: List<SessionRepo>? = null,
     val worktree: SessionWorktree? = null,
     val model: String? = null,

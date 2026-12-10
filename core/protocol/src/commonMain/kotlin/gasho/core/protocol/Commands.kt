@@ -23,6 +23,7 @@ sealed interface SessionCommand {
         val agent: AgentKind? = null,
         val effort: EffortLevel? = null,
         val model: SessionModel? = null,
+        val account: String? = null,
     ) : SessionCommand
 
     @Serializable
@@ -58,7 +59,7 @@ sealed interface SessionCommand {
     data class SessionRename(val sessionId: String, val name: String) : SessionCommand
 
     @Serializable
-    data class SessionFork(val sessionId: String, val name: String? = null) : SessionCommand
+    data class SessionFork(val sessionId: String, val name: String? = null, val account: String? = null) : SessionCommand
 
     @Serializable
     data class SessionRemove(val sessionId: String, val via: String? = null) : SessionCommand
@@ -70,7 +71,7 @@ sealed interface SessionCommand {
     data class SessionSkills(val sessionId: String) : SessionCommand
 
     @Serializable
-    data class SessionResume(val sessionId: String) : SessionCommand
+    data class SessionResume(val sessionId: String, val account: String? = null) : SessionCommand
 
     @Serializable
     data class SessionWake(val sessionId: String) : SessionCommand
@@ -121,7 +122,7 @@ sealed interface SessionCommand {
     data class AccountLoginCancel(val loginId: String) : SessionCommand
 
     @Serializable
-    data class AccountLogout(val agent: AgentKind, val account: String) : SessionCommand
+    data class AccountLogout(val agent: AgentKind, val account: String, val force: Boolean? = null) : SessionCommand
 
     @Serializable
     data class AccountDefaultSet(val agent: AgentKind, val account: String) : SessionCommand
@@ -188,6 +189,7 @@ data class CommandResult(
     val login: AccountLogin? = null,
     /** account.default.set（Codex）：app-server を起動し直して止まったターンの数。 */
     val stoppedTurns: RoundedInt? = null,
+    val inUse: List<String>? = null,
 )
 
 /** セッションの Claude Code が `/` のあとに受け付けるスキルとコマンド（`SkillInfo`）。 */
