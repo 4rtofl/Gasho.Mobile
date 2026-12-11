@@ -502,6 +502,80 @@ export interface PushSubscriptionInfo {
   keys: { p256dh: string; auth: string };
 }
 
+/** A part of Gasho a Beta feature may require. */
+export type BetaPart = "web" | "daemon";
+
+/** A Beta feature on trial, as the Gasho server tells a page of it. */
+export interface BetaFeature {
+  /** a-z first, then a-z, 0-9 and -, up to 64. */
+  id: string;
+  name: string;
+  description: string;
+  /** The Issue of Gasho.Epic it came from ("4rtofl/Gasho.Epic#262"). */
+  epic: string;
+  /** The Issue where it is judged (4rtofl/Gasho.Epic#263): absent until it is made. */
+  judge?: string;
+  /** trial (試用中) or iterate (改善中). */
+  status: "trial" | "iterate";
+  /** Whether it is On while the person has not chosen. */
+  default: boolean;
+  /** The least version of each part it needs ("x.y.z"); a part not there is not needed. */
+  requires: Partial<Record<BetaPart, string>>;
+  /** What the person chose, or `default` when they did not. */
+  on: boolean;
+  /** Whether the person chose (false: it follows `default`). */
+  chosen: boolean;
+  /** On the Beta channel, `on`, and nothing `missing`: for this page. */
+  enabled: boolean;
+  /** The parts that are not there, whatever the channel and `on`. */
+  missing: BetaMissing[];
+}
+
+/** A part a Beta feature needs that is not there. */
+export interface BetaMissing {
+  part: BetaPart;
+  /** The version it needs. */
+  need: string;
+  /**
+   * version: the part is older (or did not say its version). undeclared: new enough, but it does not say it knows the
+   * feature. offline: no gasho-daemon is connected.
+   */
+  reason: "version" | "undeclared" | "offline";
+  /** The part's version now, when it said one. */
+  have?: string;
+  /** daemon: the working server's id and name. */
+  machine?: string;
+  name?: string;
+}
+
+/** A Beta feature whose trial is over: what became of it, and why. */
+export interface BetaConcluded {
+  id: string;
+  name: string;
+  description: string;
+  epic: string;
+  judge?: string;
+  /** ga (正規版), plugin (プラグイン) or drop (廃止). */
+  result: "ga" | "plugin" | "drop";
+  reason: string;
+  /** result plugin: the id of the plugin it became. */
+  plugin?: string;
+}
+
+/** The Beta features as the Gasho server tells a page of them. */
+export interface BetaInfo {
+  /** The release channel (4rtofl/Gasho.Epic#261): on stable, none is enabled. */
+  channel: ReleaseChannel;
+  features: BetaFeature[];
+  concluded: BetaConcluded[];
+}
+
+/**
+ * The release channel (4rtofl/Gasho.Epic#261): beta, the latest releases, or stable, the set of them raised by hand
+ * (4rtofl/Gasho.Epic's stable.json). No version is taken back on stable: while the running one is newer, it stays.
+ */
+export type ReleaseChannel = "beta" | "stable";
+
 /** Web Push on the Gasho server, as one browser sees it (docs/iphone.md). */
 export interface PushInfo {
   /** The VAPID public key to subscribe with (applicationServerKey), base64url. */
@@ -1405,6 +1479,11 @@ export type HubToClient =
       memory?: Record<string, MachineMemory>;
       /** What it knows of the working servers' plan usage, by machine id (absent from an older Gasho server). */
       usage?: Record<string, MachineUsage>;
+      /**
+       * The Beta features (absent from an older Gasho server). Until the page says what it is (features: web, beta),
+       * those that need the screen are missing it: beta follows.
+       */
+      beta?: BetaInfo;
     }
   | { type: "machine"; machine: MachineInfo }
   /**
@@ -1422,6 +1501,11 @@ export type HubToClient =
   | { type: "token.days"; days: Record<string, TokenDay[]>; reported: boolean }
   /** The days of a working server whose totals changed. */
   | { type: "token.days.update"; machine: string; days: TokenDay[] }
+  /**
+   * The Beta features, to a page that said the ones it knows (features: beta): once it said them, and whenever what it
+   * is told changes (beta.set, the channel, a gasho-daemon connecting or going).
+   */
+  | { type: "beta"; beta: BetaInfo }
   /** The Gasho server itself, whenever its update or the build of the screen it serves changed. */
   | { type: "server"; server: ServerInfo }
   /** The answer to hub.update: whether the update has begun (its steps follow with server). */
@@ -1521,6 +1605,18 @@ export type ClientToHub =
    * is not sent to a browser while one of its pages is on screen.
    */
   | { type: "presence"; visible: boolean }
+  /**
+   * What this page takes beyond what every page does, said when it connects: "machine.sessions" (only the sessions that
+   * changed, rather than the whole machine). An older Gasho server ignores it.
+   */
+  | {
+      type: "features";
+      features: "machine.sessions"[];
+      /** The version of gasho-web that served the page (/web/config.json), for the Beta features that need the screen. */
+      web?: string;
+      /** The ids of the Beta features the page knows (none: []): from then on it is sent beta. */
+      beta?: string[];
+    }
   /** Sends Web Push to this browser's subscription, for `kinds` (answered with push); again to change the kinds. */
   | { type: "push.subscribe"; subscription: PushSubscriptionInfo; kinds: NotificationKind[] }
   /** Stops sending Web Push to this subscription (answered with push). */

@@ -4,6 +4,10 @@ import gasho.core.protocol.AgentKind
 import gasho.core.protocol.AgentOperation
 import gasho.core.protocol.AgentStatus
 import gasho.core.protocol.BackgroundTaskKind
+import gasho.core.protocol.BetaMissingReason
+import gasho.core.protocol.BetaPart
+import gasho.core.protocol.BetaResult
+import gasho.core.protocol.BetaStatus
 import gasho.core.protocol.ClientToHub
 import gasho.core.protocol.Compaction
 import gasho.core.protocol.DaemonUpdateStep
@@ -25,6 +29,7 @@ import gasho.core.protocol.PluginSettingScope
 import gasho.core.protocol.PluginSettingSpec
 import gasho.core.protocol.PluginThemeName
 import gasho.core.protocol.RcMode
+import gasho.core.protocol.ReleaseChannel
 import gasho.core.protocol.SentFileKind
 import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.SessionModel
@@ -264,6 +269,11 @@ private object KotlinProtocol {
         "SessionModel" to SessionModel.known.map { it.value },
         "EffortLevel" to EffortLevel.known.map { it.value },
         "UsageAgent" to UsageAgent.known.map { it.value },
+        "BetaPart" to BetaPart.known.map { it.value },
+        "ReleaseChannel" to ReleaseChannel.known.map { it.value },
+        "BetaFeature.status" to BetaStatus.known.map { it.value },
+        "BetaMissing.reason" to BetaMissingReason.known.map { it.value },
+        "BetaConcluded.result" to BetaResult.known.map { it.value },
         "SwitchField" to SwitchField.known.map { it.value },
         "InputFeature" to InputFeature.known.map { it.value },
         "SessionInfo.hibernation" to Hibernation.known.map { it.value },

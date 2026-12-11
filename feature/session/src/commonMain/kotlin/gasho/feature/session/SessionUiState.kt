@@ -1,5 +1,6 @@
 package gasho.feature.session
 
+import gasho.core.client.REPLY_VISUALS
 import gasho.core.protocol.AgentKind
 import gasho.core.protocol.ContextWindow
 import gasho.core.protocol.Hibernation
@@ -13,6 +14,7 @@ import gasho.core.protocol.SessionStatus
 import gasho.core.state.AppState
 import gasho.core.state.SessionKey
 import gasho.core.state.TranscriptState
+import gasho.core.state.betaEnabled
 import gasho.core.state.composer.PendingMessage
 import gasho.core.state.composer.pendingShown
 import gasho.core.state.format.MemoryLevel
@@ -70,6 +72,8 @@ sealed interface SessionUiState {
         val composer: ComposerUi,
         /** ここから送って、会話にまだ出ていない発言（会話の最後に出す）。 */
         val pending: List<PendingMessage> = emptyList(),
+        /** Beta 機能 reply-visuals が有効か（返答の `gasho-ui` のブロックを題と表で出す）。 */
+        val replyVisuals: Boolean = false,
     ) : SessionUiState
 }
 
@@ -191,6 +195,7 @@ fun sessionUiState(
         canLaunch = m.connected && m.canLaunch == true,
         composer = composerUi(m, s, transcript, inputs, now, zone),
         pending = sent.filter { pendingShown(it, transcript?.entries.orEmpty(), transcript?.start ?: 0, s.pendingInputs ?: 0, now) },
+        replyVisuals = state.betaEnabled(REPLY_VISUALS),
     )
 }
 

@@ -131,6 +131,7 @@ private fun Shown(ui: SessionUiState.Shown, actions: SessionActions, headerShown
                     onLoadOlder = actions.onLoadOlder,
                     onRetry = actions.onRetry,
                     pending = ui.pending,
+                    replyVisuals = ui.replyVisuals,
                     footer = { ComposerView(ui.composer, actions.composer) },
                 )
             }

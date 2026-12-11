@@ -1,6 +1,7 @@
 package gasho.core.state
 
 import gasho.core.client.GashoServer
+import gasho.core.protocol.BetaInfo
 import gasho.core.protocol.DeviceInfo
 import gasho.core.protocol.DirListing
 import gasho.core.protocol.FileContent
@@ -107,6 +108,8 @@ data class AppState(
     val synced: Boolean = false,
     /** Gasho サーバー自身（版・更新）。 */
     val server: ServerInfo? = null,
+    /** Beta 機能（Gasho サーバーが知らせたもの）。知らせない古い Gasho サーバーなら null。 */
+    val beta: BetaInfo? = null,
     val push: PushInfo? = null,
     /** この端末から始めて、working server がまだ一覧に載せていないセッションと、始めた時刻（Web の `sessions.ts` の `starting`）。 */
     val starting: Map<SessionKey, Long> = emptyMap(),

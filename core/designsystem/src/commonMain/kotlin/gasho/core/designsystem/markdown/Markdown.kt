@@ -63,6 +63,12 @@ import kotlin.math.floor
  */
 val LocalChatScale = staticCompositionLocalOf { 1f }
 
+/**
+ * フェンスのコードの描き方を差し替える（返答の `gasho-ui` のブロックを表で出すなど。4rtofl/Gasho.Epic#647）。null なら
+ * [CodeBlock]。差し替える側は、自分で描かないものを [CodeBlock] で描く。
+ */
+val LocalCodeFence = staticCompositionLocalOf<(@Composable (language: String, code: String) -> Unit)?> { null }
+
 /** [scale] 倍の大きさの文字（行の高さも同じ割合）。 */
 fun TextStyle.scaled(scale: Float): TextStyle = if (scale == 1f) this else copy(
     fontSize = fontSize * scale,
@@ -156,7 +162,10 @@ private fun Block(b: MdBlock, where: Where, color: Color, checked: Boolean?) {
             }.scaled(scale)
             InlineText(b.inlines, style, if (b.level == 6) GashoTheme.colors.mutedForeground else color)
         }
-        is MdBlock.Code -> CodeBlock(b.language, b.code)
+        is MdBlock.Code -> {
+            val fence = LocalCodeFence.current
+            if (fence != null) fence(b.language, b.code) else CodeBlock(b.language, b.code)
+        }
         is MdBlock.Quote -> {
             val border = GashoTheme.colors.border
             Blocks(

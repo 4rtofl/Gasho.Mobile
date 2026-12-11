@@ -28,6 +28,8 @@ sealed interface HubToClient {
         val heartbeat: Boolean? = null,
         val memory: Map<String, gasho.core.protocol.MachineMemory>? = null,
         val usage: Map<String, gasho.core.protocol.MachineUsage>? = null,
+        /** Beta 機能（古い Gasho サーバーは送らない）。`features` で申告するまでは、画面の要る機能は足りないものとして届く。 */
+        val beta: BetaInfo? = null,
     ) : HubToClient
 
     @Serializable
@@ -50,6 +52,10 @@ sealed interface HubToClient {
 
     @Serializable
     data class TokenDaysUpdate(val machine: String, val days: List<TokenDay>) : HubToClient
+
+    /** Beta 機能。`features` で申告したあと、知らせることが変わるたびに届く。 */
+    @Serializable
+    data class Beta(val beta: BetaInfo) : HubToClient
 
     @Serializable
     data class Server(val server: ServerInfo) : HubToClient
@@ -151,6 +157,7 @@ sealed interface HubToClient {
             tagged("machine.memory", MachineMemory.serializer()),
             tagged("token.days", TokenDays.serializer()),
             tagged("token.days.update", TokenDaysUpdate.serializer()),
+            tagged("beta", Beta.serializer()),
             tagged("server", Server.serializer()),
             tagged("server.result", ServerResult.serializer()),
             tagged("latest", Latest.serializer()),
