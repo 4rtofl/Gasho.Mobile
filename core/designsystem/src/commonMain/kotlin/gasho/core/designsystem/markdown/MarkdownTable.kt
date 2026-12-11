@@ -41,7 +41,7 @@ private class TableGeometry {
  * 枠より広いときは表を横に動かして読む。
  */
 @Composable
-internal fun MarkdownTable(table: MdBlock.Table, color: Color) {
+fun MarkdownTable(table: MdBlock.Table, color: Color) {
     val colors = GashoTheme.colors
     val scale = LocalChatScale.current
     val style = GashoTheme.type.sm.copy(fontSize = 13.sp, lineHeight = 13.sp * 1.625f).scaled(scale)

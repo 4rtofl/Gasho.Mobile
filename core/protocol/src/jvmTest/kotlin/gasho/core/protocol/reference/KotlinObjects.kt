@@ -8,6 +8,10 @@ import gasho.core.protocol.MachineAccounts
 import gasho.core.protocol.AskedOption
 import gasho.core.protocol.AskedQuestion
 import gasho.core.protocol.BackgroundTask
+import gasho.core.protocol.BetaConcluded
+import gasho.core.protocol.BetaFeature
+import gasho.core.protocol.BetaInfo
+import gasho.core.protocol.BetaMissing
 import gasho.core.protocol.CatalogPlugin
 import gasho.core.protocol.CodexLimitWindow
 import gasho.core.protocol.CodexLimits
@@ -75,6 +79,10 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 /** index.ts の interface の名前（フィールドの中の object の型は `Owner.field`）と、写した Kotlin の型。 */
 val KOTLIN_OBJECTS: Map<String, SerialDescriptor> = mapOf(
     "BackgroundTask" to BackgroundTask.serializer().descriptor,
+    "BetaInfo" to BetaInfo.serializer().descriptor,
+    "BetaFeature" to BetaFeature.serializer().descriptor,
+    "BetaMissing" to BetaMissing.serializer().descriptor,
+    "BetaConcluded" to BetaConcluded.serializer().descriptor,
     "GitHubRepo" to GitHubRepo.serializer().descriptor,
     "PrLink" to PrLink.serializer().descriptor,
     "SessionRepo" to SessionRepo.serializer().descriptor,

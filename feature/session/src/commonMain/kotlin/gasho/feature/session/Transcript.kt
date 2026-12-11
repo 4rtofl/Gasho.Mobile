@@ -88,7 +88,8 @@ private const val MESSAGE = "message"
  * 会話。上へ戻ると、読み込んだ所の上が見える前に前の発言を頼み、来たら上に足す（見ている行は key で同じ所に残る）。
  * 一番下にいるあいだは、新しい発言と画面の高さの変化に付いていく。[source]: 画像を読むセッション（working server が
  * オフラインのあいだ、まだ読んでいない会話は、出せない理由を言う）。[onLoadOlder] は読み込んだ所の前のページを、[onRetry] は
- * 最新のページを頼む。[pending] は、ここから送って会話にまだ出ていない発言（最後に出す）。[footer] は下に重ねるもの（入力欄）。
+ * 最新のページを頼む。[pending] は、ここから送って会話にまだ出ていない発言（最後に出す）。[replyVisuals] は、返答の `gasho-ui` の
+ * ブロックを題と表で出すか（Beta 機能 reply-visuals）。[footer] は下に重ねるもの（入力欄）。
  */
 @Composable
 internal fun Transcript(
@@ -99,6 +100,7 @@ internal fun Transcript(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     pending: List<PendingMessage> = emptyList(),
+    replyVisuals: Boolean = false,
     footer: (@Composable () -> Unit)? = null,
 ) {
     val all = state?.entries.orEmpty()
@@ -158,7 +160,7 @@ internal fun Transcript(
     val inset = if (isDesktop()) 24.dp else 16.dp
     BoxWithConstraints(modifier.fillMaxSize()) {
         val side = inset + ((maxWidth - CHAT_MAX_WIDTH) / 2).coerceAtLeast(0.dp)
-        CompositionLocalProvider(LocalToolResults provides results, LocalMediaSource provides source) {
+        CompositionLocalProvider(LocalToolResults provides results, LocalMediaSource provides source, LocalReplyVisuals provides replyVisuals) {
             LazyColumn(
                 Modifier
                     .fillMaxSize()

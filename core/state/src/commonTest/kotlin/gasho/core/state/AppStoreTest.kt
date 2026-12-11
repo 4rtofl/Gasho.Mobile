@@ -1,5 +1,6 @@
 package gasho.core.state
 
+import gasho.core.client.BETA_FEATURES
 import gasho.core.client.GashoServer
 import gasho.core.client.MemoryRegistrationStore
 import gasho.core.client.Registration
@@ -87,7 +88,8 @@ class AppStoreTest {
         assertEquals("iPhone", store.state.value.me?.name)
         assertTrue(store.state.value.connected)
         // 会話を表示していないことも知らせる（知らせないと、Gasho サーバーは全部の会話の追記を送る）。
-        assertEquals(listOf(ClientToHub.Presence(visible = true), ClientToHub.TranscriptWatch(emptyList())), hub.sent)
+        // 知っている Beta 機能を言う（言うと、Gasho サーバーが beta を送る）。
+        assertEquals(listOf(ClientToHub.Presence(visible = true), ClientToHub.Features(features = emptyList(), beta = BETA_FEATURES), ClientToHub.TranscriptWatch(emptyList())), hub.sent)
         assertFalse(store.state.value.synced)
 
         hub.say(snapshot(machine("mac", sessions = listOf(session("s1")))))
@@ -306,6 +308,7 @@ class AppStoreTest {
         assertEquals(
             listOf(
                 ClientToHub.Presence(visible = true),
+                ClientToHub.Features(features = emptyList(), beta = BETA_FEATURES),
                 ClientToHub.TranscriptWatch(listOf(WatchedSession("mac", "s1"))),
                 ClientToHub.TranscriptGet("mac", "s1", before = null, limit = PAGE_SIZE),
                 ClientToHub.DirGet("mac", "s1", ""),
@@ -353,7 +356,7 @@ class AppStoreTest {
         wait(1.seconds)
         assertEquals(setOf(s1, s2), store.state.value.transcripts.keys)
         assertEquals(
-            listOf(ClientToHub.Presence(visible = true), watch(s2), ClientToHub.TranscriptGet("mac", "s2", before = null, limit = PAGE_SIZE)),
+            listOf(ClientToHub.Presence(visible = true), ClientToHub.Features(features = emptyList(), beta = BETA_FEATURES), watch(s2), ClientToHub.TranscriptGet("mac", "s2", before = null, limit = PAGE_SIZE)),
             hub.socket!!.received,
         )
         againS2()

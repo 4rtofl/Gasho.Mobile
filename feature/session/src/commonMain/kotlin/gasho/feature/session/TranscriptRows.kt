@@ -323,7 +323,7 @@ private enum class Md { Claude, User, None }
 @Composable
 private fun BlockView(block: TranscriptBlock, markdown: Md, color: Color = GashoTheme.colors.foreground) {
     when (block) {
-        is TranscriptBlock.Text -> if (markdown == Md.Claude) MarkdownText(block.text, color = color) else UserText(block.text, markdown == Md.User, color)
+        is TranscriptBlock.Text -> if (markdown == Md.Claude) ReplyMarkdown(block.text, color) else UserText(block.text, markdown == Md.User, color)
         is TranscriptBlock.ToolUse -> if (block.sent != null) SentFilesOf(block) else ToolFold(block)
         // 呼び出しの畳みの中に出す。呼び出しが読み込まれていないときだけ、それだけで出す。
         is TranscriptBlock.ToolResult -> OrphanResult(block)

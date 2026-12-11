@@ -45,8 +45,11 @@ private val COMPACT_UNITS = listOf(16 to "京", 12 to "兆", 8 to "億", 4 to "�
 /** 一番上の桁が 10^[magnitude] の数を書く単位の、10 の何乗か。1 万未満は 0（単位なし）。 */
 private fun compactPower(magnitude: Int): Int = COMPACT_UNITS.firstOrNull { magnitude >= it.first }?.first ?: 0
 
-/** `notation: "compact", maximumFractionDigits: 1` の書き方。丸めて桁が上がったら（9999.95万）、上の単位で書き直す（1億）。 */
-private fun compactText(n: Double): String {
+/**
+ * `Intl.NumberFormat("ja-JP", { notation: "compact", maximumFractionDigits: 1 })`。1 万未満も小数 1 桁まで書き、5 桁以上だけ
+ * 区切る（1234.6・1.2万）。丸めて桁が上がったら（9999.95万）、上の単位で書き直す（1億）。
+ */
+fun compactText(n: Double): String {
     if (n.isNaN()) return "NaN"
     val sign = if (n.hasMinus()) "-" else ""
     if (n.isInfinite()) return "$sign∞"

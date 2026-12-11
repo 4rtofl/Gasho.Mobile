@@ -90,6 +90,13 @@ sealed interface ClientToHub {
     @Serializable
     data class Presence(val visible: Boolean) : ClientToHub
 
+    /**
+     * どの画面もが受けるもののほかに受けるもの（[features]。`machine.sessions` は送らない）と、知っている Beta 機能の id
+     * （[beta]）。つないだときに言う。[beta] を言うと、Gasho サーバーが `beta` を送る。古い Gasho サーバーは読まない。
+     */
+    @Serializable
+    data class Features(val features: List<ClientFeature>, val web: String? = null, val beta: List<String>? = null) : ClientToHub
+
     @Serializable
     data class PushSubscribe(val subscription: PushSubscriptionInfo, val kinds: List<NotificationKind>) : ClientToHub
 
@@ -122,6 +129,7 @@ sealed interface ClientToHub {
             tagged("plugin.catalog.get", PluginCatalogGet.serializer()),
             tagged("ping", Ping.serializer()),
             tagged("presence", Presence.serializer()),
+            tagged("features", Features.serializer()),
             tagged("push.subscribe", PushSubscribe.serializer()),
             tagged("push.unsubscribe", PushUnsubscribe.serializer()),
         ),
