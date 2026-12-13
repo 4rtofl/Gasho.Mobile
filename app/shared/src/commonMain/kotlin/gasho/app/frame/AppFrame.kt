@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -235,6 +236,7 @@ internal fun AppFrame(graph: AppGraph, state: AppState, leaveApp: (() -> Unit)? 
                     .weight(1f)
                     .fillMaxHeight()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + if (desktop) WindowInsetsSides.End else WindowInsetsSides.Horizontal))
+                    .imePadding()
                     .then(if (desktop) Modifier.onPressStart { held = null } else Modifier),
             ) {
                 notice?.let { NoticeBanner(it, onClose = { graph.notice.value = null }) }
