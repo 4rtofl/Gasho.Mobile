@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -33,25 +32,18 @@ import gasho.core.state.visuals.ReplyVisual
 import gasho.core.state.visuals.VISUAL_LANG
 import gasho.core.state.visuals.readReplyVisual
 
-// 返答の `gasho-ui` のブロック（4rtofl/Gasho.Epic#647、Beta 機能 reply-visuals）。アプリは図を描かず、題・補足・表・出どころと
-// 「図は Web の画面で表示されます」で出す。読めないブロックと、Beta 機能が有効でないときは、今までどおりのコードブロック。
-
-/** Beta 機能 reply-visuals が有効か（[Transcript] が渡す）。 */
-internal val LocalReplyVisuals = staticCompositionLocalOf { false }
+// 返答の `gasho-ui` のブロック（4rtofl/Gasho.Epic#647）。アプリは図を描かず、題・補足・表・出どころと
+// 「図は Web の画面で表示されます」で出す。読めないブロックは、今までどおりのコードブロック。
 
 /** 図の代わりの表の下に添える言葉。 */
 internal const val VISUAL_ON_WEB = "図は Web の画面で表示されます"
 
 private val VisualFence: @Composable (String, String) -> Unit = { language, code -> ReplyFence(language, code) }
 
-/** Claude の返答の Markdown。reply-visuals が有効なら、`gasho-ui` のブロックを表で出す。 */
+/** Claude の返答の Markdown。`gasho-ui` のブロックを表で出す。 */
 @Composable
 internal fun ReplyMarkdown(text: String, color: Color) {
-    if (LocalReplyVisuals.current) {
-        CompositionLocalProvider(LocalCodeFence provides VisualFence) { MarkdownText(text, color = color) }
-    } else {
-        MarkdownText(text, color = color)
-    }
+    CompositionLocalProvider(LocalCodeFence provides VisualFence) { MarkdownText(text, color = color) }
 }
 
 @Composable

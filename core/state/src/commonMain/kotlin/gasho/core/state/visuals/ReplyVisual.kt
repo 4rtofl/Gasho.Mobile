@@ -10,7 +10,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 
 // 返答の `gasho-ui` のブロック（4rtofl/Gasho.Epic#647）。エージェントが返答の Markdown に置く、中身が JSON のコードブロック。
-// Web は図にするが、アプリは図を描かず、題と表で出す（Beta 機能 reply-visuals が有効なとき）。
+// Web は図にするが、アプリは図を描かず、題と表で出す。
 
 /** 返答の図のコードブロックの言語。 */
 const val VISUAL_LANG = "gasho-ui"
