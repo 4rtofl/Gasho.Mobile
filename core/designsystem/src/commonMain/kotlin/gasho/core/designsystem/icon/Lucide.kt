@@ -76,6 +76,14 @@ object Lucide {
         }
     }
 
+    /** `camera` */
+    val Camera: ImageVector by lazy {
+        lucide("Camera") {
+            path("M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z")
+            path("M9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z")
+        }
+    }
+
     /** `check` */
     val Check: ImageVector by lazy {
         lucide("Check") {
@@ -109,15 +117,6 @@ object Lucide {
         lucide("ChevronsUpDown") {
             path("m7 15 5 5 5-5")
             path("m7 9 5-5 5 5")
-        }
-    }
-
-    /** `circle-alert` */
-    val CircleAlert: ImageVector by lazy {
-        lucide("CircleAlert") {
-            path("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z")
-            path("M12 8v4")
-            path("M12 16h.01")
         }
     }
 
@@ -187,6 +186,13 @@ object Lucide {
         lucide("Code") {
             path("m16 18 6-6-6-6")
             path("m8 6-6 6 6 6")
+        }
+    }
+
+    /** `command` */
+    val Command: ImageVector by lazy {
+        lucide("Command") {
+            path("M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3")
         }
     }
 
@@ -469,6 +475,27 @@ object Lucide {
         }
     }
 
+    /** `hand-grab` */
+    val HandGrab: ImageVector by lazy {
+        lucide("HandGrab") {
+            path("M18 11.5V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v1.4")
+            path("M14 10V8a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2")
+            path("M10 9.9V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v5")
+            path("M6 14a2 2 0 0 0-2-2a2 2 0 0 0-2 2")
+            path("M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-4a8 8 0 0 1-8-8 2 2 0 1 1 4 0")
+        }
+    }
+
+    /** `hourglass` */
+    val Hourglass: ImageVector by lazy {
+        lucide("Hourglass") {
+            path("M5 22h14")
+            path("M5 2h14")
+            path("M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22")
+            path("M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2")
+        }
+    }
+
     /** `house` */
     val House: ImageVector by lazy {
         lucide("House") {
@@ -512,6 +539,21 @@ object Lucide {
         lucide("KeyRound") {
             path("M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z")
             path("M16 7.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0z", filled = true)
+        }
+    }
+
+    /** `keyboard` */
+    val Keyboard: ImageVector by lazy {
+        lucide("Keyboard") {
+            path("M10 8h.01")
+            path("M12 12h.01")
+            path("M14 8h.01")
+            path("M16 12h.01")
+            path("M18 8h.01")
+            path("M6 8h.01")
+            path("M7 16h10")
+            path("M8 12h.01")
+            path("M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z")
         }
     }
 
@@ -611,6 +653,32 @@ object Lucide {
         }
     }
 
+    /** `mouse` */
+    val Mouse: ImageVector by lazy {
+        lucide("Mouse") {
+            path("M12 2h0a7 7 0 0 1 7 7v6a7 7 0 0 1 -7 7h-0a7 7 0 0 1 -7 -7v-6a7 7 0 0 1 7 -7z")
+            path("M12 6v4")
+        }
+    }
+
+    /** `mouse-pointer-2` */
+    val MousePointer2: ImageVector by lazy {
+        lucide("MousePointer2") {
+            path("M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z")
+        }
+    }
+
+    /** `mouse-pointer-click` */
+    val MousePointerClick: ImageVector by lazy {
+        lucide("MousePointerClick") {
+            path("M14 4.1 12 6")
+            path("m5.1 8-2.9-.8")
+            path("m6 12-1.9 2")
+            path("M7.2 2.2 8 5.1")
+            path("M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z")
+        }
+    }
+
     /** `palette` */
     val Palette: ImageVector by lazy {
         lucide("Palette") {
@@ -670,6 +738,7 @@ object Lucide {
             path("M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z")
         }
     }
+
     /** `pin-off` */
     val PinOff: ImageVector by lazy {
         lucide("PinOff") {
@@ -679,6 +748,7 @@ object Lucide {
             path("M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11")
         }
     }
+
     /** `plus` */
     val Plus: ImageVector by lazy {
         lucide("Plus") {
@@ -926,6 +996,16 @@ object Lucide {
     val Zap: ImageVector by lazy {
         lucide("Zap") {
             path("M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z")
+        }
+    }
+
+    /** `zoom-in` */
+    val ZoomIn: ImageVector by lazy {
+        lucide("ZoomIn") {
+            path("M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z")
+            path("M21 21L16.65 16.65")
+            path("M11 8L11 14")
+            path("M8 11L14 11")
         }
     }
 }

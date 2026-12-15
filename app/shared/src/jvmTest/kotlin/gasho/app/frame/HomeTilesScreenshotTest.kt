@@ -10,6 +10,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.russhwolf.settings.MapSettings
@@ -34,6 +36,17 @@ class HomeTilesScreenshotTest {
 
     @Test
     fun 最近の操作() = captureFrame("home_operations", busyHome(NOW)) { scrollHomeTo(handle("最近の操作")) }
+
+    /** Beta 機能 senju が On のときの画面の操作。#42 が続けて呼んだ 7 回は「画面の操作 7 回・DELL-PC」の 1 行にまとまる。 */
+    @Test
+    fun 最近の操作の画面の操作() = captureFrame("home_operations_screen", screenHome(NOW)) { scrollHomeTo(handle("最近の操作")) }
+
+    /** まとめた行を押して開いたところ。中の 1 回ずつを、新しい順に、絵と要約と時刻で出す。 */
+    @Test
+    fun 画面の操作のまとめを開く() = captureFrame("home_operations_screen_open", screenHome(NOW)) {
+        scrollHomeTo(handle("最近の操作"))
+        onNodeWithText("画面の操作 7 回・DELL-PC").performClick()
+    }
 
     @Test
     fun ヒートマップのマスを選ぶと吹き出しを出す() = captureFrame("home_heatmap_selected", busyHome(NOW)) {

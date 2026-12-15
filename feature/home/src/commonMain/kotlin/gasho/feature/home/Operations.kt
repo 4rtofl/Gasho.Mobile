@@ -50,8 +50,23 @@ internal val OPERATION_EVENTS: List<String> = listOf(
 internal const val OPERATIONS_SHOWN = 6
 
 /**
+ * 画面の道具の命令（gasho-daemon の `screen.rs` の `record`。記録の `event` は `Gasho:screen.<命令>`）。Beta 機能 senju が On のときだけ、
+ * 「最近の操作」に出す（4rtofl/Gasho.Mobile#61）。絵は画面の側で付ける。
+ */
+internal val SCREEN_COMMANDS: List<String> = listOf(
+    "screenshot", "zoom", "click", "type_text", "key", "scroll", "move", "drag", "devices", "wait",
+)
+
+/** 画面の操作の記録の種類（`Gasho:screen.<命令>`）。 */
+internal val SCREEN_EVENTS: List<String> = SCREEN_COMMANDS.map { "Gasho:screen.$it" }
+
+/** 続けて呼んだ画面の操作をまとめた行の [OperationLine.event]（絵は monitor）。記録の種類には無い。 */
+internal const val SCREEN_GROUP = "Gasho:screen"
+
+/**
  * 「最近の操作」の 1 行（Web の `Operations` の `<li>`）。[key] は「時刻-並びの番号」。[text] は何をしたか（[operationText]）、
  * [where] はセッションの名前か working server の名前、[time] は「3 分前」。[open] は押すと開くセッションで、無ければ押せない。
+ * [steps] は、続けて呼んだ画面の操作をまとめた行（[event] が [SCREEN_GROUP]）の中の 1 回ずつで、新しい順。ほかの行では空。
  */
 data class OperationLine(
     val key: String,
@@ -60,34 +75,96 @@ data class OperationLine(
     val where: String,
     val time: String,
     val open: Route.Session?,
+    val steps: List<OperationLine> = emptyList(),
 )
 
-/** 最近 Gasho に頼んだ操作のうち、[OPERATION_EVENTS] にあるものの最後の [OPERATIONS_SHOWN] 件を、新しい順に（Web の `Operations`）。 */
-internal fun operationLines(operations: List<MachineHookEvent>, machines: List<MachineInfo>, now: Long, zone: TimeZone): List<OperationLine> =
-    operations.filter { it.event in OPERATION_EVENTS }.takeLast(OPERATIONS_SHOWN).reversed().mapIndexed { i, e ->
-        val m = machines.find { it.id == e.machine }
-        val s = m?.sessions?.find { it.sessionId == e.sessionId }
-        // 起動したセッションはまだ分からず、削除したセッションはもう無く、フォルダーの作成や clone にはセッションが無い。
-        // これらは working server の名前を出す。
-        val where = when {
-            s != null -> sessionLabel(s)
-            e.sessionId.isEmpty() || e.event == "Gasho:session.remove" ->
-                m?.name ?: if (e.event.startsWith("Gasho:plugin.")) "プラグイン" else ""
-            else -> "終了したセッション"
+/**
+ * 最近 Gasho に頼んだ操作のうち、[OPERATION_EVENTS] にあるもの（[screen] なら [SCREEN_EVENTS] も）の最後の [OPERATIONS_SHOWN] 行を、
+ * 新しい順に（Web の `Operations`）。同じセッションの画面の操作が、出すほかの記録をはさまずに続くときは、1 行にまとめる（[screenGroups]）。
+ * まとめた行も 1 行と数える。
+ */
+internal fun operationLines(
+    operations: List<MachineHookEvent>,
+    machines: List<MachineInfo>,
+    now: Long,
+    zone: TimeZone,
+    screen: Boolean = false,
+): List<OperationLine> {
+    val shown = operations.filter { it.event in OPERATION_EVENTS || (screen && it.event in SCREEN_EVENTS) }
+    return screenGroups(shown).takeLast(OPERATIONS_SHOWN).reversed().mapIndexed { i, run ->
+        val lines = run.reversed().mapIndexed { j, e -> operationLine(e, "${e.at}-$i-$j", machines, now, zone) }
+        val newest = lines.first()
+        if (run.size == 1) {
+            newest.copy(key = "${run[0].at}-$i")
+        } else {
+            // 押して開いたままの行が、新しい呼び出しで閉じないように、いちばん古い 1 回で見分ける。
+            newest.copy(
+                key = "screen-${run[0].machine}-${run[0].sessionId}-${run[0].at}",
+                event = SCREEN_GROUP,
+                text = screenGroupText(run),
+                // 画面の操作は、いつもセッションが呼ぶ。セッションが無くなっていれば、そう書く。
+                where = if (newest.open != null) newest.where else "終了したセッション",
+                steps = lines,
+            )
         }
-        OperationLine(
-            key = "${e.at}-$i",
-            event = e.event,
-            text = operationText(e),
-            where = where,
-            time = relativeTime(e.at, now, zone),
-            open = s?.let { Route.Session(e.machine, it.sessionId) },
-        )
     }
+}
 
-/** 1 件の操作を文にする（Web の `operationText`）。指示ならその文、ほかは何をしたか。頼んだ端末（「(by …)」）は外す。 */
+/** 古い順の記録を、続けて呼んだ同じセッションの画面の操作ごとにまとめる。ほかの記録は 1 件ずつ。 */
+private fun screenGroups(shown: List<MachineHookEvent>): List<List<MachineHookEvent>> {
+    val runs = mutableListOf<MutableList<MachineHookEvent>>()
+    for (e in shown) {
+        val last = runs.lastOrNull()?.last()
+        val joins = last != null && e.event in SCREEN_EVENTS && last.event in SCREEN_EVENTS &&
+            last.machine == e.machine && last.sessionId == e.sessionId
+        if (joins) runs.last() += e else runs += mutableListOf(e)
+    }
+    return runs
+}
+
+/**
+ * まとめた行の文（古い順の [run]）：「画面の操作 N 回・<端末の名前>」。名前は、いちばん新しい 1 回の名前（`summary` の最初の「: 」の前）。
+ * ほかの名前もあれば「<名前> ほか」、名前のある回が無ければ「画面の操作 N 回」だけ。
+ */
+private fun screenGroupText(run: List<MachineHookEvent>): String {
+    val names = run.reversed().mapNotNull { screenDevice(it) }.distinct()
+    val head = "画面の操作 ${run.size} 回"
+    return when (names.size) {
+        0 -> head
+        1 -> "$head・${names[0]}"
+        else -> "$head・${names[0]} ほか"
+    }
+}
+
+/** 画面の操作の端末の名前（「モックの Senju: 押す (120, 340) → 済み」の「モックの Senju」）。端末の一覧と待つには無い。 */
+internal fun screenDevice(e: MachineHookEvent): String? =
+    e.summary?.takeIf { ": " in it }?.substringBefore(": ")?.takeIf { it.isNotEmpty() }
+
+private fun operationLine(e: MachineHookEvent, key: String, machines: List<MachineInfo>, now: Long, zone: TimeZone): OperationLine {
+    val m = machines.find { it.id == e.machine }
+    val s = m?.sessions?.find { it.sessionId == e.sessionId }
+    // 起動したセッションはまだ分からず、削除したセッションはもう無く、フォルダーの作成や clone にはセッションが無い。
+    // これらは working server の名前を出す。
+    val where = when {
+        s != null -> sessionLabel(s)
+        e.sessionId.isEmpty() || e.event == "Gasho:session.remove" ->
+            m?.name ?: if (e.event.startsWith("Gasho:plugin.")) "プラグイン" else ""
+        else -> "終了したセッション"
+    }
+    return OperationLine(
+        key = key,
+        event = e.event,
+        text = operationText(e),
+        where = where,
+        time = relativeTime(e.at, now, zone),
+        open = s?.let { Route.Session(e.machine, it.sessionId) },
+    )
+}
+
+/** 1 件の操作を文にする（Web の `operationText`）。指示ならその文、ほかは何をしたか。頼んだ端末（「(by …)」）は外す。画面の操作は `summary` をそのまま。 */
 internal fun operationText(e: MachineHookEvent): String {
     val summary = BY_DEVICE.replaceFirst(e.summary.orEmpty(), "")
+    if (e.event in SCREEN_EVENTS) return e.summary.orEmpty()
     return when (e.event) {
         // プラグイン（docs/plugins.md）: 「Name [on]」「Name：動かす所」「Name：項目 = 値」「Name：したこと」。
         "Gasho:plugin.enable" ->

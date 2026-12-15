@@ -193,7 +193,7 @@ fun homeUiState(state: AppState, now: Long, zone: TimeZone): HomeUiState {
         sessions = rows.map { sessionCard(it, now, zone, tools = state.betaEnabled(PROMPT_TOOLS), screens = state.betaEnabled(SENJU)) },
         tokens = tokenTile(rows, now, zone),
         heatmap = tokenHeatmap(state, now),
-        operations = operationLines(state.operations, state.machines, now, zone),
+        operations = operationLines(state.operations, state.machines, now, zone, screen = state.betaEnabled(SENJU)),
         notifications = state.notifications
             .filter { !it.read && notificationShown(it, state.machines) }
             .map { notificationCard(it, now, zone) },
