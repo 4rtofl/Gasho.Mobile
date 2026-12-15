@@ -213,9 +213,9 @@ Web の `lib/route.ts` の `Route` を、同じ形の Kotlin の `Route`（`core
 
 ## 手元と CI
 
-- **手元**: JDK 21 だけがあり、Xcode と Android SDK は無い。デスクトップで動かして確かめる（`./gradlew :app:desktop:run`、`jvmTest`）。Android SDK が見つからないときは、Android の target とモジュールを外して設定する（`build-logic` が SDK の有無を見る）。iOS の target は手元ではビルドしない。
+- **手元**: JDK 21 だけがあり、Xcode と Android SDK は無い。テストとビルド（`./gradlew` のテストとビルド、`xcodebuild`）は手元で流さず、PR の CI に任せる。手元で流すのは `reuse lint` などの軽い確かめだけで、APK は `build.yml` に作らせて Artifact で受け取る（`CONTRIBUTING.md` の「手元で確かめる」「APK を受け取る」）。Android SDK が見つからないときは、Android の target とモジュールを外して設定する（`build-logic` が SDK の有無を見る）。
 - **CI**（`.github/workflows/ci.yml`、PR と main への push）:
   - ubuntu: `jvmTest`（protocol・状態・画面の計算・通信）、画面のテスト（正しい画像と比べる。違えば描いた画像を artifact に上げる）、`feature/*` の `Color(` の検査、Android の host test（`:core:client:testAndroidHostTest`）と Android のアプリのビルド（`:app:android:assembleDebug`）。
   - macos: `iosSimulatorArm64Test`（共通のテストを iOS でも流す）、iOS の framework のビルド、XcodeGen で作った Xcode のプロジェクトを `xcodebuild` で iPhone のシミュレーター向けにビルドする（署名しない）。
-- **正しい画像の更新**: 画面を変えたら、CI を `record-screenshots` を付けて手で流し（`gh workflow run ci.yml --ref main -f record-screenshots=true`）、上がった画像を `gh run download` で取って commit する。この run では、画像を描くデスクトップのジョブだけを流す（Android と iOS は、push と PR の run で見る）。
+- **正しい画像の更新**: 画面を変えたら、CI を `record-screenshots` を付けて手で流し（`gh workflow run ci.yml --ref <ブランチ> -f record-screenshots=true`）、上がった画像を `gh run download` で取って commit する（手順は `CONTRIBUTING.md` の「画面のテストの正しい画像を受け取る」）。この run では、画像を描くデスクトップのジョブだけを流す（Android と iOS は、push と PR の run で見る）。
 - **ビルドの時間**: Kotlin Multiplatform は、モジュールごとに target の数だけコンパイルする。Gradle の configuration cache と build cache を有効にし、CI は `gradle/actions/setup-gradle` で Gradle のキャッシュを、macos では `~/.konan`（Kotlin/Native の道具）もキャッシュする。CI の 1 回が 20 分を超えたら、iOS のジョブを main への push のときだけにするなどで縮め、`docs/decisions.md` に書く。
