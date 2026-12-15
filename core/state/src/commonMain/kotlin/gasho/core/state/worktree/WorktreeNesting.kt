@@ -5,7 +5,7 @@
 package gasho.core.state.worktree
 
 // Web の `apps/web/src/lib/worktree-nesting.ts` の写し（Gasho.Web 26464e6）。
-// ドロワーの worktree を、それを始めた worktree の下に入れる（4rtofl/Gasho#301）。worktree を作ってセッションを始めた
+// ドロワーの worktree を、それを始めた worktree の下に入れる（4rtofl/Gasho.Legacy#301）。worktree を作ってセッションを始めた
 // セッション（`gasho-daemon session launch`、#300）が、そのセッションの親（`SessionInfo.launchedBy`）で、親のフォルダー
 // （`launchedBy.cwd`）がある worktree が、新しい worktree の親になる。孫も入れる。親が一覧に無い（消えた、絞り込みで外れた）
 // worktree は、入れ子にしないときの場所に出す。入れ子にするかと畳んだ親は `NestingPrefs.kt`、セッションが無くなったあとの
