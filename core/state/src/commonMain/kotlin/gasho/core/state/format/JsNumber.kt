@@ -61,6 +61,27 @@ private fun shiftedDecimal(mantissa: Long, shift: Int): String {
     return digits.joinToString("")
 }
 
+/** JavaScript の `String(x)`（1200 は `1200`、0.1 + 0.2 は `0.30000000000000004`、1e21 は `1e+21`、-0 は `0`）。 */
+fun jsString(x: Double): String {
+    if (x.isNaN()) return "NaN"
+    if (x.isInfinite()) return if (x > 0) "Infinity" else "-Infinity"
+    if (x == 0.0) return "0"
+    val sign = if (x < 0) "-" else ""
+    val d = shortestDecimal(abs(x))
+    val k = d.digits.length
+    val n = d.point
+    val body = when {
+        n in k..21 -> d.digits + "0".repeat(n - k)
+        n in 1..21 -> d.digits.take(n) + "." + d.digits.drop(n)
+        n in -5..0 -> "0." + "0".repeat(-n) + d.digits
+        else -> {
+            val e = n - 1
+            d.digits.take(1) + (if (k > 1) "." + d.digits.drop(1) else "") + "e" + (if (e >= 0) "+" else "-") + abs(e)
+        }
+    }
+    return sign + body
+}
+
 /** 10^21 以上の正の数の、JavaScript の `String(x)`（`1.5e+22`）。 */
 private fun jsExponential(a: Double): String {
     val d = shortestDecimal(a)
