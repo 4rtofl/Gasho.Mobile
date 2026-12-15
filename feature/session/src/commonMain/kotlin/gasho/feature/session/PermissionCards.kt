@@ -71,6 +71,9 @@ import gasho.core.protocol.PermissionDecision
 import gasho.core.protocol.PermissionRequestInfo
 import gasho.core.protocol.PlanMode
 import gasho.core.protocol.QuestionAnswer
+import gasho.core.protocol.ScreenAsk
+import gasho.core.protocol.ScreenLevel
+import gasho.core.state.levelText
 import gasho.core.state.worktree.agentSpeaker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -79,6 +82,7 @@ import kotlinx.coroutines.launch
 // PermissionRequest の hook）に、ここから答える。そのあいだ Claude Code は自分のダイアログを出していて、そちらで答えた確認は、
 // ひとりでに一覧から消える。Claude の質問（AskUserQuestion）と承認する計画（ExitPlanMode）は、それぞれのカードで答える。Claude Code は
 // 答えか計画が無いと受け取らない（「許可」だけでは、ダイアログが開いたまま残る）。
+// 画面の道具の問い（`screen` のある問い。Beta 機能 senju）も、自分のカードで答える（ScreenCard。Gasho.Web c356dfa）。
 
 /** 確認への答え（`permission.answer` の `decision` 以下）。 */
 data class PermissionReply(
@@ -94,6 +98,9 @@ typealias AnswerPermission = suspend (permissionId: String, reply: PermissionRep
 /**
  * セッションが待っている確認のカード（`PermissionRequests`、`mb-2 min-h-0 space-y-2 overflow-y-auto`）。カードと入力欄が会話の
  * 高さより高くなると（横にしたスマホ、いくつも同時に来た）、この一覧が縮んでスクロールする。入力欄の高さは変えない。
+ * [screens]: Beta 機能 senju が有効か。Off のときは、`screen` のある問いも、ふつうの権限の確認のカードで出す（gasho-daemon は
+ * Off のときこの問いを出さない前提。答えられずに止まるのを避ける）。[holders]: `screen.holder` のある問いの、今その端末を
+ * 操作しているセッションの名前（問いの id ごと）。
  */
 @Composable
 internal fun PermissionRequests(
@@ -102,6 +109,8 @@ internal fun PermissionRequests(
     connected: Boolean,
     onAnswer: AnswerPermission,
     modifier: Modifier = Modifier,
+    screens: Boolean = false,
+    holders: Map<String, String> = emptyMap(),
 ) {
     if (requests.isEmpty()) return
     Column(modifier.padding(bottom = 8.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -109,7 +118,9 @@ internal fun PermissionRequests(
             androidx.compose.runtime.key(r.id) {
                 val questions = r.questions
                 val plan = r.plan
+                val screen = r.screen
                 when {
+                    screens && screen != null -> ScreenCard(r, screen, holders[r.id], agent, connected, onAnswer)
                     questions != null -> QuestionCard(r, questions, agent, connected, onAnswer)
                     plan != null -> PlanCard(r, plan, connected, onAnswer)
                     else -> PermissionCard(r, agent, connected, onAnswer)
@@ -170,8 +181,8 @@ private fun rememberAnswer(permissionId: String, connected: Boolean, onAnswer: A
 
 private fun AnswerState.disabled(connected: Boolean) = !connected || sending != null || sent
 
-/** カードのボタンの見た目（`BUTTON`・`PRIMARY`・`SECONDARY`・`QUIET`、拒否は `text-red-400`）。 */
-private enum class CardButtonKind { Primary, Secondary, Quiet, Deny }
+/** カードのボタンの見た目（`BUTTON`・`PRIMARY`・`SECONDARY`・`QUIET`、拒否は `text-red-400`、文を添えて断るのは赤の地）。 */
+private enum class CardButtonKind { Primary, Secondary, Quiet, Deny, Refuse }
 
 /** カードのボタン（`rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-50`）。 */
 @Composable
@@ -184,6 +195,8 @@ private fun CardButton(text: String, kind: CardButtonKind, enabled: Boolean, onC
         CardButtonKind.Secondary -> tw.white.copy(alpha = 0.08f) to colors.foreground
         CardButtonKind.Quiet -> tw.black.copy(alpha = 0f) to colors.mutedForeground
         CardButtonKind.Deny -> tw.black.copy(alpha = 0f) to tw.red400
+        // 文を添えて断るボタン（`bg-red-500/15 text-red-300`）。
+        CardButtonKind.Refuse -> tw.red500.copy(alpha = 0.15f) to tw.red300
     }
     Box(
         Modifier
@@ -606,6 +619,100 @@ private fun PlanCard(r: PermissionRequestInfo, plan: String, connected: Boolean,
                 )
                 CardButton("直してほしいところを伝える", CardButtonKind.Secondary, !disabled, { revising = true })
                 CardButton(if (answer.sending == "stop") "送信中…" else "止める", CardButtonKind.Quiet, !disabled, { send("stop", PermissionReply(PermissionDecision.Deny)) })
+                answer.error?.let { Note(it, tw.red400) }
+            }
+        }
+    }
+}
+
+/**
+ * 画面の道具の問い（`ScreenCard`。`PermissionRequestInfo.screen`）：端末と段を出し、「今回だけ」（allow）、「このセッションのあいだ」
+ * （always。説明は問いの `always` の文）、「断る」（deny。添えた文はエージェントに伝わる）で答える。ほかのセッションがその端末を
+ * 操作しているとき（`holder`）は「今回だけ」を出さず、always を「このセッションに移す」にする。[holderName] は、そのセッションの名前。
+ */
+@Composable
+private fun ScreenCard(
+    r: PermissionRequestInfo,
+    screen: ScreenAsk,
+    holderName: String?,
+    agent: AgentKind,
+    connected: Boolean,
+    onAnswer: AnswerPermission,
+) {
+    val (answer, send) = rememberAnswer(r.id, connected, onAnswer)
+    val disabled = answer.disabled(connected)
+    val tw = GashoTheme.tailwind
+    val holder = screen.holder
+    val level = levelText(screen.level)
+    val speaker = agentSpeaker(agent)
+    var refusing by remember(r.id) { mutableStateOf(false) }
+    val reason = rememberTextFieldState()
+    val focus = remember { FocusRequester() }
+    val refuse = {
+        if (!disabled) send("deny", PermissionReply(PermissionDecision.Deny, message = reason.text.toString().trim().ifEmpty { null }))
+    }
+    Card(tw.amber500.copy(alpha = 0.4f)) {
+        Row(
+            Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp).semantics { contentDescription = "画面の許可" },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Lucide.MonitorSmartphone, contentDescription = null, modifier = Modifier.padding(top = 2.dp), size = 16.dp, tint = tw.amber400)
+            Column(Modifier.weight(1f)) {
+                Text("画面の許可", style = GashoTheme.type.xs, color = tw.amber300)
+                Text("${screen.deviceName} の画面を$level", Modifier.padding(top = 2.dp), style = GashoTheme.type.sm.medium)
+                when {
+                    holder != null -> Box(Modifier.padding(top = 4.dp)) {
+                        Note("今は「${holderName ?: holder.name ?: holder.sessionId.take(8)}」が操作しています。このセッションに移すと、あちらは操作できなくなります。")
+                    }
+                    screen.level == ScreenLevel.Operate -> Box(Modifier.padding(top = 4.dp)) { Note("操作するには、見るのも含みます。") }
+                }
+            }
+        }
+        if (refusing) {
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
+                Field(
+                    reason,
+                    label = "$speaker に伝えること",
+                    placeholder = "断る理由や、代わりにしてほしいことを $speaker に伝えます（書かなくても断れます）",
+                    enabled = !disabled,
+                    minHeight = 56.dp,
+                    maxHeight = 160.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                    focus = focus,
+                )
+                Buttons(Modifier.padding(top = 8.dp)) {
+                    CardButton(if (answer.sending == "deny") "送信中…" else "断る", CardButtonKind.Refuse, !disabled, refuse)
+                    CardButton("戻る", CardButtonKind.Quiet, !disabled, { refusing = false })
+                    answer.error?.let { Note(it, tw.red400) }
+                }
+            }
+        } else {
+            Buttons(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
+                if (holder == null) {
+                    CardButton(
+                        if (answer.sending == "allow") "送信中…" else "今回だけ",
+                        CardButtonKind.Primary,
+                        !disabled,
+                        { send("allow", PermissionReply(PermissionDecision.Allow)) },
+                        label = "今回だけ（この 1 回だけ許します）",
+                    )
+                }
+                CardButton(
+                    when {
+                        answer.sending == "always" -> "送信中…"
+                        holder != null -> "このセッションに移す"
+                        else -> "このセッションのあいだ"
+                    },
+                    if (holder != null) CardButtonKind.Primary else CardButtonKind.Secondary,
+                    !disabled,
+                    { send("always", PermissionReply(PermissionDecision.Always)) },
+                    label = when {
+                        holder != null -> "このセッションに移す（操作する許可を、このセッションに移します）"
+                        else -> "このセッションのあいだ（${r.always ?: "このセッションのあいだ、画面を$level"}）"
+                    },
+                )
+                CardButton("断る", CardButtonKind.Deny, !disabled, { refusing = true }, label = "断る（このセッションでは聞き直しません。添えた文は $speaker に伝わります）")
                 answer.error?.let { Note(it, tw.red400) }
             }
         }

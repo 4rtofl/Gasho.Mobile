@@ -57,6 +57,8 @@ class HomeActions(
     val onMarkRead: (String) -> Unit,
     /** タイルを並べた順を端末に置く。null なら消す（既定の並びに戻す）。 */
     val onTileOrder: (List<String>?) -> Unit,
+    /** セッションのカードの「画面」の帯の、許す・やめさせる（Beta 機能 senju）。 */
+    val screens: ScreenGrantActions = ScreenGrantActions.None,
 )
 
 /** ホームの幅の上限（`max-w-7xl`）。 */
@@ -193,7 +195,7 @@ private fun Tiles(ui: HomeUiState, actions: HomeActions, onLaunch: () -> Unit, t
             )
         },
         tile("sessions", "セッション", TileSize.Large) {
-            Tile("セッション", Lucide.Layers) { Sessions(ui.sessions, actions.onOpen, onLaunch) }
+            Tile("セッション", Lucide.Layers) { Sessions(ui.sessions, actions.onOpen, onLaunch, ui.senju, actions.screens) }
         },
         tile("notifications", "通知", TileSize.Small, tall = true) {
             Tile(null, null) {

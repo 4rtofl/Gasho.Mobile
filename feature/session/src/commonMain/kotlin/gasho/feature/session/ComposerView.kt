@@ -59,6 +59,7 @@ import gasho.core.protocol.SessionStatus
 import gasho.core.protocol.SkillInfo
 import gasho.core.state.SessionKey
 import gasho.core.state.TranscriptState
+import gasho.core.state.screenSessionName
 import gasho.core.state.composer.Attachment
 import gasho.core.state.composer.ComposerDraft
 import gasho.core.state.composer.KEEP_MODEL
@@ -114,6 +115,10 @@ data class ComposerUi(
     /** 入力欄の下の一言（オフライン・送信待ち・カードの無い確認待ち）。 */
     val status: String?,
     val requests: List<PermissionRequestInfo>,
+    /** Beta 機能 senju が有効か。有効なら、`screen` のある問いを、画面の許可のカードで出す。 */
+    val screens: Boolean = false,
+    /** `screen.holder` のある問いの、今その端末を操作しているセッションの名前（問いの id ごと。[screenSessionName]）。 */
+    val holders: Map<String, String> = emptyMap(),
     /** バックグラウンドで実行中のもの。null: このエージェントは一覧を出さない。 */
     val background: List<BackgroundTask>?,
     val backgroundOpen: Boolean,
@@ -171,7 +176,10 @@ internal fun hibernationUi(m: MachineInfo, s: SessionInfo): HibernationUi? {
     return HibernationUi(note, failed = s.hibernation == Hibernation.Hibernated && s.resumeError != null, state = "${s.hibernation}\n${s.resumeError}")
 }
 
-/** [s] の入力欄のまわりに出すもの。[tools]: Beta 機能 prompt-tools が有効か（[ComposerUi.tools]）。 */
+/**
+ * [s] の入力欄のまわりに出すもの。[tools]: Beta 機能 prompt-tools が有効か（[ComposerUi.tools]）。[screens]: Beta 機能 senju が
+ * 有効か（[ComposerUi.screens]）。[machines]: 画面の許可の問いで、今その端末を操作しているセッションの名前を引く。
+ */
 fun composerUi(
     m: MachineInfo,
     s: SessionInfo,
@@ -180,6 +188,8 @@ fun composerUi(
     now: Long,
     zone: TimeZone,
     tools: Boolean = false,
+    screens: Boolean = false,
+    machines: List<MachineInfo> = listOf(m),
 ): ComposerUi {
     val key = SessionKey(m.id, s.sessionId)
     val draft = inputs.draft ?: ComposerDraft(id = 0)
@@ -221,6 +231,12 @@ fun composerUi(
         busy = s.status == SessionStatus.Busy,
         status = status,
         requests = s.permissionRequests.orEmpty(),
+        screens = screens,
+        holders = if (!screens) {
+            emptyMap()
+        } else {
+            s.permissionRequests.orEmpty().mapNotNull { r -> r.screen?.holder?.let { r.id to screenSessionName(it, machines) } }.toMap()
+        },
         background = if (canDo(m, s, AgentOperation.Background)) s.background.orEmpty() else null,
         backgroundOpen = inputs.backgroundOpen,
         models = if (InputFeature.Model in features) modelOptions(m, current, s.model, canPickFable, picked, now, zone) else emptyList(),
@@ -349,7 +365,7 @@ internal fun ComposerView(ui: ComposerUi, actions: ComposerActions) {
 
     val offline = !ui.connected
     Column(Modifier.fillMaxWidth()) {
-        PermissionRequests(ui.requests, ui.agent, ui.connected, { id, reply -> actions.onAnswer(key, id, reply) })
+        PermissionRequests(ui.requests, ui.agent, ui.connected, { id, reply -> actions.onAnswer(key, id, reply) }, screens = ui.screens, holders = ui.holders)
         if (ui.background != null) {
             BackgroundTasks(ui.background, ui.connected, ui.backgroundOpen, { id -> actions.onStopTask(key, id) })
         }

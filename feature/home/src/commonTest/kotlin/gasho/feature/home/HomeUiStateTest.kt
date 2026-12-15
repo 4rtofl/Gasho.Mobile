@@ -20,6 +20,7 @@ import gasho.core.protocol.TokenUsage
 import gasho.core.state.MAX_OPERATIONS
 import gasho.core.state.format.MemoryLevel
 import gasho.core.state.route.Route
+import gasho.core.testing.SampleSenju
 import gasho.core.testing.SampleWorld
 import gasho.core.testing.SampleWorld.Ids
 import gasho.core.testing.SampleWorld.MAC_STUDIO
@@ -129,6 +130,31 @@ class HomeUiStateTest {
             listOf(SessionChip("Opus 5.5"), SessionChip("Ultracode", ChipKind.Ultracode), SessionChip("Fast", ChipKind.Fast)),
             chips(on),
         )
+    }
+
+    @Test
+    fun 画面の帯は_senju_が有効で許可のあるセッションにだけ出す() {
+        fun strips(state: gasho.core.state.AppState) = homeUiState(state, now, tokyo).sessions.mapNotNull { it.screen }
+        val on = SampleSenju.world(SampleWorld.appState(now), now)
+
+        val strip = strips(on).single()
+        assertEquals(ScreenStrip(MAC_STUDIO, Ids.BUSY, online = true, grants = listOf(
+            GrantLine(SampleSenju.DELL, "DELL-PC", "DELL-PC・操作する"),
+            GrantLine(SampleSenju.MAC_MINI, "Mac mini", "Mac mini・見る"),
+        )), strip)
+        // Senju があるだけでは出さない。Beta 機能が Off なら、許可があっても出さない。
+        assertEquals(emptyList(), strips(SampleWorld.appState(now).copy(senju = SampleSenju.devices(now), beta = on.beta)))
+        assertEquals(emptyList(), strips(SampleSenju.world(SampleWorld.appState(now), now, on = false)))
+    }
+
+    @Test
+    fun 画面を許すの端末は_様子と_使わせない端末と_操作しているセッションを持つ() {
+        val choices = ui(SampleSenju.world(SampleWorld.appState(now), now)).senju
+        assertEquals(listOf("DELL-PC", "Mac mini", "ubuntu-x11", "win-lab"), choices.map { it.name })
+        assertEquals(listOf("接続中", "人の操作が要ります", "止まっています", "端末の設定が「使わせない」です"), choices.map { it.note })
+        assertEquals(listOf(false, false, false, true), choices.map { it.off })
+        assertEquals("#42 ログイン画面のエラー表示（mac-studio）", choices[0].operatorName)
+        assertEquals(emptyList(), ui(SampleSenju.world(SampleWorld.appState(now), now, on = false)).senju)
     }
 
     @Test

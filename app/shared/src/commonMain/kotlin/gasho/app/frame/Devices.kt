@@ -29,6 +29,7 @@ internal fun Devices(graph: AppGraph, state: AppState, route: Route.Devices) {
             updateDaemon = { machine, version -> store.sendCommand(machine, SessionCommand.DaemonUpdate(version), SERVER_TIMEOUT) },
             updateServer = { version -> store.updateServer(version) },
             awaitDaemonUpdate = store::awaitDaemonUpdate,
+            setSenjuPolicy = { device, policy -> store.setSenjuPolicy(device, policy) },
         )
     }
     DevicesScreen(devicesUiState(state), actions, openUpdates = route.section == DevicesSection.Updates)

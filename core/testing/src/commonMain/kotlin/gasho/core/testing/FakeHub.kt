@@ -140,6 +140,7 @@ class FakeHub(val server: GashoServer = GashoServer.parse("http://hub.test:7740"
         is ClientToHub.DefaultModelSet -> message.requestId
         is ClientToHub.WorktreeName -> message.requestId
         is ClientToHub.PluginRequest -> message.requestId
+        is ClientToHub.SenjuPolicySet -> message.requestId
         else -> null
     }
 

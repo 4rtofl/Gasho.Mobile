@@ -5,6 +5,7 @@
 package gasho.feature.session
 
 import gasho.core.client.PROMPT_TOOLS
+import gasho.core.client.SENJU
 import gasho.core.client.SESSION_TAB_PIN
 import gasho.core.protocol.AgentKind
 import gasho.core.protocol.ContextWindow
@@ -199,7 +200,7 @@ fun sessionUiState(
         footer = sessionFooter(state, m, s, now, zone),
         dismissedOutside = dismissed.dismissedOf(worktree.id),
         canLaunch = m.connected && m.canLaunch == true,
-        composer = composerUi(m, s, transcript, inputs, now, zone, tools = state.betaEnabled(PROMPT_TOOLS)),
+        composer = composerUi(m, s, transcript, inputs, now, zone, tools = state.betaEnabled(PROMPT_TOOLS), screens = state.betaEnabled(SENJU), machines = state.machines),
         pending = sent.filter { pendingShown(it, transcript?.entries.orEmpty(), transcript?.start ?: 0, s.pendingInputs ?: 0, now) },
     )
 }

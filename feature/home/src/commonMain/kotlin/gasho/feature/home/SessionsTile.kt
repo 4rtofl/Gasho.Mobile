@@ -63,7 +63,13 @@ import gasho.core.ui.StatusBadge
  * [SESSIONS_SHOWN] 件より多ければ、残りを「すべて表示（N）」で出す。1 件も無ければ、点線の枠の中に起動のボタンを置く。
  */
 @Composable
-internal fun Sessions(cards: List<SessionCard>, onOpen: (Route) -> Unit, onLaunch: () -> Unit) {
+internal fun Sessions(
+    cards: List<SessionCard>,
+    onOpen: (Route) -> Unit,
+    onLaunch: () -> Unit,
+    senju: List<SenjuChoice> = emptyList(),
+    screens: ScreenGrantActions = ScreenGrantActions.None,
+) {
     if (cards.isEmpty()) {
         NoSessions(onLaunch)
         return
@@ -71,7 +77,7 @@ internal fun Sessions(cards: List<SessionCard>, onOpen: (Route) -> Unit, onLaunc
     var all by rememberSaveable { mutableStateOf(false) }
     val shown = if (all) cards else cards.take(SESSIONS_SHOWN)
     Column {
-        CardGrid(shown, onOpen)
+        CardGrid(shown, onOpen, senju, screens)
         if (cards.size > SESSIONS_SHOWN) {
             Text(
                 if (all) "少なく表示" else "すべて表示（${cards.size}）",
@@ -88,8 +94,8 @@ internal fun Sessions(cards: List<SessionCard>, onOpen: (Route) -> Unit, onLaunc
  * 896dp から 3 列）、同じ行のカードは高さをそろえる。
  */
 @Composable
-private fun CardGrid(cards: List<SessionCard>, onOpen: (Route) -> Unit) {
-    Layout({ for (card in cards) SessionCardView(card, onOpen, Modifier) }) { measurables, constraints ->
+private fun CardGrid(cards: List<SessionCard>, onOpen: (Route) -> Unit, senju: List<SenjuChoice>, screens: ScreenGrantActions) {
+    Layout({ for (card in cards) androidx.compose.runtime.key(card.key) { SessionCardView(card, onOpen, Modifier, senju, screens) } }) { measurables, constraints ->
         val width = constraints.maxWidth
         val columns = when {
             width >= 896.dp.roundToPx() -> 3
@@ -115,12 +121,12 @@ private fun CardGrid(cards: List<SessionCard>, onOpen: (Route) -> Unit) {
 
 /**
  * セッションのカード（Web の `SessionCard`）。上に状態の札と最後に動いた時刻、名前とその場所、確認を待っていればその文、
- * 下にモデルなどの札と、使ったトークンと費用を並べる。確認待ちのカードは、橙の地と外側の枠にする。押すとセッションを開く。
+ * 下にモデルなどの札と、使ったトークンと費用を並べる。確認待ちのカードは、橙の地と外側の枠にする。上を押すとセッションを開く。
+ * 「画面」の帯（[SessionCard.screen]）は、その下の、押してもセッションを開かない所に置く。
  */
 @Composable
-private fun SessionCardView(card: SessionCard, onOpen: (Route) -> Unit, modifier: Modifier) {
+private fun SessionCardView(card: SessionCard, onOpen: (Route) -> Unit, modifier: Modifier, senju: List<SenjuChoice>, screens: ScreenGrantActions) {
     val tw = GashoTheme.tailwind
-    val muted = GashoTheme.colors.mutedForeground
     val shape = RoundedCornerShape(Radius.xl)
     val waiting = card.waiting != null
     Column(
@@ -128,7 +134,21 @@ private fun SessionCardView(card: SessionCard, onOpen: (Route) -> Unit, modifier
             // Web の `ring-1` は面の外側に描かれる。
             .ring(if (waiting) tw.amber500.copy(alpha = 0.4f) else tw.white.copy(alpha = 0.06f), Radius.xl)
             .clip(shape)
-            .background(if (waiting) tw.amber500.copy(alpha = 0.06f) else tw.white.copy(alpha = 0.03f))
+            .background(if (waiting) tw.amber500.copy(alpha = 0.06f) else tw.white.copy(alpha = 0.03f)),
+    ) {
+        SessionCardBody(card, onOpen, Modifier.weight(1f))
+        card.screen?.let { ScreenGrantsStrip(it, senju, screens) }
+    }
+}
+
+/** カードの、押すとセッションを開く所。 */
+@Composable
+private fun SessionCardBody(card: SessionCard, onOpen: (Route) -> Unit, modifier: Modifier) {
+    val tw = GashoTheme.tailwind
+    val muted = GashoTheme.colors.mutedForeground
+    Column(
+        modifier
+            .fillMaxWidth()
             .tappable { onOpen(card.open) }
             .padding(Space.s3),
         verticalArrangement = Arrangement.spacedBy(Space.s2),

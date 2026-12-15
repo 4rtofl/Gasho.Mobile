@@ -67,7 +67,10 @@ import gasho.core.protocol.DeviceKind
 import gasho.core.protocol.LatestVersions
 import gasho.core.protocol.MachineInfo
 import gasho.core.protocol.PairingCode
+import gasho.core.protocol.SenjuPolicy
 import gasho.core.protocol.ServerInfo
+import gasho.core.client.SENJU
+import gasho.core.state.betaEnabled
 import gasho.core.state.AppState
 import gasho.core.state.format.relativeTime
 import gasho.core.state.worktree.UpdateOutcome
@@ -89,6 +92,8 @@ data class DevicesUiState(
     val synced: Boolean,
     /** 登録した Gasho サーバーのアドレス（Web の `location.origin`）。working server を登録するコマンドに入れる。 */
     val origin: String,
+    /** 「Senju」の節に出す Senju。Beta 機能 senju が Off のときは null（節を出さない）。 */
+    val senju: List<SenjuCardUi>? = null,
 )
 
 fun devicesUiState(state: AppState): DevicesUiState = DevicesUiState(
@@ -98,6 +103,7 @@ fun devicesUiState(state: AppState): DevicesUiState = DevicesUiState(
     connected = state.connected,
     synced = state.synced,
     origin = state.hub?.toString().orEmpty(),
+    senju = if (state.betaEnabled(SENJU)) senjuCards(state.senju, state.machines) else null,
 )
 
 /** 端末の画面の操作。 */
@@ -114,12 +120,15 @@ class DevicesActions(
     val updateServer: suspend (version: String) -> SentResult,
     /** 「すべて更新」が始めた更新を、終わるまで待つ。10 分たっても終わらなければ null。 */
     val awaitDaemonUpdate: suspend (machine: String, version: String, failedBefore: Long?) -> UpdateOutcome?,
+    /** Senju の端末の設定を変える（`senju.policy.set`）。 */
+    val setSenjuPolicy: suspend (device: String, policy: SenjuPolicy) -> SentResult = { _, _ -> SentResult.notConnected },
 )
 
 /** 端末の種類の言葉（Web の `KIND_LABEL`）。 */
 private fun kindLabel(kind: DeviceKind): String = when (kind) {
     DeviceKind.Browser -> "ブラウザ"
     DeviceKind.Machine -> "working server"
+    DeviceKind.Senju -> "Senju"
     else -> kind.value
 }
 
@@ -255,6 +264,8 @@ fun DevicesScreen(ui: DevicesUiState, actions: DevicesActions, openUpdates: Bool
 
         DaemonUpdates(ui, actions, Modifier.onPlaced { updatesTop = it.positionInParent().y.toInt() })
 
+        ui.senju?.let { SenjuSection(it, ui.connected, actions.setSenjuPolicy) }
+
         error?.let { ErrorText(it) }
 
         val shown = devices
@@ -340,7 +351,7 @@ private fun CodePanel(code: PairingCode, origin: String) {
 @Composable
 private fun NameCell(d: DeviceInfo) {
     Row(horizontalArrangement = Arrangement.spacedBy(Space.s2), verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (d.kind == DeviceKind.Machine) Lucide.Monitor else Lucide.Laptop, contentDescription = null, size = 16.dp, tint = GashoTheme.tailwind.neutral500)
+        Icon(when (d.kind) { DeviceKind.Machine -> Lucide.Monitor; DeviceKind.Senju -> Lucide.MonitorSmartphone; else -> Lucide.Laptop }, contentDescription = null, size = 16.dp, tint = GashoTheme.tailwind.neutral500)
         Text(d.name, Modifier.weight(1f, fill = false), style = DataTableText.primary, color = DataTableText.primary.color, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (d.current == true) Badge("この端末", tone = BadgeTone.Success)
     }
@@ -352,6 +363,6 @@ private fun KindCell(d: DeviceInfo, online: Boolean) {
     if (d.kind == DeviceKind.Machine) {
         Badge(if (online) "接続中" else "未接続", tone = if (online) BadgeTone.Success else BadgeTone.Neutral, dot = true)
     } else {
-        Text("ブラウザ", style = GashoTheme.type.xs, color = GashoTheme.tailwind.neutral400)
+        Text(kindLabel(d.kind), style = GashoTheme.type.xs, color = GashoTheme.tailwind.neutral400)
     }
 }

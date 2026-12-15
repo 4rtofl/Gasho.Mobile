@@ -107,6 +107,13 @@ sealed interface ClientToHub {
     @Serializable
     data class PushUnsubscribe(val endpoint: String) : ClientToHub
 
+    /**
+     * Senju の端末の設定を変える（`SenjuInfo.policy`。Beta 機能 senju）。答えは `server.result`。ほかのブラウザーと
+     * gasho-daemon には `senju` が届き直す。古い Gasho サーバーは答えない。
+     */
+    @Serializable
+    data class SenjuPolicySet(val requestId: String, val device: String, val policy: SenjuPolicy) : ClientToHub
+
     /** 知らない `type` のメッセージ（偽の hub が読むときだけ）。 */
     data class Unknown(val type: String?, val json: JsonObject) : ClientToHub
 
@@ -136,6 +143,7 @@ sealed interface ClientToHub {
             tagged("features", Features.serializer()),
             tagged("push.subscribe", PushSubscribe.serializer()),
             tagged("push.unsubscribe", PushUnsubscribe.serializer()),
+            tagged("senju.policy.set", SenjuPolicySet.serializer()),
         ),
         unknown = ::Unknown,
         unknownJson = { (it as? Unknown)?.json },

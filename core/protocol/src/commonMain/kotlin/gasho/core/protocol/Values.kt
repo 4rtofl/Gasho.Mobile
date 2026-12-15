@@ -259,7 +259,7 @@ value class HubUpdateStep(val value: String) {
     }
 }
 
-/** 登録したものの種類（`DeviceKind`）。 */
+/** 登録したものの種類（`DeviceKind`）。ブラウザー、working server、Senju（Beta 機能 senju）。 */
 @Serializable
 @JvmInline
 value class DeviceKind(val value: String) {
@@ -268,8 +268,9 @@ value class DeviceKind(val value: String) {
     companion object {
         val Browser = DeviceKind("browser")
         val Machine = DeviceKind("machine")
+        val Senju = DeviceKind("senju")
 
-        val known: List<DeviceKind> = listOf(Browser, Machine)
+        val known: List<DeviceKind> = listOf(Browser, Machine, Senju)
     }
 }
 

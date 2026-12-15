@@ -33,6 +33,10 @@ import gasho.core.protocol.PluginSettingScope
 import gasho.core.protocol.PluginSettingSpec
 import gasho.core.protocol.PluginThemeName
 import gasho.core.protocol.RcMode
+import gasho.core.protocol.ScreenAction
+import gasho.core.protocol.ScreenLevel
+import gasho.core.protocol.SenjuPlatform
+import gasho.core.protocol.SenjuPolicy
 import gasho.core.protocol.ReleaseChannel
 import gasho.core.protocol.SentFileKind
 import gasho.core.protocol.SessionCommand
@@ -238,6 +242,9 @@ private object KotlinProtocol {
         "HubToDaemon" to "gasho-hub から gasho-daemon へ",
         "ToHost" to "gasho-daemon からプラグインの daemon の部分へ",
         "FromHost" to "プラグインの daemon の部分から gasho-daemon へ",
+        "ScreenCommand" to "gasho-daemon から gasho-senju へ（DaemonToHub の screen.request の中）",
+        "SenjuToHub" to "gasho-senju から gasho-hub へ",
+        "HubToSenju" to "gasho-hub から gasho-senju へ",
     )
 
     /** たどれる interface のうち、別の Kotlin の型の中に写したもの。 */
@@ -287,5 +294,9 @@ private object KotlinProtocol {
         "DirEntry.kind" to DirEntryKind.known.map { it.value },
         "PluginMethodSpec.kind" to PluginMethodKind.known.map { it.value },
         "PluginSettingSpec.scope" to PluginSettingScope.known.map { it.value },
+        "ScreenLevel" to ScreenLevel.known.map { it.value },
+        "SenjuPolicy" to SenjuPolicy.known.map { it.value },
+        "SenjuPlatform" to SenjuPlatform.known.map { it.value },
+        "ScreenAction" to ScreenAction.known.map { it.value },
     )
 }

@@ -32,6 +32,8 @@ sealed interface HubToClient {
         val heartbeat: Boolean? = null,
         val memory: Map<String, gasho.core.protocol.MachineMemory>? = null,
         val usage: Map<String, gasho.core.protocol.MachineUsage>? = null,
+        /** Senju（Beta 機能 senju。Off のあいだと、古い Gasho サーバーからは無い）。 */
+        val senju: List<SenjuInfo>? = null,
         /** Beta 機能（古い Gasho サーバーは送らない）。`features` で申告するまでは、画面の要る機能は足りないものとして届く。 */
         val beta: BetaInfo? = null,
     ) : HubToClient
@@ -149,6 +151,10 @@ sealed interface HubToClient {
     @Serializable
     data object Pong : HubToClient
 
+    /** Senju。どれかが変わるたびに、全部が届く（Beta 機能 senju）。 */
+    @Serializable
+    data class Senju(val devices: List<SenjuInfo>) : HubToClient
+
     /** 知らない `type` のメッセージ。JSON をそのまま持つ。 */
     data class Unknown(val type: String?, val json: JsonObject) : HubToClient
 
@@ -182,6 +188,7 @@ sealed interface HubToClient {
             tagged("plugin.event", PluginEvent.serializer()),
             tagged("push", Push.serializer()),
             tagged("pong", Pong.serializer()),
+            tagged("senju", Senju.serializer()),
         ),
         unknown = ::Unknown,
         unknownJson = { (it as? Unknown)?.json },
