@@ -74,6 +74,23 @@ fun currentModel(machine: MachineInfo, label: String?): String? {
 }
 
 /**
+ * [model]（入力欄で選んでいるモデル。[SessionModel] の値か [KEEP_MODEL]）で、Claude Code の Fast を使えるか。Fast は
+ * Fable 5.2・Opus 5.5・Opus 5 のもので、Sonnet と Haiku で `/fast on` にすると Opus に切り替わってしまうので、名前に sonnet か
+ * haiku が入るモデルでは使えないとする（Gasho.Web と同じ）。既定は、それが指す
+ * モデル（セッション自身の名前「Sonnet 5.5 (default)」、無ければ working server が読んだ名前）で決める。[label] はセッションの
+ * モデルの名前。分からなければ使えるとする（gasho-daemon が切り替えられなければ `unapplied` で返す）。
+ */
+fun fastModel(machine: MachineInfo, model: String, label: String?): Boolean {
+    val ownDefault = label?.takeIf { Regex("\\(default\\)", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+    val name = when (model) {
+        SessionModel.Default.value -> ownDefault ?: machine.models?.firstOrNull { it.id == SessionModel.Default }?.name
+        KEEP_MODEL -> label
+        else -> model
+    } ?: return true
+    return !Regex("sonnet|haiku", RegexOption.IGNORE_CASE).containsMatchIn(name)
+}
+
+/**
  * 入力欄のモデルの選択肢。名前は working server が読んだもの（「既定（Sonnet 5.5）」「Opus 5.5」）。セッションのモデルと選んだ
  * モデルは、いつも選択肢に入れる。選択肢に無いモデルを使っているセッションは、それを先頭に置く。
  */

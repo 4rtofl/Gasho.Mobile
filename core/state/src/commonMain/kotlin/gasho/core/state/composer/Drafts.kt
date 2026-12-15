@@ -31,7 +31,12 @@ class Attachment(
 }
 
 /** 入力欄で選んだ、次の発言を送るときに（このセッションだけ）切り替えるもの。 */
-data class Picks(val model: SessionModel? = null, val effort: EffortLevel? = null, val ultracode: Boolean? = null)
+data class Picks(
+    val model: SessionModel? = null,
+    val effort: EffortLevel? = null,
+    val ultracode: Boolean? = null,
+    val fast: Boolean? = null,
+)
 
 /**
  * 入力欄から送ったが、結果が来なかった発言（先に Gasho サーバーとの接続が切れた）。セッションに打ち込まれたかもしれないので、

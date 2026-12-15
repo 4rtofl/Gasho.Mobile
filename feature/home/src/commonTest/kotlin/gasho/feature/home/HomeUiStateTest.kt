@@ -1,9 +1,14 @@
 package gasho.feature.home
 
+import gasho.core.client.PROMPT_TOOLS
+import gasho.core.protocol.BetaFeature
+import gasho.core.protocol.BetaInfo
+import gasho.core.protocol.BetaStatus
 import gasho.core.protocol.EffortLevel
 import gasho.core.protocol.MachineHookEvent
 import gasho.core.protocol.MachineMemory
 import gasho.core.protocol.NotificationKind
+import gasho.core.protocol.ReleaseChannel
 import gasho.core.protocol.SessionStatus
 import gasho.core.protocol.TokenDay
 import gasho.core.protocol.TokenHour
@@ -88,6 +93,38 @@ class HomeUiStateTest {
         }
         val busy = homeUiState(state, now, tokyo).sessions.first { it.open.sessionId == Ids.BUSY }
         assertEquals(listOf(SessionChip("Opus 5.5"), SessionChip("Ultracode", ChipKind.Ultracode)), busy.chips)
+    }
+
+    @Test
+    fun Fast_の札は_prompt_tools_が有効なときだけ_Ultracode_の右に出す() {
+        val base = SampleWorld.appState(now).let { s ->
+            s.copy(
+                machines = s.machines.map { m ->
+                    m.copy(sessions = m.sessions.map { if (it.sessionId == Ids.BUSY) it.copy(model = "Opus 5.5", effort = null, ultracode = true, fast = true) else it })
+                },
+            )
+        }
+        fun chips(state: gasho.core.state.AppState) = homeUiState(state, now, tokyo).sessions.first { it.open.sessionId == Ids.BUSY }.chips
+        assertEquals(listOf(SessionChip("Opus 5.5"), SessionChip("Ultracode", ChipKind.Ultracode)), chips(base))
+
+        val feature = BetaFeature(
+            id = PROMPT_TOOLS,
+            name = "入力欄のツールのボタン（Ultracode と Fast）",
+            description = "",
+            epic = "4rtofl/Gasho.Epic#780",
+            status = BetaStatus.Trial,
+            default = false,
+            requires = mapOf("web" to "1.70.0"),
+            on = true,
+            chosen = true,
+            enabled = true,
+            missing = emptyList(),
+        )
+        val on = base.copy(beta = BetaInfo(ReleaseChannel.Beta, listOf(feature), emptyList()))
+        assertEquals(
+            listOf(SessionChip("Opus 5.5"), SessionChip("Ultracode", ChipKind.Ultracode), SessionChip("Fast", ChipKind.Fast)),
+            chips(on),
+        )
     }
 
     @Test
