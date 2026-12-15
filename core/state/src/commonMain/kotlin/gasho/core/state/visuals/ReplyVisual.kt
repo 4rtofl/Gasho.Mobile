@@ -4,6 +4,7 @@
 
 package gasho.core.state.visuals
 
+import gasho.core.state.format.jsString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -30,7 +31,20 @@ val VISUAL_COMPONENTS: Map<String, String> = linkedMapOf(
     "traffic-card" to "Traffic Card",
     "earnings" to "Earnings",
     "candlestick-chart" to "Candlestick Chart",
+    DATA_TABLE to "Data Table",
 )
+
+/** 返答の表の部品（4rtofl/Gasho.Epic#851）。Beta 機能 `reply-data-table` が有効なときだけ表にする。 */
+const val DATA_TABLE = "data-table"
+
+/** data-table の列の上限。 */
+const val MAX_TABLE_COLUMNS = 8
+
+/** data-table の行の上限。 */
+const val MAX_TABLE_ROWS = 500
+
+/** data-table のセル（行 × 列）の上限（返答の図の点の上限 `MAX_POINTS` と同じ）。 */
+const val MAX_TABLE_CELLS = 2000
 
 /** 返答の図を表にしたもの。[note] は表の下に添える 1 行（合計・どこを表にしたか）。 */
 data class VisualTable(
@@ -55,9 +69,10 @@ private val json = Json
 /**
  * `gasho-ui` のブロックの中身 [code] を読んで、題と表にする。次のものは読めない（null。今のコードブロックのまま出す）:
  * JSON の誤り・object でないもの・`v` が 1 でないもの・無い部品と返答で使えない部品（live-line-chart・pull-to-refresh）・
- * 表に要る項目が無いか、型が違うもの。
+ * 表に要る項目が無いか、型が違うもの。data-table は、[dataTable]（Beta 機能 `reply-data-table`）が false のときと、
+ * 形の誤りと上限の超えも読めない。
  */
-fun readReplyVisual(code: String): ReplyVisual? {
+fun readReplyVisual(code: String, dataTable: Boolean = false): ReplyVisual? {
     val root = try {
         json.parseToJsonElement(code)
     } catch (e: Exception) {
@@ -68,7 +83,8 @@ fun readReplyVisual(code: String): ReplyVisual? {
         r.optInt("v")?.let { if (it != 1) return null }
         val component = r.str("component")
         val name = VISUAL_COMPONENTS[component] ?: return null
-        val format = r.optFormat("format")
+        if (component == DATA_TABLE && !dataTable) return null
+        val format = r.optFormat("format", strict = component == DATA_TABLE)
         ReplyVisual(
             component = component,
             title = r.optText("title") ?: name,
@@ -107,16 +123,25 @@ private class Reader(val o: JsonObject) {
 
     fun list(key: String): List<JsonElement> = o[key] as? JsonArray ?: unreadable()
 
+    /** [values] のどれか。無ければ null。 */
+    fun optOneOf(key: String, vararg values: String): String? = optStr(key)?.also { if (it !in values) unreadable() }
+
     fun objects(key: String): List<Reader> = list(key).map { Reader(it as? JsonObject ?: unreadable()) }
 
     fun obj(key: String): Reader = Reader(o[key] as? JsonObject ?: unreadable())
 
-    fun optFormat(key: String): VisualFormat? {
+    /**
+     * `format`。[strict]（data-table）なら、Gasho.Web の `check.ts` と同じく、`style` は 4 つのどれか、`unit` は 8 文字まで、
+     * `digits` は 0〜6 とし、外れれば読めない。ほかの部品は、表に書けるかぎり読む。
+     */
+    fun optFormat(key: String, strict: Boolean = false): VisualFormat? {
         if (!has(key)) return null
         val f = obj(key)
+        val style = if (strict) f.optOneOf("style", "number", "percent", "currency", "duration") else f.optStr("style")
+        val unit = f.optStr("unit")?.also { if (strict && it.length > 8) unreadable() }
         val currency = f.optStr("currency")?.also { if (!isCurrencyCode(it)) unreadable() }
-        val digits = f.optInt("digits")?.also { if (it !in 0..20) unreadable() }
-        return VisualFormat(f.optStr("style"), f.optStr("unit"), currency, digits, f.optBool("compact") == true)
+        val digits = f.optInt("digits")?.also { if (it !in 0..(if (strict) 6 else 20)) unreadable() }
+        return VisualFormat(style, unit, currency, digits, f.optBool("compact") == true)
     }
 
     fun optCurrency(key: String): String? = optStr(key)?.also { if (!isCurrencyCode(it)) unreadable() }
@@ -270,6 +295,138 @@ private fun toTable(component: String, spec: Reader, format: VisualFormat?): Vis
                 note = if (bars.size > MAX_BARS) "直近の $MAX_BARS 本を表にしています（全 ${bars.size} 本）" else null,
             )
         }
+        DATA_TABLE -> dataTable(spec, format)
         else -> unreadable()
+    }
+}
+
+/** data-table の列。[format] は number と sparkline の列のもの（無ければブロックの `format`）。 */
+private class TableColumn(val key: String, val label: String, val type: String, val format: VisualFormat?)
+
+/** data-table のセル。値の無いセルは null。 */
+private sealed interface TableCell {
+    class Text(val text: String) : TableCell
+
+    class Number(val value: Double) : TableCell
+
+    class Series(val values: List<Double>) : TableCell
+}
+
+/**
+ * data-table（4rtofl/Gasho.Epic#851。形は Gasho.Web の `check.ts`）。`columns` を見出しに、`rows` を `defaultSort` の並びで
+ * 行にする。`number` は列の `format`（無ければブロックの `format`）で書き、`sparkline` は「最初 → 最後」、`delta` は「+3.2%」。
+ * 列は 1〜[MAX_TABLE_COLUMNS]、行は 1〜[MAX_TABLE_ROWS]、セルは [MAX_TABLE_CELLS] まで。key の重複・無い型・セルの型の違い・
+ * `format` と `goodWhen` の誤りは読めない。`defaultSort` の列が無いか sparkline なら、`defaultSort` を使わない。
+ */
+private fun dataTable(spec: Reader, block: VisualFormat?): VisualTable {
+    val columns = spec.objects("columns").map { c ->
+        c.optBool("primary")
+        val type = c.optOneOf("type", "text", "number", "sparkline", "delta") ?: unreadable()
+        // format と goodWhen は、どの列に置いても形を確かめる。使うのは、format は number と sparkline、goodWhen は delta。
+        val format = c.optFormat("format", strict = true)
+        c.optOneOf("goodWhen", "up", "down", "neither")
+        val key = c.str("key").ifEmpty { unreadable() }
+        val label = c.str("label").ifEmpty { unreadable() }
+        TableColumn(key, label, type, if (type == "number" || type == "sparkline") format ?: block else null)
+    }
+    if (columns.isEmpty() || columns.size > MAX_TABLE_COLUMNS) unreadable()
+    if (columns.map { it.key }.toSet().size != columns.size) unreadable()
+    val rows = spec.objects("rows")
+    if (rows.isEmpty() || rows.size > MAX_TABLE_ROWS || rows.size * columns.size > MAX_TABLE_CELLS) unreadable()
+    val cells = rows.map { r -> columns.map { c -> cell(r, c) } }
+    val sort = if (spec.has("defaultSort")) spec.obj("defaultSort") else null
+    val desc = sort?.optOneOf("dir", "asc", "desc") == "desc"
+    val at = sort?.str("key")?.let { key -> columns.indexOfFirst { it.key == key && it.type != "sparkline" } } ?: -1
+    return VisualTable(
+        head = columns.map { it.label },
+        numeric = columns.map { it.type != "text" },
+        rows = (if (at >= 0) sortRows(cells, at, desc) else cells).map { row -> row.mapIndexed { i, cell -> cellText(cell, columns[i]) } },
+    )
+}
+
+/** 行 [r] の列 [c] のセル。型が列と合わなければ読めない。text の列の数は、JavaScript の `String(数)` の文字にする。 */
+private fun cell(r: Reader, c: TableColumn): TableCell? {
+    if (!r.has(c.key)) return null
+    return when (c.type) {
+        "text" -> {
+            val p = r.o[c.key] as? JsonPrimitive ?: unreadable()
+            TableCell.Text(if (p.isString) p.content else jsString(p.doubleOrNull ?: unreadable()))
+        }
+        "sparkline" -> TableCell.Series(
+            r.list(c.key).map { (it as? JsonPrimitive)?.takeIf { p -> !p.isString }?.doubleOrNull ?: unreadable() },
+        )
+        else -> TableCell.Number(r.num(c.key))
+    }
+}
+
+/** [at] の列で並べる（同じ値は元の順）。text は自然な順、number と delta は値。値の無い行は、どちらの向きでも最後。 */
+private fun sortRows(rows: List<List<TableCell?>>, at: Int, desc: Boolean): List<List<TableCell?>> {
+    val (present, missing) = rows.partition { it[at] != null }
+    val order = Comparator<List<TableCell?>> { a, b ->
+        val x = a[at]
+        val y = b[at]
+        if (x is TableCell.Number && y is TableCell.Number) x.value.compareTo(y.value) else naturalCompare((x as TableCell.Text).text, (y as TableCell.Text).text)
+    }
+    return present.sortedWith(if (desc) order.reversed() else order) + missing
+}
+
+/**
+ * 文字の自然な順（数字の並びは数として比べる。`Intl.Collator(…, { numeric: true })` のように「2」は「10」より前）。
+ * 数字でない部分は、大文字と小文字を分けずに比べ、同じなら文字のまま比べる。
+ */
+internal fun naturalCompare(a: String, b: String): Int {
+    val x = chunks(a)
+    val y = chunks(b)
+    for (i in 0 until minOf(x.size, y.size)) {
+        val p = x[i]
+        val q = y[i]
+        val c = if (p[0].isAsciiDigit() && q[0].isAsciiDigit()) {
+            val pt = p.trimStart('0')
+            val qt = q.trimStart('0')
+            if (pt.length != qt.length) pt.length.compareTo(qt.length) else pt.compareTo(qt)
+        } else {
+            p.compareTo(q, ignoreCase = true)
+        }
+        if (c != 0) return c
+    }
+    if (x.size != y.size) return x.size.compareTo(y.size)
+    return a.compareTo(b)
+}
+
+private fun Char.isAsciiDigit(): Boolean = this in '0'..'9'
+
+/** 数字の並びと、それ以外の並びに分ける。 */
+private fun chunks(s: String): List<String> {
+    val out = mutableListOf<String>()
+    var i = 0
+    while (i < s.length) {
+        val digit = s[i].isAsciiDigit()
+        var j = i
+        while (j < s.length && s[j].isAsciiDigit() == digit) j++
+        out += s.substring(i, j)
+        i = j
+    }
+    return out
+}
+
+/** セルの文字。number は列の `format`、sparkline は「最初 → 最後」、delta は「+3.2%」。 */
+private fun cellText(cell: TableCell?, c: TableColumn): String = when (cell) {
+    null -> ""
+    is TableCell.Text -> cell.text
+    is TableCell.Series -> when (cell.values.size) {
+        0 -> ""
+        1 -> formatValue(cell.values.first(), c.format)
+        else -> "${formatValue(cell.values.first(), c.format)} → ${formatValue(cell.values.last(), c.format)}"
+    }
+    is TableCell.Number -> if (c.type == "delta") deltaText(cell.value) else formatValue(cell.value, c.format)
+}
+
+/** 増減を、小数 1 桁までで符号を付けて書く（+3.2%・-1.5%・0%）。 */
+internal fun deltaText(n: Double): String {
+    val text = plainNumber(n)
+    return when {
+        text == "0" || text == "-0" -> "0%"
+        n > 0 -> "+$text%"
+        else -> "$text%"
     }
 }

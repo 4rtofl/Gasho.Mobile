@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -32,15 +33,23 @@ import gasho.core.designsystem.markdown.MdInline
 import gasho.core.designsystem.markdown.scaled
 import gasho.core.designsystem.ring
 import gasho.core.designsystem.semibold
+import gasho.core.state.visuals.DATA_TABLE
 import gasho.core.state.visuals.ReplyVisual
 import gasho.core.state.visuals.VISUAL_LANG
 import gasho.core.state.visuals.readReplyVisual
 
 // 返答の `gasho-ui` のブロック（4rtofl/Gasho.Epic#647）。アプリは図を描かず、題・補足・表・出どころと
 // 「図は Web の画面で表示されます」で出す。読めないブロックは、今までどおりのコードブロック。
+// 表の部品 data-table（4rtofl/Gasho.Epic#851）は、Beta 機能 reply-data-table が有効なときだけ、題と表で出す。
 
 /** 図の代わりの表の下に添える言葉。 */
 internal const val VISUAL_ON_WEB = "図は Web の画面で表示されます"
+
+/** data-table の表の下に添える言葉（Web では並べ替えと検索のできる表になる）。 */
+internal const val TABLE_ON_WEB = "並べ替えと検索は Web の画面でできます"
+
+/** 返答の data-table を表で出すか（Beta 機能 reply-data-table）。Off なら、読めないブロックと同じくコードブロックのまま。 */
+internal val LocalReplyDataTable = staticCompositionLocalOf { false }
 
 private val VisualFence: @Composable (String, String) -> Unit = { language, code -> ReplyFence(language, code) }
 
@@ -53,7 +62,8 @@ internal fun ReplyMarkdown(text: String, color: Color) {
 @Composable
 private fun ReplyFence(language: String, code: String) {
     // 書いている途中のブロックは読めないので、閉じて読めるまではコードブロックで出る。
-    val visual = remember(language, code) { if (language == VISUAL_LANG) readReplyVisual(code) else null }
+    val dataTable = LocalReplyDataTable.current
+    val visual = remember(language, code, dataTable) { if (language == VISUAL_LANG) readReplyVisual(code, dataTable) else null }
     if (visual == null) CodeBlock(language, code) else ReplyVisualView(visual)
 }
 
@@ -89,7 +99,7 @@ internal fun ReplyVisualView(visual: ReplyVisual, modifier: Modifier = Modifier)
         visual.table.note?.let { Text(it, style = xs, color = colors.mutedForeground) }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             visual.source?.let { Text("出どころ：$it", style = xs, color = colors.mutedForeground) }
-            Text(VISUAL_ON_WEB, style = xs, color = colors.mutedForeground)
+            Text(if (visual.component == DATA_TABLE) TABLE_ON_WEB else VISUAL_ON_WEB, style = xs, color = colors.mutedForeground)
         }
     }
 }

@@ -5,6 +5,7 @@
 package gasho.feature.session
 
 import gasho.core.client.PROMPT_TOOLS
+import gasho.core.client.REPLY_DATA_TABLE
 import gasho.core.client.SENJU
 import gasho.core.client.SESSION_TAB_PIN
 import gasho.core.protocol.AgentKind
@@ -69,6 +70,8 @@ sealed interface SessionUiState {
         val marks: Boolean,
         /** タブの固定（Beta 機能 session-tab-pin）が有効か。 */
         val pins: Boolean,
+        /** 返答の data-table を表で出すか（Beta 機能 reply-data-table）。 */
+        val dataTable: Boolean = false,
         val header: SessionHeader,
         val transcript: TranscriptState?,
         val media: MediaSource,
@@ -194,6 +197,7 @@ fun sessionUiState(
         unread = unreadSessions(state.notifications),
         marks = marks,
         pins = state.betaEnabled(SESSION_TAB_PIN),
+        dataTable = state.betaEnabled(REPLY_DATA_TABLE),
         header = sessionHeader(m, s, marks, now, zone),
         transcript = transcript,
         media = MediaSource(machine, sessionId, online = m.connected, connected = state.connected, origin = state.hub?.toString().orEmpty()),
