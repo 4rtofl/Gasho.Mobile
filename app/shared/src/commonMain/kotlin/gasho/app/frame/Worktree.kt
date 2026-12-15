@@ -15,6 +15,7 @@ import gasho.core.state.route.Route
 import gasho.core.state.worktree.LaunchInitial
 import gasho.core.state.worktree.SessionActionRequest
 import gasho.core.state.worktree.endOutsideSessions
+import gasho.core.state.worktree.pinSession
 import gasho.core.state.worktree.removeSession
 import gasho.feature.worktree.WorktreeActions
 import gasho.feature.worktree.WorktreeScreen
@@ -56,6 +57,7 @@ internal fun Worktree(
             },
             onRemove = { s -> removeSession(store, navigator, machine, s.sessionId) },
             onAction = onAction,
+            onPin = { s, pinned -> pinSession(store, machine, s.sessionId, pinned) },
             history = historyActions(store, navigator, machine, (ui as? WorktreeUiState.Shown)?.worktree),
             onNotice = { graph.notice.value = it },
             onDismissOutside = graph.outsideDismissed::dismiss,

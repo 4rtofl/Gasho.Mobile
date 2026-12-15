@@ -149,6 +149,12 @@ export interface SessionInfo {
    * starts Claude Code with fastModePerSessionOptIn, so it starts off).
    */
   fast?: boolean;
+  /**
+   * The session's tab is pinned (session.pin): the tabs put it at the left end, with its status and its agent only.
+   * gasho-daemon keeps it across restarts, the same for every screen. Only while the Beta feature session-tab-pin is
+   * enabled; absent otherwise, when not pinned, and from a gasho-daemon before it was added.
+   */
+  pinned?: boolean;
   /** Sessions started from Gasho: the tokens used so far, by the session's replies and its subagents'. */
   tokens?: TokenUsage;
   /** …and per hour over the last 48 hours, oldest first: [start of the hour (ms), use]. Hours without use are left out. */
@@ -746,6 +752,8 @@ export interface MachineInfo {
   canResume?: boolean;
   /** Whether gasho-daemon ends the Claude Codes started outside Gasho (session.end). */
   canEnd?: boolean;
+  /** Whether gasho-daemon pins a session's tab and unpins it (session.pin). */
+  canPinSessions?: boolean;
   /** Whether gasho-daemon removes a worktree with its sessions (worktree.remove). */
   canRemoveWorktree?: boolean;
   /** Whether gasho-daemon lists the skills and custom commands a session's Claude Code reads (session.skills). */
@@ -1757,6 +1765,11 @@ export type SessionCommand =
    * official apps), typed like an input once the session is idle.
    */
   | { type: "session.rename"; sessionId: string; name: string }
+  /**
+   * Pins the session's tab (`pinned: true`) or unpins it (SessionInfo.pinned), for every screen. Any session listed can
+   * be pinned. Refused while the Beta feature session-tab-pin is not enabled.
+   */
+  | { type: "session.pin"; sessionId: string; pinned: boolean }
   /**
    * Starts a copy of a session started from Gasho, with its conversation so far, in the same folder
    * (`claude --resume <id> --fork-session`). The session itself goes on as it was. `account`: the account the copy runs

@@ -93,6 +93,8 @@ data class LaunchButton(val canLaunch: Boolean, val launching: Boolean)
  * [onNotice] で画面の上に出す。「＋」は既定のエージェントで始め（[onLaunch] に null）、Codex や Antigravity を選べる working server では
  * 長押しでエージェントを選ぶ。[connected]: Gasho サーバーにつながっているか（過去の会話の一覧が、つながり直したら読み直す）。
  * [trailing] は、タブを横に動かしても見えたままにする行の右端のもの（幅の広い形の、ヘッダーを出し入れするボタン。`mr-2`）。
+ * [pins]: Beta 機能 session-tab-pin が有効か。有効なら、長押しのメニューで固定と解除をし（[onPin]。できなければ理由を返す）、
+ * 固定したタブを左端にまとめて、状態の点とエージェントの印だけを出し、×を出さない（Chrome のタブの固定と同じ）。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -111,10 +113,22 @@ fun SessionTabs(
     onRemove: suspend (SessionInfo) -> String?,
     onNotice: (String) -> Unit,
     modifier: Modifier = Modifier,
+    pins: Boolean = false,
+    onPin: suspend (SessionInfo, pinned: Boolean) -> String? = { _, _ -> null },
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = GashoTheme.colors
     val machine = worktree.machine
+    val scope = rememberCoroutineScope()
+    val pin = if (!pins) {
+        null
+    } else {
+        { s: SessionInfo, pinned: Boolean ->
+            scope.launch { onPin(s, pinned)?.let { onNotice("「${sessionLabel(s)}」：$it") } }
+            Unit
+        }
+    }
+    val (pinned, others) = worktree.sessions.partition { pins && it.pinned == true }
     // `px-2 md:px-4`
     val inset = if (isDesktop()) 16.dp else 8.dp
     Row(
@@ -140,9 +154,9 @@ fun SessionTabs(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SessionHistory(worktree, connected, history)
-                for (s in worktree.sessions) {
+                for (s in pinned + others) {
                     key(s.sessionId) {
-                        Tab(machine, s, open = s.sessionId == current, unread, marks, onOpen, onAction, onRemove, onNotice)
+                        Tab(machine, s, open = s.sessionId == current, unread, marks, onOpen, onAction, onRemove, onNotice, pin)
                     }
                 }
                 NewSessionButton(machine, launch, onLaunch)
@@ -217,10 +231,18 @@ private fun NewSessionButton(machine: MachineInfo, launch: LaunchButton, onLaunc
 /**
  * セッションのメニュー（Web の `SessionContextMenu`）。長押しした所 [at] に出す。見出し（セッションの名前）、「名前を変更…」、
  * 「フォーク…」（エージェントがフォークできるときだけ。セッションを始められない working server では押せない）、区切り、
- * 「削除…」。使えないときは押せず、下に理由を出す。選んだものは、メニューを閉じてから [onPick] に渡す。
+ * 「削除…」。使えないときは押せず、下に理由を出す。選んだものは、メニューを閉じてから [onPick] に渡す。[onPin] があれば、
+ * 「フォーク…」の下に「タブを固定」か「固定を解除」を出し、ダイアログを出さずにすぐ送る。
  */
 @Composable
-private fun SessionMenu(machine: MachineInfo, s: SessionInfo, at: Offset, onDismiss: () -> Unit, onPick: (SessionActionRequest) -> Unit) {
+private fun SessionMenu(
+    machine: MachineInfo,
+    s: SessionInfo,
+    at: Offset,
+    onDismiss: () -> Unit,
+    onPick: (SessionActionRequest) -> Unit,
+    onPin: ((SessionInfo, Boolean) -> Unit)?,
+) {
     val unavailable = sessionActionsUnavailable(machine)
     val label = sessionLabel(s)
     val pick = { action: SessionAction ->
@@ -232,6 +254,18 @@ private fun SessionMenu(machine: MachineInfo, s: SessionInfo, at: Offset, onDism
         MenuItem("名前を変更…", onClick = { pick(SessionAction.Rename) }, icon = Lucide.Pencil, enabled = unavailable == null)
         if (canDo(machine, s, AgentOperation.Fork)) {
             MenuItem("フォーク…", onClick = { pick(SessionAction.Fork) }, icon = Lucide.GitFork, enabled = unavailable == null && machine.canLaunch == true)
+        }
+        if (onPin != null) {
+            val pinned = s.pinned == true
+            MenuItem(
+                if (pinned) "固定を解除" else "タブを固定",
+                onClick = {
+                    onDismiss()
+                    onPin(s, !pinned)
+                },
+                icon = if (pinned) Lucide.PinOff else Lucide.Pin,
+                enabled = machine.connected && machine.canPinSessions == true,
+            )
         }
         MenuSeparator(inset = true)
         MenuItem("削除…", onClick = { pick(SessionAction.Remove) }, icon = Lucide.Trash, enabled = unavailable == null, destructive = true)
@@ -251,10 +285,13 @@ private fun Tab(
     onAction: (SessionActionRequest) -> Unit,
     onRemove: suspend (SessionInfo) -> String?,
     onNotice: (String) -> Unit,
+    onPin: ((SessionInfo, Boolean) -> Unit)?,
 ) {
     val colors = GashoTheme.colors
     val tw = GashoTheme.tailwind
     var menuAt by remember { mutableStateOf<Offset?>(null) }
+    // 固定したタブは名前を出さない。読み上げでは名前で呼ぶ。
+    val pinned = onPin != null && s.pinned == true
     val tint = if (open) colors.foreground else colors.mutedForeground
     val label = sessionLabel(s)
     val requester = remember { BringIntoViewRequester() }
@@ -277,22 +314,27 @@ private fun Tab(
                 .weight(1f, fill = false)
                 .fillMaxHeight()
                 .tappable(onLongClickLabel = "メニューを開く", onLongClick = { at -> menuAt = at }) { if (!open) onOpen(s.sessionId) }
-                .semantics(mergeDescendants = true) { selected = open }
-                .padding(start = 10.dp, end = 4.dp),
+                .semantics(mergeDescendants = true) {
+                    selected = open
+                    if (pinned) contentDescription = label
+                }
+                .padding(start = 10.dp, end = if (pinned) 10.dp else 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StatusDotView(statusDotLook(sessionDot(machine, s, unread)))
-            if (marks) AgentMark(sessionAgent(s))
-            Text(label, Modifier.weight(1f, fill = false), style = GashoTheme.type.xs, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val background = s.background.orEmpty().size
-            if (machine.connected && background > 0) {
-                Spinner(12.dp, tw.sky400, contentDescription = "バックグラウンドで $background 件実行中")
+            if (marks || pinned) AgentMark(sessionAgent(s))
+            if (!pinned) {
+                Text(label, Modifier.weight(1f, fill = false), style = GashoTheme.type.xs, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val background = s.background.orEmpty().size
+                if (machine.connected && background > 0) {
+                    Spinner(12.dp, tw.sky400, contentDescription = "バックグラウンドで $background 件実行中")
+                }
             }
         }
-        CloseTabButton(machine, s, label, tint, onAction, onRemove, onNotice)
+        if (!pinned) CloseTabButton(machine, s, label, tint, onAction, onRemove, onNotice)
     }
-    menuAt?.let { at -> SessionMenu(machine, s, at, onDismiss = { menuAt = null }, onPick = onAction) }
+    menuAt?.let { at -> SessionMenu(machine, s, at, onDismiss = { menuAt = null }, onPick = onAction, onPin = onPin) }
 }
 
 /**

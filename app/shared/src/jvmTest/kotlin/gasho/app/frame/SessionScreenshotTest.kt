@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import gasho.app.AppGraph
+import gasho.core.client.SESSION_TAB_PIN
 import gasho.core.protocol.AgentInfo
 import gasho.core.protocol.AgentKind
 import gasho.core.protocol.AgentOperation
@@ -243,6 +244,17 @@ class SessionScreenshotTest {
     @Test
     fun セッションの削除() = tabs("session_remove", 26 * SECOND) { pickInTabMenu("削除…") }
 
+    /**
+     * 開いているセッションのタブを固定した形（Beta 機能 session-tab-pin。4rtofl/Gasho.Mobile#55）。固定していないタブと並べるため、
+     * 作業中のセッションを同じ worktree に移す。
+     */
+    @Test
+    fun 固定したタブ() =
+        shot("session_tabs_pinned", Ids.IDLE, WEB_NOW_3 + 23 * SECOND, from = 41, now = WEB_NOW_3, change = { pinned(beside(it, Ids.BUSY, Ids.IDLE), Ids.IDLE) }) {
+            onNode(hasContentDescription("ヘッダーを表示")).performClick()
+            waitForIdle()
+        }
+
     /** Web の見本は無い。 */
     @Test
     fun フォーク() = tabs("session_fork", 26 * SECOND) { pickInTabMenu("フォーク…") }
@@ -406,6 +418,33 @@ private fun antigravity(state: AppState, id: String, status: AgentStatus = Agent
             permissionRequests = s.permissionRequests?.map { it.copy(always = null) },
         )
     }
+}
+
+/** タブの固定（Beta 機能）を有効にし、mac-studio が固定を受け、[ids] のセッションを固定した形にする。 */
+private fun pinned(state: AppState, vararg ids: String): AppState {
+    val feature = BetaFeature(
+        id = SESSION_TAB_PIN,
+        name = "セッションのタブの固定",
+        description = "",
+        epic = "4rtofl/Gasho.Epic#800",
+        status = BetaStatus.Trial,
+        default = true,
+        requires = mapOf("web" to "1.90.0", "daemon" to "1.90.0"),
+        on = true,
+        chosen = false,
+        enabled = true,
+        missing = emptyList(),
+    )
+    val machines = state.machines.map { m ->
+        if (m.id != MAC) m else m.copy(canPinSessions = true, sessions = m.sessions.map { if (it.sessionId in ids) it.copy(pinned = true) else it })
+    }
+    return state.copy(machines = machines, beta = BetaInfo(ReleaseChannel.Beta, listOf(feature), emptyList()))
+}
+
+/** [id] のセッションを、[of] のセッションと同じ worktree に移す。 */
+private fun beside(state: AppState, id: String, of: String): AppState {
+    val target = state.machines.first { it.id == MAC }.sessions.first { it.sessionId == of }
+    return withSession(state, id) { it.copy(cwd = target.cwd, worktree = target.worktree) }
 }
 
 private fun withTranscript(state: AppState, id: String, transcript: TranscriptState): AppState =

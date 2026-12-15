@@ -14,7 +14,13 @@ const val UNIFIED_ACCOUNTS = "unified-accounts"
 const val PROMPT_TOOLS = "prompt-tools"
 
 /**
+ * セッションのタブの固定（4rtofl/Gasho.Epic#800）。タブの長押しのメニューで固定と解除をし、固定したタブを左端にまとめて、状態の点と
+ * エージェントの印だけを出し、×を出さない。どのタブを固定したかは gasho-daemon が持ち、どの端末でも同じになる。
+ */
+const val SESSION_TAB_PIN = "session-tab-pin"
+
+/**
  * アプリが知っている Beta 機能の id（4rtofl/Gasho.Epic#262）。つないだときに `features` の `beta` で Gasho サーバーに言う。
  * 有効かどうかは Gasho サーバーが決め、`beta` で知らせる（`AppState.betaEnabled`）。
  */
-val BETA_FEATURES: List<String> = listOf(PROMPT_TOOLS, UNIFIED_ACCOUNTS)
+val BETA_FEATURES: List<String> = listOf(PROMPT_TOOLS, UNIFIED_ACCOUNTS, SESSION_TAB_PIN)

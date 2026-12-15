@@ -4,7 +4,9 @@
 
 package gasho.feature.worktree
 
+import gasho.core.client.SESSION_TAB_PIN
 import gasho.core.state.AppState
+import gasho.core.state.betaEnabled
 import gasho.core.state.SessionKey
 import gasho.core.state.prefs.DismissedOutside
 import gasho.core.state.prefs.dismissedOf
@@ -30,6 +32,8 @@ sealed interface WorktreeUiState {
         val connected: Boolean,
         val unread: Set<SessionKey>,
         val marks: Boolean,
+        /** タブの固定（Beta 機能 session-tab-pin）が有効か。 */
+        val pins: Boolean,
         val dismissedOutside: List<String>,
         val canLaunch: Boolean,
     ) : WorktreeUiState
@@ -57,6 +61,7 @@ fun worktreeUiState(
         connected = state.connected,
         unread = unreadSessions(state.notifications),
         marks = showsAgents(state.machines),
+        pins = state.betaEnabled(SESSION_TAB_PIN),
         dismissedOutside = dismissed.dismissedOf(w.id),
         canLaunch = w.machine.connected && w.machine.canLaunch == true,
     )

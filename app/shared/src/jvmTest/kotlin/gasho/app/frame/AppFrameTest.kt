@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
@@ -31,12 +32,17 @@ import gasho.app.GashoApp
 import gasho.app.testGraph
 import gasho.core.client.MemoryRegistrationStore
 import gasho.core.client.Registration
+import gasho.core.client.SESSION_TAB_PIN
+import gasho.core.protocol.BetaFeature
+import gasho.core.protocol.BetaInfo
+import gasho.core.protocol.BetaStatus
 import gasho.core.protocol.ClientToHub
 import gasho.core.protocol.CommandResult
 import gasho.core.protocol.FileContent
 import gasho.core.protocol.FileStamp
 import gasho.core.protocol.HubToClient
 import gasho.core.protocol.MachineInfo
+import gasho.core.protocol.ReleaseChannel
 import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.WorktreeChanges
 import gasho.core.state.AppStore
@@ -251,6 +257,53 @@ class AppFrameTest {
 
     private fun ComposeUiTest.sentCommand(match: (SessionCommand) -> Boolean): ClientToHub.Command? =
         runOnUiThread { hub.commands().lastOrNull { match(it.command) } }
+
+    /** 見本の一覧を、タブの固定（Beta 機能）を有効にし、Mac Studio が固定を受け、[pinned] のセッションを固定した形で送り直す。 */
+    private fun ComposeUiTest.sayPins(vararg pinned: String) {
+        val feature = BetaFeature(
+            id = SESSION_TAB_PIN,
+            name = "セッションのタブの固定",
+            description = "",
+            epic = "4rtofl/Gasho.Epic#800",
+            status = BetaStatus.Trial,
+            default = true,
+            requires = mapOf("web" to "1.90.0", "daemon" to "1.90.0"),
+            on = true,
+            chosen = false,
+            enabled = true,
+            missing = emptyList(),
+        )
+        val snapshot = SampleWorld.snapshot(NOW, offline = true)
+        val machines = snapshot.machines.map { m ->
+            if (m.id != SampleWorld.MAC_STUDIO) m else m.copy(canPinSessions = true, sessions = m.sessions.map { it.copy(pinned = (it.sessionId in pinned).takeIf { p -> p }) })
+        }
+        runOnUiThread { hub.say(snapshot.copy(machines = machines, beta = BetaInfo(ReleaseChannel.Beta, listOf(feature), emptyList()))) }
+        waitForIdle()
+    }
+
+    // 4rtofl/Gasho.Mobile#55
+    @Test
+    fun タブの長押しで固定を送り_固定したタブは名前と削除のボタンを出さない() = withSession(SampleWorld.Ids.IDLE) {
+        sayPins()
+        openTabMenu("#38 一覧の並べ順")
+        onNodeWithText("タブを固定").performClick()
+        waitForIdle()
+        val sent = assertNotNull(sentCommand { it is SessionCommand.SessionPin })
+        assertEquals(SessionCommand.SessionPin(SampleWorld.Ids.IDLE, pinned = true), sent.command)
+        runOnUiThread { hub.answer(CommandResult(ok = true), sent) }
+
+        // パソコンの画面で固定したのと同じ一覧が届く。
+        sayPins(SampleWorld.Ids.IDLE)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(isSelected() and hasContentDescription("#38 一覧の並べ順")).fetchSemanticsNodes().isNotEmpty() }
+        // 名前はヘッダーに出るが、タブには出ない。
+        onNode(isSelected() and hasText("#38 一覧の並べ順")).assertDoesNotExist()
+        onNodeWithContentDescription("#38 一覧の並べ順 を削除").assertDoesNotExist()
+        onNode(isSelected() and hasContentDescription("#38 一覧の並べ順")).performTouchInput { longClick() }
+        waitForIdle()
+        onNodeWithText("固定を解除").performClick()
+        waitForIdle()
+        assertEquals(SessionCommand.SessionPin(SampleWorld.Ids.IDLE, pinned = false), assertNotNull(sentCommand { it is SessionCommand.SessionPin }).command)
+    }
 
     @Test
     fun セッションの名前は_前後の空白を除いて送り_知らせがあれば閉じずに出す() = withSession(SampleWorld.Ids.IDLE) {

@@ -100,6 +100,8 @@ data class MachineInfo(
     val features: List<InputFeature>? = null,
     val canResume: Boolean? = null,
     val canEnd: Boolean? = null,
+    /** `session.pin` を受け付けるか。 */
+    val canPinSessions: Boolean? = null,
     val canRemoveWorktree: Boolean? = null,
     val canListSkills: Boolean? = null,
     val canReadUsage: Boolean? = null,

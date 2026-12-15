@@ -56,6 +56,8 @@ class SessionActions(
     val onRemove: suspend (SessionInfo) -> String?,
     /** セッションのメニューで選んだもの（と、聞いてから削除する「×」）のダイアログを開く。 */
     val onAction: (SessionActionRequest) -> Unit,
+    /** セッションのタブを固定する（false なら解除する）。できなければ理由を返す。 */
+    val onPin: suspend (SessionInfo, pinned: Boolean) -> String? = { _, _ -> null },
     /** タブの左の過去の会話。 */
     val history: SessionHistoryActions,
     /** 画面の上のお知らせ。 */
@@ -123,6 +125,8 @@ private fun Shown(ui: SessionUiState.Shown, actions: SessionActions, headerShown
             onAction = actions.onAction,
             onRemove = actions.onRemove,
             onNotice = actions.onNotice,
+            pins = ui.pins,
+            onPin = actions.onPin,
             trailing = headerToggle,
         )
         if (headerShown) SessionHeaderView(ui.header, actions.onHome, actions.onOpenPanel)

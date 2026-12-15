@@ -68,6 +68,8 @@ panel-top-close
 panel-top-open
 paperclip
 pencil
+pin
+pin-off
 plus
 power
 puzzle

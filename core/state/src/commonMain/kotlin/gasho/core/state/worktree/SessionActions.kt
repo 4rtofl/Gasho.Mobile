@@ -39,6 +39,13 @@ private val HISTORY_WAIT = 20.seconds
 /** 過去の会話を開き直す答えを待つ時間（Gasho サーバーが Claude Code の起動を待つより少し長い）。 */
 private val RESUME_WAIT = 50.seconds
 
+/** セッションのタブを固定する（[pinned] が false なら解除する）。どの端末でも同じになる。できなければ理由を返す。 */
+suspend fun pinSession(store: AppStore, machine: String, sessionId: String, pinned: Boolean): String? {
+    val r = store.sendCommand(machine, SessionCommand.SessionPin(sessionId, pinned))
+    if (r.ok) return null
+    return r.error ?: if (pinned) "タブを固定できませんでした。" else "タブの固定を解除できませんでした。"
+}
+
 /** セッションの名前を [name]（前後の空白を除く）に変える。 */
 suspend fun renameSession(store: AppStore, machine: String, sessionId: String, name: String): CommandResult =
     store.sendCommand(machine, SessionCommand.SessionRename(sessionId, name.jsTrim()), RENAME_WAIT).result

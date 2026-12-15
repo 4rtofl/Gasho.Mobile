@@ -101,6 +101,8 @@ data class SessionInfo(
     val ultracode: Boolean? = null,
     /** Claude Code の Fast がこのセッションでオンか（Gasho から起動したセッション）。 */
     val fast: Boolean? = null,
+    /** タブを固定しているか（Beta 機能 session-tab-pin が有効なときだけ載る）。 */
+    val pinned: Boolean? = null,
     val tokens: TokenUsage? = null,
     val tokenHours: List<TokenHour>? = null,
     val context: ContextWindow? = null,
