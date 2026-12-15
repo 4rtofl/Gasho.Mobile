@@ -127,6 +127,22 @@ sealed interface SessionCommand {
     @Serializable
     data class AccountDefaultSet(val agent: AgentKind, val account: String) : SessionCommand
 
+    /**
+     * Claude Code の API 接続を足す（`canAddApiAccount`、4rtofl/Gasho.Epic#777）。答えの `account` が足した接続の id。
+     * [key] は API キーなので、[toString] に出さない。
+     */
+    @Serializable
+    data class AccountApiAdd(
+        val name: String,
+        val url: String,
+        val model: String,
+        val contextTokens: RoundedInt? = null,
+        val key: String,
+    ) : SessionCommand {
+        override fun toString(): String =
+            "AccountApiAdd(name=$name, url=$url, model=$model, contextTokens=$contextTokens, key=***)"
+    }
+
     object Serializer : TaggedUnionSerializer<SessionCommand>(
         serialName = "gasho.SessionCommand",
         cases = listOf(
@@ -155,6 +171,7 @@ sealed interface SessionCommand {
             tagged("account.login.cancel", AccountLoginCancel.serializer()),
             tagged("account.logout", AccountLogout.serializer()),
             tagged("account.default.set", AccountDefaultSet.serializer()),
+            tagged("account.api.add", AccountApiAdd.serializer()),
         ),
         unknown = { type, _ -> throw SerializationException("知らない working server への操作です: $type") },
         unknownJson = { null },
@@ -190,6 +207,8 @@ data class CommandResult(
     /** account.default.set（Codex）：app-server を起動し直して止まったターンの数。 */
     val stoppedTurns: RoundedInt? = null,
     val inUse: List<String>? = null,
+    /** account.api.add：足した API 接続の id（`AgentAccount.id`）。 */
+    val account: String? = null,
 )
 
 /** セッションの Claude Code が `/` のあとに受け付けるスキルとコマンド（`SkillInfo`）。 */

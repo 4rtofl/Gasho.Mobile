@@ -52,10 +52,10 @@ class BetaTest {
         BetaInfo(channel = channel, features = features.toList(), concluded = emptyList())
 
     @Test
-    fun 申告する_Beta_機能は無く_features_の形で空を送る() {
-        assertEquals(emptyList(), BETA_FEATURES)
+    fun 申告するのは_unified_accounts_だけ_features_の形で送る() {
+        assertEquals(listOf("unified-accounts"), BETA_FEATURES)
         val json = GashoJson.encodeToString(ClientToHub.serializer(), ClientToHub.Features(features = emptyList(), beta = BETA_FEATURES))
-        assertEquals("""{"type":"features","features":[],"beta":[]}""", json)
+        assertEquals("""{"type":"features","features":[],"beta":["unified-accounts"]}""", json)
     }
 
     @Test

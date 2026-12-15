@@ -3,6 +3,7 @@ package gasho.core.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
@@ -14,10 +15,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import gasho.core.protocol.AgentKind
 import gasho.core.state.worktree.agentName
+import gasho.core.ui.resources.Res
+import gasho.core.ui.resources.antigravity_color
+import org.jetbrains.compose.resources.painterResource
 
 // Web の `components/agent-mark.tsx` の写し（Gasho.Web de26cba）。セッションの名前の横に出す、エージェントの印。
 // 絵は simple-icons の Claude の印（CC0）と、@lobehub/icons の Codex の印（MIT。core/designsystem の licenses/lobehub_icons_mit.txt）。
 // 色は Web が 16 進で書いている色。Antigravity は、公式のロゴを使わない仮の印（角の丸い四角に白の太い「A」。Web#62 と同じ形と色）。
+// Beta 機能 unified-accounts が有効なら、Antigravity は公式の多色の印（4rtofl/Gasho.Epic#777）。絵は @lobehub/icons-static-svg 1.107.0
+// の antigravity-color.svg（MIT。core/designsystem の licenses/lobehub_icons_mit.txt）。ぼかし（feGaussianBlur）とマスクで色を混ぜる
+// 絵で、ImageVector では描けないので、Chrome で 192px の PNG にしたもの（composeResources/drawable/antigravity_color.png）を出す。
 
 private fun mark(name: String, color: Color, path: String): ImageVector =
     ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
@@ -40,6 +47,9 @@ private val AntigravityMark by lazy {
         .build()
 }
 
+/** Antigravity を公式の多色の印で出すか（Beta 機能 unified-accounts が有効か）。アプリの根で渡す。 */
+val LocalOfficialAntigravityMark = staticCompositionLocalOf { false }
+
 /** [agent] の印（`size-3.5`）。知らないエージェント（新しい gasho-daemon が動かすもの）は何も出さない。 */
 @Composable
 fun AgentMark(agent: AgentKind, modifier: Modifier = Modifier, size: Dp = 14.dp) {
@@ -49,5 +59,10 @@ fun AgentMark(agent: AgentKind, modifier: Modifier = Modifier, size: Dp = 14.dp)
         AgentKind.Antigravity -> AntigravityMark
         else -> return
     }
-    Image(rememberVectorPainter(icon), contentDescription = agentName(agent), modifier = modifier.size(size))
+    val painter = if (agent == AgentKind.Antigravity && LocalOfficialAntigravityMark.current) {
+        painterResource(Res.drawable.antigravity_color)
+    } else {
+        rememberVectorPainter(icon)
+    }
+    Image(painter, contentDescription = agentName(agent), modifier = modifier.size(size))
 }

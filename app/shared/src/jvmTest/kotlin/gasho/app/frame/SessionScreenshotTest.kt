@@ -22,9 +22,13 @@ import gasho.core.protocol.AgentInfo
 import gasho.core.protocol.AgentKind
 import gasho.core.protocol.AgentOperation
 import gasho.core.protocol.AgentStatus
+import gasho.core.protocol.BetaFeature
+import gasho.core.protocol.BetaInfo
+import gasho.core.protocol.BetaStatus
 import gasho.core.protocol.CommandResult
 import gasho.core.protocol.EffortLevel
 import gasho.core.protocol.SessionCommand
+import gasho.core.protocol.ReleaseChannel
 import gasho.core.protocol.SessionInfo
 import gasho.core.state.AppState
 import gasho.core.state.SessionKey
@@ -336,13 +340,45 @@ class SessionScreenshotTest {
             waitForIdle()
         }
 
-    private fun antigravityTabs(name: String, at: Long, status: AgentStatus = AgentStatus.Available, then: ComposeUiTest.() -> Unit) =
-        shot(name, Ids.IDLE, WEB_NOW_3 + at, from = 41, now = WEB_NOW_3, change = { antigravity(it, Ids.IDLE, status) }) {
+    /** Beta 機能 unified-accounts が有効なら、タブとヘッダーの Antigravity の印が公式の多色のものになる（4rtofl/Gasho.Epic#777）。 */
+    @Test
+    fun Antigravity_の公式の多色の印() =
+        antigravityTabs("antigravity_mark_color", 28 * SECOND, change = { it.copy(beta = unifiedAccounts) }) {}
+
+    private fun antigravityTabs(
+        name: String,
+        at: Long,
+        status: AgentStatus = AgentStatus.Available,
+        change: (AppState) -> AppState = { it },
+        then: ComposeUiTest.() -> Unit,
+    ) =
+        shot(name, Ids.IDLE, WEB_NOW_3 + at, from = 41, now = WEB_NOW_3, change = { change(antigravity(it, Ids.IDLE, status)) }) {
             onNode(hasContentDescription("ヘッダーを表示")).performClick()
             waitForIdle()
             then()
         }
 }
+
+/** Beta のチャネルで、unified-accounts が有効。 */
+private val unifiedAccounts = BetaInfo(
+    channel = ReleaseChannel.Beta,
+    features = listOf(
+        BetaFeature(
+            id = "unified-accounts",
+            name = "アカウントをまとめて扱う",
+            description = "",
+            epic = "4rtofl/Gasho.Epic#777",
+            status = BetaStatus.Trial,
+            default = false,
+            requires = mapOf("web" to "1.0.0"),
+            on = true,
+            chosen = true,
+            enabled = true,
+            missing = emptyList(),
+        ),
+    ),
+    concluded = emptyList(),
+)
 
 /**
  * mac-studio に Antigravity（gasho-daemon 1.23.2 以降の、モデルの一覧を学ぶ前の operations）を足し、[id] のセッションを Antigravity の

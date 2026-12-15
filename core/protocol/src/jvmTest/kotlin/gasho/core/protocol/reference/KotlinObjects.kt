@@ -120,6 +120,7 @@ val KOTLIN_OBJECTS: Map<String, SerialDescriptor> = mapOf(
     "MachineMemory" to MachineMemory.serializer().descriptor,
     "AgentInfo" to AgentInfo.serializer().descriptor,
     "AgentAccount" to AgentAccount.serializer().descriptor,
+    "AgentAccount.api" to AgentAccount.Api.serializer().descriptor,
     "AccountLogin" to AccountLogin.serializer().descriptor,
     "AgentAccounts" to AgentAccounts.serializer().descriptor,
     "MachineAccounts" to MachineAccounts.serializer().descriptor,
