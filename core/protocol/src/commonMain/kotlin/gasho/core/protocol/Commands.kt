@@ -152,6 +152,17 @@ sealed interface SessionCommand {
             "AccountApiAdd(name=$name, url=$url, model=$model, contextTokens=$contextTokens, key=***)"
     }
 
+    /**
+     * このセッションのあいだ、Senju の画面を [level] で使わせる（`SessionInfo.screenGrants`。always の答えと同じ）。
+     * operate は、ほかのセッションが持っていた許可を移す。Beta 機能 senju が有効な gasho-daemon にだけ送る。
+     */
+    @Serializable
+    data class ScreenGrant(val sessionId: String, val device: String, val level: ScreenLevel) : SessionCommand
+
+    /** セッションの Senju の画面の許可をやめさせる。次の呼び出しから聞き直される。 */
+    @Serializable
+    data class ScreenRevoke(val sessionId: String, val device: String) : SessionCommand
+
     object Serializer : TaggedUnionSerializer<SessionCommand>(
         serialName = "gasho.SessionCommand",
         cases = listOf(
@@ -182,6 +193,8 @@ sealed interface SessionCommand {
             tagged("account.logout", AccountLogout.serializer()),
             tagged("account.default.set", AccountDefaultSet.serializer()),
             tagged("account.api.add", AccountApiAdd.serializer()),
+            tagged("screen.grant", ScreenGrant.serializer()),
+            tagged("screen.revoke", ScreenRevoke.serializer()),
         ),
         unknown = { type, _ -> throw SerializationException("知らない working server への操作です: $type") },
         unknownJson = { null },

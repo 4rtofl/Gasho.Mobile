@@ -62,6 +62,11 @@ import gasho.core.protocol.PushSubscriptionInfo
 import gasho.core.protocol.QuestionAnswer
 import gasho.core.protocol.RegisteredRepo
 import gasho.core.protocol.RepoWorktree
+import gasho.core.protocol.ScreenAsk
+import gasho.core.protocol.ScreenGrant
+import gasho.core.protocol.ScreenSession
+import gasho.core.protocol.SenjuInfo
+import gasho.core.protocol.SenjuScreen
 import gasho.core.protocol.SentFile
 import gasho.core.protocol.SentFiles
 import gasho.core.protocol.ServerInfo
@@ -168,4 +173,9 @@ val KOTLIN_OBJECTS: Map<String, SerialDescriptor> = mapOf(
     "SkillInfo" to SkillInfo.serializer().descriptor,
     "PastConversation" to PastConversation.serializer().descriptor,
     "ClientToHub.sessions" to WatchedSession.serializer().descriptor,
+    "SenjuScreen" to SenjuScreen.serializer().descriptor,
+    "ScreenSession" to ScreenSession.serializer().descriptor,
+    "SenjuInfo" to SenjuInfo.serializer().descriptor,
+    "ScreenGrant" to ScreenGrant.serializer().descriptor,
+    "ScreenAsk" to ScreenAsk.serializer().descriptor,
 )

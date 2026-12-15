@@ -12,6 +12,14 @@ import gasho.core.protocol.NotificationKind
 import gasho.core.protocol.SessionStatus
 import gasho.core.protocol.TokenUsage
 import gasho.core.client.PROMPT_TOOLS
+import gasho.core.client.SENJU
+import gasho.core.protocol.MachineInfo
+import gasho.core.protocol.ScreenSession
+import gasho.core.protocol.SenjuPolicy
+import gasho.core.state.grantText
+import gasho.core.state.screenSessionName
+import gasho.core.state.shownPolicy
+import gasho.core.state.state
 import gasho.core.state.AppState
 import gasho.core.state.betaEnabled
 import gasho.core.state.MAX_OPERATIONS
@@ -54,7 +62,36 @@ data class HomeUiState(
     val operations: List<OperationLine>,
     val machines: List<MachineLine>,
     val memory: List<MemoryLine>,
+    /** 「画面を許す」で選べる Senju（Beta 機能 senju が Off のときは空）。 */
+    val senju: List<SenjuChoice> = emptyList(),
 )
+
+/**
+ * 「画面を許す」のダイアログの端末の 1 つ。[note] は名前の下の文（今の様子か、設定が「使わせない」なら、そのこと）。[off] なら選べない。
+ * [operator] は今その端末を操作してよいセッション、[operatorName] はその名前。
+ */
+data class SenjuChoice(
+    val id: String,
+    val name: String,
+    val note: String,
+    val off: Boolean,
+    val operator: ScreenSession?,
+    val operatorName: String?,
+)
+
+/**
+ * セッションのカードの下の「画面」の帯（Web の `ScreenGrants`）。Beta 機能 senju が有効で、セッションに許可
+ * （`SessionInfo.screenGrants`）があるときだけ出す。[online]: working server が接続中か（やめさせる・許すを送れる）。
+ */
+data class ScreenStrip(
+    val machine: String,
+    val sessionId: String,
+    val online: Boolean,
+    val grants: List<GrantLine>,
+)
+
+/** 帯の 1 行（「DELL-PC・操作する」と「やめさせる」）。 */
+data class GrantLine(val device: String, val deviceName: String, val text: String)
 
 /**
  * 1 つの状態のセッションの数のタイル。[names] は数えたセッションの名前（3 件からは「a、b ほか N 件」）。
@@ -88,6 +125,8 @@ data class SessionCard(
     val tokens: String?,
     /** これまでにかかった費用（「$1.25」）。 */
     val cost: String?,
+    /** 「画面」の帯。出さないときは null。 */
+    val screen: ScreenStrip? = null,
 )
 
 /** カードの下の小さな札（モデル・effort・Ultracode・Fast・送信待ちの数）。 */
@@ -151,7 +190,7 @@ fun homeUiState(state: AppState, now: Long, zone: TimeZone): HomeUiState {
         waiting = tile(SessionStatus.Waiting),
         idle = tile(SessionStatus.Idle),
         sent = sentTile(state.operations, state.sent, now, zone),
-        sessions = rows.map { sessionCard(it, now, zone, tools = state.betaEnabled(PROMPT_TOOLS)) },
+        sessions = rows.map { sessionCard(it, now, zone, tools = state.betaEnabled(PROMPT_TOOLS), screens = state.betaEnabled(SENJU)) },
         tokens = tokenTile(rows, now, zone),
         heatmap = tokenHeatmap(state, now),
         operations = operationLines(state.operations, state.machines, now, zone),
@@ -183,6 +222,7 @@ fun homeUiState(state: AppState, now: Long, zone: TimeZone): HomeUiState {
                 MemoryLine(m.id, m.name, MemoryMeter(percent, memoryLevel(percent), memoryAmount(known)), note = null)
             }
         },
+        senju = if (state.betaEnabled(SENJU)) senjuChoices(state.senju, state.machines) else emptyList(),
     )
 }
 
@@ -215,8 +255,24 @@ internal fun sentTile(operations: List<MachineHookEvent>, sentAt: List<Long>?, n
     return SentTile(total = trend.sum(), trend = trend, labels = labels, previous = previous)
 }
 
-/** [tools]: Beta 機能 prompt-tools が有効か（Fast の札は、そのときだけ出す）。 */
-private fun sessionCard(row: SessionRow, now: Long, zone: TimeZone, tools: Boolean): SessionCard {
+/** 「画面を許す」で選べる Senju（Web の `GrantDialog` の端末の一覧）。 */
+private fun senjuChoices(devices: List<gasho.core.protocol.SenjuInfo>, machines: List<MachineInfo>): List<SenjuChoice> = devices.map { d ->
+    val off = d.shownPolicy() == SenjuPolicy.Off
+    SenjuChoice(
+        id = d.id,
+        name = d.name,
+        note = if (off) "端末の設定が「使わせない」です" else d.state().text,
+        off = off,
+        operator = d.operator,
+        operatorName = d.operator?.let { screenSessionName(it, machines) },
+    )
+}
+
+/**
+ * [tools]: Beta 機能 prompt-tools が有効か（Fast の札は、そのときだけ出す）。[screens]: Beta 機能 senju が有効か（「画面」の帯は、
+ * そのときだけ出す）。
+ */
+private fun sessionCard(row: SessionRow, now: Long, zone: TimeZone, tools: Boolean, screens: Boolean = false): SessionCard {
     val (machine, s) = row
     val waiting = machine.connected && s.status == SessionStatus.Waiting
     val tokens = s.tokens?.let(::sumUsage)?.takeIf { it > 0 }
@@ -240,6 +296,14 @@ private fun sessionCard(row: SessionRow, now: Long, zone: TimeZone, tools: Boole
         chips = chips,
         tokens = tokens?.let { "${compactNumber(it)} トークン" },
         cost = formatCost(s.costUSD),
+        screen = s.screenGrants?.takeIf { screens && it.isNotEmpty() }?.let { grants ->
+            ScreenStrip(
+                machine = machine.id,
+                sessionId = s.sessionId,
+                online = machine.connected,
+                grants = grants.map { GrantLine(it.device, it.deviceName, grantText(it)) },
+            )
+        },
     )
 }
 

@@ -19,6 +19,7 @@ import gasho.core.protocol.MachineUsage
 import gasho.core.protocol.PluginCatalog
 import gasho.core.protocol.PluginInfo
 import gasho.core.protocol.PushInfo
+import gasho.core.protocol.SenjuInfo
 import gasho.core.protocol.ServerInfo
 import gasho.core.protocol.TokenDay
 import gasho.core.protocol.TranscriptEntry
@@ -115,6 +116,11 @@ data class AppState(
     /** Beta 機能（Gasho サーバーが知らせたもの）。知らせない古い Gasho サーバーなら null。 */
     val beta: BetaInfo? = null,
     val push: PushInfo? = null,
+    /**
+     * Senju（Beta 機能 senju）。Gasho サーバーが `snapshot` の `senju` と `senju` で知らせたもの。Off のあいだと、知らせない
+     * 古い Gasho サーバーからは空。
+     */
+    val senju: List<SenjuInfo> = emptyList(),
     /** この端末から始めて、working server がまだ一覧に載せていないセッションと、始めた時刻（Web の `sessions.ts` の `starting`）。 */
     val starting: Map<SessionKey, Long> = emptyMap(),
 )

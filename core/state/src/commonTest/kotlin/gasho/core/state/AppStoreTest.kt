@@ -13,6 +13,7 @@ import gasho.core.protocol.ClientToHub
 import gasho.core.protocol.CommandResult
 import gasho.core.protocol.FileStamp
 import gasho.core.protocol.HubToClient
+import gasho.core.protocol.SenjuPolicy
 import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.WatchedSession
 import gasho.core.testing.FakeHub
@@ -242,6 +243,21 @@ class AppStoreTest {
         runCurrent()
 
         assertEquals(SentResult(CommandResult(ok = false, error = "セッションが見つかりません")), result.await())
+    }
+
+    @Test
+    fun 端末の設定を_senju_policy_set_で送り_server_result_を待つ() = runTest {
+        val store = synced()
+
+        val result = async { store.setSenjuPolicy("d1", SenjuPolicy.Operate) }
+        runCurrent()
+        val sent = hub.sent.filterIsInstance<ClientToHub.SenjuPolicySet>().single()
+        assertEquals("d1", sent.device)
+        assertEquals(SenjuPolicy.Operate, sent.policy)
+        hub.answer(CommandResult(ok = false, error = "Senju が見つかりません"))
+        runCurrent()
+
+        assertEquals("Senju が見つかりません", result.await().error)
     }
 
     @Test

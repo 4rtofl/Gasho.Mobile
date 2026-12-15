@@ -112,6 +112,11 @@ data class SessionInfo(
     val hibernation: Hibernation? = null,
     val resumeError: String? = null,
     val launchedBy: SessionParent? = null,
+    /**
+     * このセッションが今使ってよい Senju の画面（Beta 機能 senju）。人の always の答えか screen.grant で付き、gasho-daemon の
+     * メモリーにだけある。セッションのカードに出すためのもので、Gasho サーバーはこれを、命令を通す根拠にしない。
+     */
+    val screenGrants: List<ScreenGrant>? = null,
 )
 
 /** `gasho-daemon session launch` でセッションを始めたセッション（`SessionParent`）。 */
@@ -133,6 +138,12 @@ data class PermissionRequestInfo(
     val questions: List<AskedQuestion>? = null,
     val plan: String? = null,
     val answerAsMessage: Boolean? = null,
+    /**
+     * gasho-daemon が、セッションの画面の道具が Senju を使う前に自分で聞く問い（Beta 機能 senju）。allow はこの 1 回、
+     * always はこのセッションのあいだ（説明は [always] の文）、deny は断る（添えた文はエージェントに伝わる）。
+     * [ScreenAsk.holder] があるときは allow を出さず、always で許可をこのセッションに移す。
+     */
+    val screen: ScreenAsk? = null,
 )
 
 /** AskUserQuestion の 1 つの問い（`AskedQuestion`）。 */

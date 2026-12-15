@@ -37,6 +37,7 @@ fun reduce(state: AppState, message: HubToClient, now: Long): AppState = when (m
     is HubToClient.Push -> state.copy(push = message.push)
     is HubToClient.Latest -> state.copy(latest = message.latest)
     is HubToClient.Beta -> state.copy(beta = message.beta)
+    is HubToClient.Senju -> state.copy(senju = message.devices)
     is HubToClient.Snapshot -> message.machines.fold(state) { s, m -> s.forgetStarting(m) }.copy(
         push = message.push,
         machines = message.machines,
@@ -52,6 +53,7 @@ fun reduce(state: AppState, message: HubToClient, now: Long): AppState = when (m
         synced = true,
         server = message.server,
         beta = message.beta,
+        senju = message.senju.orEmpty(),
     )
     is HubToClient.Machine -> state.forgetStarting(message.machine).copy(
         machines = (state.machines.filter { it.id != message.machine.id } + message.machine).sortedWith(compareBy(NAME_ORDER) { it.name }),

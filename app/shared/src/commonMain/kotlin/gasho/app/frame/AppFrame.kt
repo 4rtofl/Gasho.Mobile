@@ -48,6 +48,7 @@ import gasho.core.designsystem.isDesktop
 import gasho.core.designsystem.markdown.LocalChatScale
 import gasho.core.designsystem.windowSize
 import gasho.core.client.UNIFIED_ACCOUNTS
+import gasho.core.protocol.SessionCommand
 import gasho.core.state.AppState
 import gasho.core.state.betaEnabled
 import gasho.core.state.files.isDirty
@@ -79,6 +80,7 @@ import gasho.feature.gassho.GasshoOverlay
 import gasho.feature.gassho.GasshoState
 import gasho.feature.home.HomeActions
 import gasho.feature.home.HomeScreen
+import gasho.feature.home.ScreenGrantActions
 import gasho.feature.home.homeUiState
 import gasho.feature.launch.LaunchActions
 import gasho.feature.launch.LaunchDialog
@@ -461,6 +463,14 @@ private fun Home(graph: AppGraph, state: AppState) {
                 onOpen = graph.navigator::go,
                 onMarkRead = { id -> graph.store.markRead(listOf(id)) },
                 onTileOrder = graph.homeTiles::setOrder,
+                screens = ScreenGrantActions(
+                    onGrant = { machine, sessionId, device, level ->
+                        graph.store.sendCommand(machine, SessionCommand.ScreenGrant(sessionId, device, level)).takeUnless { it.ok }?.let { it.error.orEmpty() }
+                    },
+                    onRevoke = { machine, sessionId, device ->
+                        graph.store.sendCommand(machine, SessionCommand.ScreenRevoke(sessionId, device)).takeUnless { it.ok }?.let { it.error.orEmpty() }
+                    },
+                ),
             )
         },
         launchPanel = { onClose -> LaunchPanel(state.machines, state.server?.defaultAgent, launch, onClose) },

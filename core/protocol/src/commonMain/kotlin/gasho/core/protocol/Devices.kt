@@ -6,7 +6,7 @@ package gasho.core.protocol
 
 import kotlinx.serialization.Serializable
 
-// Gasho サーバーに登録したもの（ブラウザーと working server）。`/api/…` で使う。
+// Gasho サーバーに登録したもの（ブラウザー、working server、Senju）。`/api/…` で使う。
 
 @Serializable
 data class DeviceInfo(

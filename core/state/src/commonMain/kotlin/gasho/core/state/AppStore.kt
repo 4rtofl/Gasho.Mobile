@@ -25,6 +25,7 @@ import gasho.core.protocol.HubToClient
 import gasho.core.protocol.PluginCommand
 import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.SessionModel
+import gasho.core.protocol.SenjuPolicy
 import gasho.core.protocol.WatchedSession
 import gasho.core.state.worktree.UPDATE_ALL_WAIT
 import gasho.core.state.worktree.UpdateOutcome
@@ -405,6 +406,12 @@ class AppStore(
         val given = name.trim()
         return ask(timeout) { id -> ClientToHub.WorktreeName(id, machine, path, given.ifEmpty { null }) }
     }
+
+    /**
+     * Senju の端末の設定（聞かずに何をさせるか）を変える（`senju.policy.set`）。受けると、Gasho サーバーが `senju` を送り直す。
+     */
+    suspend fun setSenjuPolicy(device: String, policy: SenjuPolicy, timeout: Duration = SERVER_TIMEOUT): SentResult =
+        ask(timeout) { id -> ClientToHub.SenjuPolicySet(id, device, policy) }
 
     private suspend fun ask(timeout: Duration, make: (requestId: String) -> ClientToHub): SentResult =
         connection?.request(timeout, make) ?: SentResult.notConnected

@@ -20,7 +20,14 @@ const val PROMPT_TOOLS = "prompt-tools"
 const val SESSION_TAB_PIN = "session-tab-pin"
 
 /**
+ * Senju（4rtofl/Gasho.Epic#782）：エージェントが、Gasho.Senju を入れた機械の画面を見て操作する。アプリでは、画面の許可の問いの
+ * カード、ホームのセッションのカードの「画面」の帯、端末の画面の「Senju」の節を出す。Off のときは、どれも出さず、`screen` のある
+ * 問いは、ふつうの権限の確認のカードで出す。
+ */
+const val SENJU = "senju"
+
+/**
  * アプリが知っている Beta 機能の id（4rtofl/Gasho.Epic#262）。つないだときに `features` の `beta` で Gasho サーバーに言う。
  * 有効かどうかは Gasho サーバーが決め、`beta` で知らせる（`AppState.betaEnabled`）。
  */
-val BETA_FEATURES: List<String> = listOf(PROMPT_TOOLS, UNIFIED_ACCOUNTS, SESSION_TAB_PIN)
+val BETA_FEATURES: List<String> = listOf(PROMPT_TOOLS, UNIFIED_ACCOUNTS, SESSION_TAB_PIN, SENJU)

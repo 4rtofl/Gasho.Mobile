@@ -594,6 +594,16 @@ object Lucide {
         }
     }
 
+    /** `monitor-smartphone` */
+    val MonitorSmartphone: ImageVector by lazy {
+        lucide("MonitorSmartphone") {
+            path("M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8")
+            path("M10 19v-3.96 3.15")
+            path("M7 19h5")
+            path("M18 12h2a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2z")
+        }
+    }
+
     /** `moon` */
     val Moon: ImageVector by lazy {
         lucide("Moon") {
