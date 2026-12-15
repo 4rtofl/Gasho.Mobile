@@ -173,7 +173,7 @@ private fun answerText(summary: String): String {
     return if (rest.isNotEmpty()) "$what：$rest" else what
 }
 
-/** 送った指示の文。モデル・effort・Ultracode・ファイル・送ったプラグインの札は外す。文が無ければ、送ったファイルの数。 */
+/** 送った指示の文。モデル・effort・Ultracode・Fast・ファイル・送ったプラグインの札は外す。文が無ければ、送ったファイルの数。 */
 private fun inputText(summary: String): String {
     val text = INPUT_MARKS.replace(summary, "").jsTrim()
     val files = FILE_MARK.findAll(summary).count()
@@ -222,8 +222,8 @@ private val ANSWER = Regex("""^\[(allow|always|deny|answer|approve|revise)\]$S*(
  */
 private val STOPPED = Regex("""^(AskUserQuestion|ExitPlanMode)(?![A-Za-z0-9_])$S*($DOT*)$END""")
 
-/** 指示に付く札（`/\s*\[(model|effort|ultracode|file|via): [^\]]*\]/g`）。 */
-private val INPUT_MARKS = Regex("""$S*\[(model|effort|ultracode|file|via): [^\]]*\]""")
+/** 指示に付く札（`/\s*\[(model|effort|ultracode|fast|file|via): [^\]]*\]/g`）。 */
+private val INPUT_MARKS = Regex("""$S*\[(model|effort|ultracode|fast|file|via): [^\]]*\]""")
 
 /** 送ったファイル 1 つ（`/\[file: /g`）。 */
 private val FILE_MARK = Regex("""\[file: """)

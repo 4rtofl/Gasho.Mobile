@@ -1,6 +1,8 @@
 package gasho.core.state
 
 import gasho.core.client.BETA_FEATURES
+import gasho.core.client.PROMPT_TOOLS
+import gasho.core.client.UNIFIED_ACCOUNTS
 import gasho.core.protocol.BetaFeature
 import gasho.core.protocol.BetaInfo
 import gasho.core.protocol.BetaMissing
@@ -23,7 +25,7 @@ import kotlin.test.assertTrue
 class BetaTest {
     private val now = 1_765_000_000_000
 
-    /** 試験の Beta 機能（アプリが今は申告していないもの）。 */
+    /** 試験の Beta 機能（アプリが申告していないもの）。 */
     private val trial = "trial-feature"
 
     private fun feature(
@@ -52,10 +54,10 @@ class BetaTest {
         BetaInfo(channel = channel, features = features.toList(), concluded = emptyList())
 
     @Test
-    fun 申告するのは_unified_accounts_だけ_features_の形で送る() {
-        assertEquals(listOf("unified-accounts"), BETA_FEATURES)
+    fun 申告する_Beta_機能を_features_の形で送る() {
+        assertEquals(listOf(PROMPT_TOOLS, UNIFIED_ACCOUNTS), BETA_FEATURES)
         val json = GashoJson.encodeToString(ClientToHub.serializer(), ClientToHub.Features(features = emptyList(), beta = BETA_FEATURES))
-        assertEquals("""{"type":"features","features":[],"beta":["unified-accounts"]}""", json)
+        assertEquals("""{"type":"features","features":[],"beta":["prompt-tools","unified-accounts"]}""", json)
     }
 
     @Test

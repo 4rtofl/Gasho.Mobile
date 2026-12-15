@@ -95,6 +95,8 @@ data class SessionInfo(
     val model: String? = null,
     val effort: EffortLevel? = null,
     val ultracode: Boolean? = null,
+    /** Claude Code の Fast がこのセッションでオンか（Gasho から起動したセッション）。 */
+    val fast: Boolean? = null,
     val tokens: TokenUsage? = null,
     val tokenHours: List<TokenHour>? = null,
     val context: ContextWindow? = null,
