@@ -4,6 +4,9 @@
 
 package gasho.core.client
 
+/** アカウントをまとめて扱う（4rtofl/Gasho.Epic#777）。アプリでは、Antigravity の印を公式の多色のものにする。 */
+const val UNIFIED_ACCOUNTS = "unified-accounts"
+
 /**
  * 入力欄の Effort の右に置くツールのボタン（Ultracode と Fast、4rtofl/Gasho.Epic#780）。Off のときは今までどおり、Ultracode は
  * Effort のメニューの中にあり、Fast は出さない。
@@ -20,4 +23,4 @@ const val SESSION_TAB_PIN = "session-tab-pin"
  * アプリが知っている Beta 機能の id（4rtofl/Gasho.Epic#262）。つないだときに `features` の `beta` で Gasho サーバーに言う。
  * 有効かどうかは Gasho サーバーが決め、`beta` で知らせる（`AppState.betaEnabled`）。
  */
-val BETA_FEATURES: List<String> = listOf(PROMPT_TOOLS, SESSION_TAB_PIN)
+val BETA_FEATURES: List<String> = listOf(PROMPT_TOOLS, UNIFIED_ACCOUNTS, SESSION_TAB_PIN)

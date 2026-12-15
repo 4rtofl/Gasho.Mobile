@@ -41,8 +41,12 @@ SPDX-FileCopyrightText = [
 ]
 SPDX-License-Identifier = "ISC AND MIT"
 
+# antigravity_color.png is antigravity-color.svg from @lobehub/icons-static-svg 1.107.0, drawn at 192px.
 [[annotations]]
-path = "core/designsystem/src/commonMain/composeResources/files/licenses/lobehub_icons_mit.txt"
+path = [
+  "core/designsystem/src/commonMain/composeResources/files/licenses/lobehub_icons_mit.txt",
+  "core/ui/src/commonMain/composeResources/drawable/antigravity_color.png",
+]
 precedence = "override"
 SPDX-FileCopyrightText = "2023 LobeHub"
 SPDX-License-Identifier = "MIT"
