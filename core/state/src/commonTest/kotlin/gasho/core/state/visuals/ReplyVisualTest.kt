@@ -4,6 +4,7 @@
 
 package gasho.core.state.visuals
 
+import gasho.core.state.format.jsString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -207,5 +208,167 @@ class ReplyVisualTest {
         assertNull(readReplyVisual("""{"component":"earnings","currency":"yen","periods":[{"label":"l","sources":[]}]}"""))
         assertNull(readReplyVisual("""{"component":"candlestick-chart","symbol":"S","bars":[{"time":"t","open":1,"high":2,"low":0}]}"""))
         assertNull(readReplyVisual("""{"component":"donut-chart","format":{"digits":1.5},"data":[]}"""))
+    }
+
+    // ---- data-table（4rtofl/Gasho.Epic#851） ----
+
+    private val products = """{"component":"data-table","title":"売れ筋の商品","source":"見本",
+        "columns":[
+          {"key":"name","label":"商品","type":"text","primary":true},
+          {"key":"revenue","label":"売上","type":"number","format":{"style":"currency"}},
+          {"key":"trend","label":"14 日","type":"sparkline"},
+          {"key":"change","label":"増減","type":"delta","goodWhen":"up"}
+        ],
+        "rows":[
+          {"name":"A","revenue":1200,"trend":[3,5,4],"change":3.2},
+          {"name":"B","revenue":3400,"trend":[8,6],"change":-1.54},
+          {"name":"C","trend":[],"change":0},
+          {"name":"D","revenue":800,"trend":[2]}
+        ],
+        "defaultSort":{"key":"revenue","dir":"desc"}}"""
+
+    private fun table(columns: String, rows: String, extra: String = "") =
+        """{"component":"data-table","columns":$columns,"rows":$rows$extra}"""
+
+    @Test
+    fun data_table_は_Beta_機能が_Off_なら読めない() {
+        assertNull(readReplyVisual(products))
+        assertNull(readReplyVisual(products, dataTable = false))
+    }
+
+    @Test
+    fun data_table_は列を見出しに_行を_defaultSort_の並びで_4_種類の列を文字にする() {
+        val v = assertNotNull(readReplyVisual(products, dataTable = true))
+        assertEquals("data-table", v.component)
+        assertEquals("売れ筋の商品", v.title)
+        assertEquals("見本", v.source)
+        assertEquals(listOf("商品", "売上", "14 日", "増減"), v.table.head)
+        assertEquals(listOf(false, true, true, true), v.table.numeric)
+        assertEquals(
+            listOf(
+                listOf("B", "￥3,400", "8 → 6", "-1.5%"),
+                listOf("A", "￥1,200", "3 → 4", "+3.2%"),
+                listOf("D", "￥800", "2", ""),
+                // 値の無い行は、並べる向きによらず最後。
+                listOf("C", "", "", "0%"),
+            ),
+            v.table.rows,
+        )
+        assertNull(v.table.note)
+    }
+
+    @Test
+    fun data_table_の題が無ければ部品の名前_defaultSort_が無ければ書いた順() {
+        val v = assertNotNull(readReplyVisual(table("""[{"key":"n","label":"名前","type":"text"}]""", """[{"n":"b"},{"n":"a"}]"""), dataTable = true))
+        assertEquals("Data Table", v.title)
+        assertEquals(listOf(listOf("b"), listOf("a")), v.table.rows)
+    }
+
+    @Test
+    fun data_table_は文字を自然な順で_数と増減を値で並べ_同じ値は元の順() {
+        val cols = """[{"key":"n","label":"名前","type":"text"},{"key":"v","label":"値","type":"number"},{"key":"s","label":"推移","type":"sparkline"},{"key":"d","label":"増減","type":"delta"}]"""
+        val rows = """[{"n":"b","v":2,"s":[1,9],"d":-1},{"n":"c","v":10,"s":[5,1],"d":3},{"n":"a","v":2,"s":[9,5],"d":0.5}]"""
+        fun names(sort: String) = assertNotNull(readReplyVisual(table(cols, rows, ""","defaultSort":$sort"""), dataTable = true)).table.rows.map { it[0] }
+        assertEquals(listOf("a", "b", "c"), names("""{"key":"n"}"""))
+        assertEquals(listOf("c", "b", "a"), names("""{"key":"n","dir":"desc"}"""))
+        assertEquals(listOf("b", "a", "c"), names("""{"key":"v","dir":"asc"}"""))
+        assertEquals(listOf("c", "b", "a"), names("""{"key":"v","dir":"desc"}"""))
+        assertEquals(listOf("b", "a", "c"), names("""{"key":"d"}"""))
+        // sparkline の列と、無い列では並べない（書いた順）。
+        assertEquals(listOf("b", "c", "a"), names("""{"key":"s"}"""))
+        assertEquals(listOf("b", "c", "a"), names("""{"key":"x","dir":"desc"}"""))
+    }
+
+    @Test
+    fun 文字の自然な順は_数字の並びを数として比べる() {
+        val sorted = listOf("file10", "File2", "file1", "a", "file02b", "file2a").sortedWith(::naturalCompare)
+        assertEquals(listOf("a", "file1", "File2", "file2a", "file02b", "file10"), sorted)
+    }
+
+    @Test
+    fun data_table_の_text_の列の数は_JavaScript_の_String_の文字() {
+        val cols = """[{"key":"n","label":"名前","type":"text"}]"""
+        val v = assertNotNull(readReplyVisual(table(cols, """[{"n":1200},{"n":1.23456},{"n":10},{"n":2}]""", ""","defaultSort":{"key":"n"}"""), dataTable = true))
+        assertEquals(listOf(listOf("1.23456"), listOf("2"), listOf("10"), listOf("1200")), v.table.rows)
+    }
+
+    @Test
+    fun JavaScript_の_String_と同じ文字にする() {
+        assertEquals("1200", jsString(1200.0))
+        assertEquals("1.23456", jsString(1.23456))
+        assertEquals("0.30000000000000004", jsString(0.1 + 0.2))
+        assertEquals("-0.5", jsString(-0.5))
+        assertEquals("0", jsString(-0.0))
+        assertEquals("0.000001", jsString(0.000001))
+        assertEquals("1e-7", jsString(0.0000001))
+        assertEquals("100000000000000000000", jsString(1e20))
+        assertEquals("1e+21", jsString(1e21))
+        assertEquals("1.5e+22", jsString(1.5e22))
+    }
+
+    @Test
+    fun data_table_の_number_と_sparkline_は列の_format_無ければブロックの_format() {
+        val cols = """[{"key":"v","label":"件数","type":"number"},{"key":"s","label":"推移","type":"sparkline","format":{"style":"percent"}},{"key":"t","label":"名前","type":"text","format":{"unit":"本"}},{"key":"d","label":"増減","type":"delta","format":{"unit":"本"}}]"""
+        val v = assertNotNull(readReplyVisual(table(cols, """[{"v":1234,"s":[12.34,56.78],"t":"x","d":1}]""", ""","format":{"unit":"件"}"""), dataTable = true))
+        assertEquals(listOf(listOf("1,234 件", "12.3% → 56.8%", "x", "+1%")), v.table.rows)
+    }
+
+    @Test
+    fun data_table_の_delta_は百分率で_小数_1_桁まで符号を付ける() {
+        val cols = """[{"key":"v","label":"件数","type":"number"},{"key":"s","label":"推移","type":"sparkline","format":{"style":"percent"}},{"key":"d","label":"増減","type":"delta","goodWhen":"neither"}]"""
+        val v = assertNotNull(readReplyVisual(table(cols, """[{"v":1234,"s":[12.34,56.78],"d":12.04}]"""), dataTable = true))
+        assertEquals(listOf(listOf("1,234", "12.3% → 56.8%", "+12%")), v.table.rows)
+        assertEquals("+3.2%", deltaText(3.2))
+        assertEquals("-1.5%", deltaText(-1.5))
+        assertEquals("0%", deltaText(0.0))
+        assertEquals("0%", deltaText(-0.04))
+    }
+
+    @Test
+    fun data_table_の上限は列_8_つ_行_500_セル_2000() {
+        fun cols(n: Int) = (1..n).joinToString(",", "[", "]") { """{"key":"c$it","label":"c$it","type":"number"}""" }
+        fun rows(n: Int, cols: Int) = (1..n).joinToString(",", "[", "]") { r -> (1..cols).joinToString(",", "{", "}") { """"c$it":$r""" } }
+        assertNotNull(readReplyVisual(table(cols(8), rows(1, 8)), dataTable = true))
+        assertNull(readReplyVisual(table(cols(9), rows(1, 9)), dataTable = true))
+        assertNotNull(readReplyVisual(table(cols(4), rows(500, 4)), dataTable = true))
+        assertNull(readReplyVisual(table(cols(1), rows(501, 1)), dataTable = true))
+        assertNotNull(readReplyVisual(table(cols(5), rows(400, 5)), dataTable = true))
+        assertNull(readReplyVisual(table(cols(5), rows(401, 5)), dataTable = true))
+    }
+
+    @Test
+    fun data_table_の形の誤りは読めない() {
+        val text = """[{"key":"n","label":"名前","type":"text"}]"""
+        val one = """[{"n":"a"}]"""
+        val bad = listOf(
+            table("[]", one), // 列が無い
+            table(text, "[]"), // 行が無い
+            table("""[{"key":"n","label":"a","type":"text"},{"key":"n","label":"b","type":"number"}]""", one), // key の重複
+            table("""[{"key":"n","label":"a","type":"chart"}]""", one), // 無い型
+            table("""[{"key":"n","label":"a"}]""", one), // 型が無い
+            table("""[{"key":"","label":"a","type":"text"}]""", one), // 空の key
+            table("""[{"key":"n","type":"text"}]""", one), // 見出しが無い
+            table("""[{"key":"n","label":"","type":"text"}]""", one), // 空の見出し
+            table("""[{"key":"n","label":"a","type":"text","goodWhen":"left"}]""", one), // 使わない列でも goodWhen の誤り
+            table("""[{"key":"n","label":"a","type":"text","format":{"digits":-1}}]""", one), // 使わない列でも format の誤り
+            table(text, """[{"n":true}]"""), // 文字の列に真偽
+            table("""[{"key":"d","label":"a","type":"delta","goodWhen":"left"}]""", one), // goodWhen の誤り
+            table("""[{"key":"v","label":"a","type":"number","format":{"digits":21}}]""", one), // format の誤り
+            table("""[{"key":"v","label":"a","type":"number"}]""", """[{"v":"1"}]"""), // 数の列に文字
+            table("""[{"key":"s","label":"a","type":"sparkline"}]""", """[{"s":[1,"2"]}]"""), // 推移に文字
+            table("""[{"key":"s","label":"a","type":"sparkline"}]""", """[{"s":3}]"""), // 推移が並びでない
+            table(text, """["a"]"""), // 行が object でない
+            table(text, one, ""","defaultSort":{"key":"n","dir":"up"}"""), // 向きの誤り
+            """{"component":"data-table","columns":$text}""", // 行が無い
+        )
+        assertNotNull(readReplyVisual(table(text, one), dataTable = true))
+        for (code in bad) assertNull(readReplyVisual(code, dataTable = true), "表にした: $code")
+    }
+
+    @Test
+    fun data_table_の値の無いセルと_null_は空() {
+        val cols = """[{"key":"n","label":"名前","type":"text"},{"key":"v","label":"値","type":"number"}]"""
+        val v = assertNotNull(readReplyVisual(table(cols, """[{"n":null},{"v":1}]"""), dataTable = true))
+        assertEquals(listOf(listOf("", ""), listOf("", "1")), v.table.rows)
     }
 }
