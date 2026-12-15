@@ -31,6 +31,7 @@ import gasho.core.state.worktree.WorktreeSessions
 import gasho.core.state.worktree.endOutsideSessions
 import gasho.core.state.worktree.launchAgentFor
 import gasho.core.state.worktree.launchSession
+import gasho.core.state.worktree.pinSession
 import gasho.core.state.worktree.removeSession
 import gasho.core.state.worktree.resumeConversation
 import gasho.core.state.worktree.sessionHistory
@@ -140,6 +141,7 @@ internal fun Session(
             onLaunch = { agent -> shown?.let { launchInWorktree(store, it.machine, it.worktree.path, agent, state.server?.defaultAgent) } ?: CommandResult(ok = false) },
             onRemove = { s -> removeSession(store, navigator, machine, s.sessionId) },
             onAction = onAction,
+            onPin = { s, pinned -> pinSession(store, machine, s.sessionId, pinned) },
             history = historyActions(store, navigator, machine, shown?.worktree),
             onNotice = { graph.notice.value = it },
             onDismissOutside = graph.outsideDismissed::dismiss,

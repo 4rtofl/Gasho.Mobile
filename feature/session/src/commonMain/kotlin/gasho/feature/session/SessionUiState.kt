@@ -5,6 +5,7 @@
 package gasho.feature.session
 
 import gasho.core.client.PROMPT_TOOLS
+import gasho.core.client.SESSION_TAB_PIN
 import gasho.core.protocol.AgentKind
 import gasho.core.protocol.ContextWindow
 import gasho.core.protocol.Hibernation
@@ -65,6 +66,8 @@ sealed interface SessionUiState {
         val unread: Set<SessionKey>,
         /** セッションの名前の横に、エージェントの印を出すか（Codex を使える working server があるとき）。 */
         val marks: Boolean,
+        /** タブの固定（Beta 機能 session-tab-pin）が有効か。 */
+        val pins: Boolean,
         val header: SessionHeader,
         val transcript: TranscriptState?,
         val media: MediaSource,
@@ -189,6 +192,7 @@ fun sessionUiState(
         connected = state.connected,
         unread = unreadSessions(state.notifications),
         marks = marks,
+        pins = state.betaEnabled(SESSION_TAB_PIN),
         header = sessionHeader(m, s, marks, now, zone),
         transcript = transcript,
         media = MediaSource(machine, sessionId, online = m.connected, connected = state.connected, origin = state.hub?.toString().orEmpty()),

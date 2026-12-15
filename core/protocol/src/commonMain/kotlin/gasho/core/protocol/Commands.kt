@@ -65,6 +65,9 @@ sealed interface SessionCommand {
     data class SessionRename(val sessionId: String, val name: String) : SessionCommand
 
     @Serializable
+    data class SessionPin(val sessionId: String, val pinned: Boolean) : SessionCommand
+
+    @Serializable
     data class SessionFork(val sessionId: String, val name: String? = null, val account: String? = null) : SessionCommand
 
     @Serializable
@@ -145,6 +148,7 @@ sealed interface SessionCommand {
             tagged("session.interrupt", SessionInterrupt.serializer()),
             tagged("session.stopTask", SessionStopTask.serializer()),
             tagged("session.rename", SessionRename.serializer()),
+            tagged("session.pin", SessionPin.serializer()),
             tagged("session.fork", SessionFork.serializer()),
             tagged("session.remove", SessionRemove.serializer()),
             tagged("session.history", SessionHistory.serializer()),

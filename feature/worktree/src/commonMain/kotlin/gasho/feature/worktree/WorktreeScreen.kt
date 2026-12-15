@@ -57,6 +57,8 @@ class WorktreeActions(
     val onRemove: suspend (SessionInfo) -> String?,
     /** セッションのメニューで選んだもののダイアログを開く。 */
     val onAction: (SessionActionRequest) -> Unit,
+    /** セッションのタブを固定する（false なら解除する）。できなければ理由を返す。 */
+    val onPin: suspend (SessionInfo, pinned: Boolean) -> String? = { _, _ -> null },
     /** タブの左の過去の会話。 */
     val history: SessionHistoryActions,
     /** 画面の上のお知らせ。 */
@@ -129,6 +131,8 @@ private fun Shown(ui: WorktreeUiState.Shown, actions: WorktreeActions, view: (@C
             onAction = actions.onAction,
             onRemove = actions.onRemove,
             onNotice = actions.onNotice,
+            pins = ui.pins,
+            onPin = actions.onPin,
         )
         // プラグインの画面は、タブの下の本文の代わりに出す（`min-h-0 flex-1 overflow-y-auto`）。
         if (view != null) {
