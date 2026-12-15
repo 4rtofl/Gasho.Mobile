@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+
+# SPDX-FileCopyrightText: 2026 4rtofl
+#
+# SPDX-License-Identifier: MPL-2.0
+
 """Web と同じ lucide の絵を、Compose の ImageVector の Kotlin にする。
 
 Web の lucide-react と同じ版の lucide-static を npm から取り、その icon-nodes.json から、icons.txt に書いた絵だけを

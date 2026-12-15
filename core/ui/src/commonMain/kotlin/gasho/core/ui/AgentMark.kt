@@ -1,3 +1,11 @@
+// SPDX-FileCopyrightText: 2023 LobeHub
+// SPDX-FileCopyrightText: 2026 4rtofl
+// SPDX-FileCopyrightText: Simple Icons Collaborators
+//
+// SPDX-License-Identifier: CC0-1.0
+// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
+
 package gasho.core.ui
 
 import androidx.compose.foundation.Image

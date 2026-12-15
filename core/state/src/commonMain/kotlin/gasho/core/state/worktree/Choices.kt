@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 package gasho.core.state.worktree
 
 // Web の `apps/web/src/lib/flag.ts` の `useChoices` の、保存の形と読み方の写し（Gasho.Web 26464e6）。

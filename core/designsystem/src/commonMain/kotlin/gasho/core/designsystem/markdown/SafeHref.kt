@@ -1,3 +1,9 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+// SPDX-FileCopyrightText: 2026 Suraj Maurya
+//
+// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
+
 package gasho.core.designsystem.markdown
 
 // Web の `components/ui/ai-response.tsx` の `safeHref`（easyui.site の AIResponse）の写し。Web はブラウザーの URL の読み方

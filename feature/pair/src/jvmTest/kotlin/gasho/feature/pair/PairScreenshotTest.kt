@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 package gasho.feature.pair
 
 import androidx.compose.foundation.text.input.TextFieldState

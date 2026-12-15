@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 4rtofl
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
 # 設計
 
 Gasho.Mobile は、Gasho の Web の画面（4rtofl/Gasho.Web の `apps/web`）と同じ情報と操作を持つ、iOS・Android のアプリ。Kotlin Multiplatform と Compose Multiplatform で、画面も状態も共通のコードに書く。決めたことの理由は `docs/decisions.md`、画面の一覧と作る順番は `docs/screens.md`。

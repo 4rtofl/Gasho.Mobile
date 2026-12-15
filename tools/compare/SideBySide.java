@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.Font;

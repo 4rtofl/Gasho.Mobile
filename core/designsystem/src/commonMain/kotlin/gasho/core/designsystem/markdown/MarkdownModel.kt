@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 package gasho.core.designsystem.markdown
 
 // Web の `components/markdown.tsx` が描く形（react-markdown + remark-gfm + remark-breaks）。JetBrains markdown の木から作る

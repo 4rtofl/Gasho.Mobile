@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 4rtofl
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
 # Gasho.Mobile
 
 [Gasho](https://github.com/4rtofl/Gasho) の iOS・Android のアプリ。Web の画面（[4rtofl/Gasho.Web](https://github.com/4rtofl/Gasho.Web) の `apps/web`）と同じ情報と操作を、Kotlin Multiplatform と Compose Multiplatform で作る。

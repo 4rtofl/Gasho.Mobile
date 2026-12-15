@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 package gasho.core.client
 
 /** アカウントをまとめて扱う（4rtofl/Gasho.Epic#777）。アプリでは、Antigravity の印を公式の多色のものにする。 */

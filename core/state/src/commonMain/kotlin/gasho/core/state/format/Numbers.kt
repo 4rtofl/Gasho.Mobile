@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 package gasho.core.state.format
 
 // Web の数の書き方の写し（Gasho.Web 6eaa88c）。`apps/web/src/views/home.tsx` の `compact`（トークン数）・`share`（割合）と、

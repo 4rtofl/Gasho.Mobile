@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 4rtofl
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
 # Web の見本を撮るスクリプト
 
 Web の画面を iPhone の幅（393×852、WebKit、3 倍）で撮り、アプリの画面と見比べる見本にする。画面と主な状態ごとに 1 枚ずつ、75 枚ほど撮る。
