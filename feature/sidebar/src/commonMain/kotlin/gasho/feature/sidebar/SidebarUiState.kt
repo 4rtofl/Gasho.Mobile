@@ -123,7 +123,7 @@ data class WorktreeMenuUiState(
 /**
  * [state] と端末に置いた値 [saved] から、ドロワーに出す値を作る（Web の `App.tsx` の順）。
  * [route]: 今の画面（開いている項目を決める）。[held]: ドロワーを開いたときの worktree の並び（開いているあいだは並びを変えない。
- * 4rtofl/Gasho#109）。[lastOpened]: worktree ごとに最後に開いたセッション（`rememberOpened`）。
+ * 4rtofl/Gasho.Legacy#109）。[lastOpened]: worktree ごとに最後に開いたセッション（`rememberOpened`）。
  */
 fun sidebarUiState(
     state: AppState,

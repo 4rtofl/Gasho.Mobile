@@ -77,18 +77,18 @@ fun newerPublished(m: MachineInfo, latest: LatestVersions?): Boolean {
     return compareVersions(to, now) > 0
 }
 
-/** Rust の版（1.x から）のリリースを置くリポジトリ。TypeScript の版（0.x）は 4rtofl/Gasho のもの。 */
+/** Rust の版（1.x から）のリリースを置くリポジトリ。TypeScript の版（0.x）は旧モノレポ 4rtofl/Gasho.Legacy のもの。 */
 private fun rustRepository(program: String) = if (program == "hub") "4rtofl/Gasho.Hub" else "4rtofl/Gasho.Daemon"
 
 private fun isRust(version: String) = (jsParseInt(version.split('.')[0]) ?: 0.0) >= 1
 
 /**
  * gasho-daemon（`daemon`）か Gasho サーバー（`hub`）の 2 つの版のあいだの変更（GitHub）。リリースのタグは `<program>-v<版>` で、
- * TypeScript の版（0.x）は 4rtofl/Gasho に、Rust の版（1.x から）はそれぞれのリポジトリにある。TypeScript の版と Rust の版の
+ * TypeScript の版（0.x）は旧モノレポ 4rtofl/Gasho.Legacy に、Rust の版（1.x から）はそれぞれのリポジトリにある。TypeScript の版と Rust の版の
  * あいだは GitHub で比べられない（リポジトリが 2 つ）ので、新しい方のリリース。
  */
 fun releaseChangesUrl(program: String, from: String, to: String): String {
-    fun repository(v: String) = if (isRust(v)) rustRepository(program) else "4rtofl/Gasho"
+    fun repository(v: String) = if (isRust(v)) rustRepository(program) else "4rtofl/Gasho.Legacy"
     fun tag(v: String) = "$program-v$v"
     if (isRust(from) != isRust(to)) {
         val newer = if (compareVersions(from, to) > 0) from else to

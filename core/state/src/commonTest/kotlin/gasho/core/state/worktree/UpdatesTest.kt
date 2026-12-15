@@ -83,15 +83,15 @@ class UpdatesTest {
     }
 
     @Test
-    fun 変更は0_xなら_Gasho_の_1_x_からはそれぞれのリポジトリの_またぐなら新しい方のリリース() {
-        assertEquals("https://github.com/4rtofl/Gasho/compare/daemon-v0.40.0...daemon-v0.41.0", changesUrl("0.40.0", "0.41.0"))
+    fun 変更は0_xなら_Gasho_Legacy_の_1_x_からはそれぞれのリポジトリの_またぐなら新しい方のリリース() {
+        assertEquals("https://github.com/4rtofl/Gasho.Legacy/compare/daemon-v0.40.0...daemon-v0.41.0", changesUrl("0.40.0", "0.41.0"))
         assertEquals("https://github.com/4rtofl/Gasho.Daemon/compare/daemon-v1.0.2...daemon-v1.1.0", changesUrl("1.0.2", "1.1.0"))
         assertEquals("https://github.com/4rtofl/Gasho.Daemon/compare/daemon-v1.1.0...daemon-v1.0.2", changesUrl("1.1.0", "1.0.2"))
         assertEquals("https://github.com/4rtofl/Gasho.Daemon/releases/tag/daemon-v1.0.2", changesUrl("0.41.0", "1.0.2"))
         assertEquals("https://github.com/4rtofl/Gasho.Daemon/releases/tag/daemon-v1.0.2", changesUrl("1.0.2", "0.41.0"))
         assertEquals("https://github.com/4rtofl/Gasho.Hub/compare/hub-v1.0.0...hub-v1.1.0", hubChangesUrl("1.0.0", "1.1.0"))
         assertEquals("https://github.com/4rtofl/Gasho.Hub/releases/tag/hub-v1.0.0", hubChangesUrl("0.28.1", "1.0.0"))
-        assertEquals("https://github.com/4rtofl/Gasho/compare/hub-v0.28.0...hub-v0.28.1", hubChangesUrl("0.28.0", "0.28.1"))
+        assertEquals("https://github.com/4rtofl/Gasho.Legacy/compare/hub-v0.28.0...hub-v0.28.1", hubChangesUrl("0.28.0", "0.28.1"))
     }
 
     @Test
