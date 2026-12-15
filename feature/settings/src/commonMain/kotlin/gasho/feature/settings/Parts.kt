@@ -176,7 +176,7 @@ internal fun CopyButton(status: CopyStatus, idleText: String, successText: Strin
     ) { s ->
         val (icon, text, color) = when (s) {
             CopyStatus.Success -> Triple(Lucide.Check, successText, tw.emerald500)
-            CopyStatus.Error -> Triple(Lucide.CircleAlert, errorText, tw.red400)
+            CopyStatus.Error -> Triple(Lucide.CircleExclamationPoint, errorText, tw.red400)
             CopyStatus.Idle -> Triple(Lucide.Copy, idleText, colors.foreground)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s1_5), verticalAlignment = Alignment.CenterVertically) {

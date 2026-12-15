@@ -1,5 +1,5 @@
 # アプリで使う lucide の絵（Web と同じ名前）。足したら python3 -I tools/lucide/generate.py を流す。
-# Web の名前が lucide-react の別名のときは、元の名前を書く（Home → house、Trash2 → trash、AlertCircle → circle-exclamation-point、CheckCircle2 → circle-check、AlertTriangle → triangle-exclamation-point、History → rotate-ccw-clock、ShieldAlert → shield-exclamation-point、MessageCircleQuestion → message-circle-question-mark、WrapText → text-wrap、ArrowUpCircle → circle-arrow-up）。
+# Web の名前が lucide-react の別名のときは、元の名前を書く（Home → house、Trash2 → trash、AlertCircle → circle-exclamation-point、CheckCircle2 → circle-check、AlertTriangle → triangle-exclamation-point、History → rotate-ccw-clock、ShieldAlert → shield-exclamation-point、MessageCircleQuestion → message-circle-question-mark、WrapText → text-wrap、ArrowUpCircle → circle-arrow-up、Grab → hand-grab）。
 # `名前@太さ` は、Web が strokeWidth を変えて使う絵（Lucide.<名前>Stroke<太さ> になる）。
 arrow-down
 arrow-left
@@ -8,6 +8,7 @@ bell@2.5
 book-open
 bot
 calendar-days
+camera
 check
 chevron-down
 chevron-left
@@ -21,6 +22,7 @@ circle-stop
 clipboard-list
 cloud
 code
+command
 copy
 cpu
 download
@@ -49,11 +51,14 @@ git-pull-request
 grip-horizontal
 grip-vertical
 hand
+hand-grab
+hourglass
 house
 image
 image-off
 info
 key-round
+keyboard
 laptop
 layers
 list-filter
@@ -64,6 +69,10 @@ message-circle-question-mark
 monitor
 monitor-smartphone
 moon
+mouse
+mouse-pointer-2
+mouse-pointer-click
+palette
 panel-left
 panel-top-close
 panel-top-open
@@ -83,6 +92,7 @@ search
 send
 server
 settings
+settings-2
 share
 shield-check
 shield-exclamation-point
@@ -93,7 +103,9 @@ tag
 text-wrap
 trash
 triangle-exclamation-point
+type
 workflow
 wrench
 x
 zap
+zoom-in

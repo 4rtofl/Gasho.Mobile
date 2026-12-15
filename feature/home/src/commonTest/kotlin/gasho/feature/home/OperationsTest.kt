@@ -27,6 +27,13 @@ class OperationsTest {
 
     private fun lines(vararg operations: MachineHookEvent) = operationLines(operations.toList(), listOf(SampleWorld.macStudio(now)), now, tokyo)
 
+    private fun screenLines(vararg operations: MachineHookEvent) =
+        operationLines(operations.toList(), listOf(SampleWorld.macStudio(now)), now, tokyo, screen = true)
+
+    /** 画面の操作の記録（gasho-daemon の `screen.rs` の `record`）。[minutesAgo] 分前に、#42 が呼んだもの。 */
+    private fun screen(command: String, summary: String, minutesAgo: Long, sessionId: String = Ids.BUSY) =
+        op("screen.$command", summary, sessionId = sessionId, at = now - minutesAgo * minute)
+
     @Test
     fun プラグインの操作() {
         assertEquals("プラグインを有効にした：Notes", text("plugin.enable", "Notes [on]"))
@@ -178,5 +185,110 @@ class OperationsTest {
         val plugin = lines(op("plugin.enable", "Notes [on]", machine = "hub")).single()
         assertEquals("プラグイン", plugin.where, "working server の無いプラグインの操作")
         assertEquals("", lines(op("folder.create", "/Users/me/work/new-app", machine = "gone")).single().where)
+    }
+
+    @Test
+    fun 画面の操作は_Beta_機能_senju_が_Off_なら出さない() {
+        val ops = arrayOf(op("session.input", "画面を見て", sessionId = Ids.BUSY, at = now - 3 * minute), screen("screenshot", "モックの Senju: 撮る → 済み", 2))
+        assertEquals(listOf("画面を見て"), lines(*ops).map { it.text })
+        assertEquals(listOf("モックの Senju: 撮る → 済み", "画面を見て"), screenLines(*ops).map { it.text })
+    }
+
+    @Test
+    fun 画面の操作が_1_回だけなら_まとめずに要約をそのまま() {
+        val got = screenLines(screen("click", "モックの Senju: 押す (120, 340) → 済み", 2)).single()
+        assertEquals("Gasho:screen.click", got.event)
+        assertEquals("モックの Senju: 押す (120, 340) → 済み", got.text)
+        assertEquals("#42 ログイン画面のエラー表示", got.where)
+        assertEquals("2 分前", got.time)
+        assertEquals(Route.Session(MAC_STUDIO, Ids.BUSY), got.open)
+        assertEquals(emptyList<OperationLine>(), got.steps)
+        assertEquals("モックの Senju: 撮る → 断られた（止まっている） (by iPhone)", text("screen.screenshot", "モックの Senju: 撮る → 断られた（止まっている） (by iPhone)"), "summary は手を加えない")
+    }
+
+    @Test
+    fun 続けて呼んだ画面の操作は_1_行にまとめる() {
+        val got = screenLines(
+            screen("screenshot", "モックの Senju: 撮る → 済み", 5),
+            screen("click", "モックの Senju: 押す (120, 340) → 済み", 4),
+            screen("type_text", "モックの Senju: 打つ「こんにちは」 → 済み", 3),
+        ).single()
+        assertEquals(SCREEN_GROUP, got.event)
+        assertEquals("画面の操作 3 回・モックの Senju", got.text)
+        assertEquals("#42 ログイン画面のエラー表示", got.where)
+        assertEquals("3 分前", got.time, "時刻は、いちばん新しい 1 回のもの")
+        assertEquals(Route.Session(MAC_STUDIO, Ids.BUSY), got.open)
+        assertEquals("screen-$MAC_STUDIO-${Ids.BUSY}-${now - 5 * minute}", got.key, "新しい呼び出しが来ても変わらないように、いちばん古い 1 回で")
+        assertEquals(
+            listOf("モックの Senju: 打つ「こんにちは」 → 済み", "モックの Senju: 押す (120, 340) → 済み", "モックの Senju: 撮る → 済み"),
+            got.steps.map { it.text },
+            "中は新しい順",
+        )
+        assertEquals(listOf("Gasho:screen.type_text", "Gasho:screen.click", "Gasho:screen.screenshot"), got.steps.map { it.event })
+        assertEquals(listOf("3 分前", "4 分前", "5 分前"), got.steps.map { it.time })
+        assertEquals(List(3) { Route.Session(MAC_STUDIO, Ids.BUSY) }, got.steps.map { it.open }, "1 回ずつも押すとセッションを開く")
+        assertEquals(3, got.steps.map { it.key }.toSet().size)
+    }
+
+    @Test
+    fun ほかのセッションの記録や_画面の操作でない記録がはさまったら切る() {
+        val got = screenLines(
+            screen("screenshot", "DELL-PC: 撮る → 済み", 9),
+            screen("click", "DELL-PC: 押す (10, 20) → 済み", 8),
+            op("session.input", "続けて", sessionId = Ids.BUSY, at = now - 7 * minute),
+            screen("screenshot", "DELL-PC: 撮る → 済み", 6),
+            screen("screenshot", "Mac mini: 撮る → 済み", 5, sessionId = Ids.WAITING),
+            screen("zoom", "DELL-PC: 寄る → 済み", 4),
+            // 「最近の操作」に出ない記録では切らない。
+            MachineHookEvent(sessionId = Ids.BUSY, event = "Stop", at = now - 3 * minute + 1, machine = MAC_STUDIO),
+            op("unknown", "知らない操作", sessionId = Ids.BUSY, at = now - 3 * minute + 2),
+            screen("scroll", "DELL-PC: 回す ↓ 3 → 済み", 2),
+        )
+        assertEquals(
+            listOf("画面の操作 2 回・DELL-PC", "Mac mini: 撮る → 済み", "DELL-PC: 撮る → 済み", "続けて", "画面の操作 2 回・DELL-PC"),
+            got.map { it.text },
+        )
+        assertEquals(listOf(2, 0, 0, 0, 2), got.map { it.steps.size })
+        assertEquals("README を英語でも書く", got[1].where)
+    }
+
+    @Test
+    fun まとめた行の端末の名前() {
+        assertEquals(
+            "画面の操作 3 回・Mac mini ほか",
+            screenLines(
+                screen("screenshot", "DELL-PC: 撮る → 済み", 4),
+                screen("devices", "端末の一覧", 3),
+                screen("screenshot", "Mac mini: 撮る → 済み", 2),
+            ).single().text,
+            "いちばん新しい 1 回の名前と「ほか」",
+        )
+        assertEquals(
+            "画面の操作 3 回・DELL-PC",
+            screenLines(
+                screen("screenshot", "DELL-PC: 撮る → 済み", 4),
+                screen("click", "DELL-PC: 押す (1, 2) → 済み", 3),
+                screen("wait", "待つ 5 秒", 2),
+            ).single().text,
+            "名前の無い回（待つ）が新しくても、名前のある回から取る",
+        )
+        assertEquals(
+            "画面の操作 2 回",
+            screenLines(screen("devices", "端末の一覧", 3), screen("wait", "待つ 5 秒", 2)).single().text,
+            "名前のある回が無ければ、回数だけ",
+        )
+        assertEquals("モックの Senju", screenDevice(screen("type_text", "モックの Senju: 打つ「a: b」 → 済み", 1)), "最初の「: 」の前")
+        assertNull(screenDevice(screen("wait", "待つ 5 秒", 1)))
+    }
+
+    @Test
+    fun まとめた行も_6_行のうちの_1_行と数える() {
+        val inputs = (1..6).map { op("session.input", "指示 $it", sessionId = Ids.BUSY, at = now - (40 - it) * minute) }
+        val screens = (1..30).map { screen(if (it % 2 == 0) "click" else "screenshot", "DELL-PC: 操作 $it → 済み", 30L - it) }
+        val got = screenLines(*(inputs + screens).toTypedArray())
+        assertEquals(OPERATIONS_SHOWN, got.size)
+        assertEquals("画面の操作 30 回・DELL-PC", got.first().text)
+        assertEquals(30, got.first().steps.size, "数で切り捨てない")
+        assertEquals(listOf("指示 6", "指示 5", "指示 4", "指示 3", "指示 2"), got.drop(1).map { it.text })
     }
 }

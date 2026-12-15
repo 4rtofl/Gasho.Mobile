@@ -8,6 +8,7 @@ import gasho.core.protocol.MachineHookEvent
 import gasho.core.protocol.TokenHour
 import gasho.core.protocol.TokenUsage
 import gasho.core.state.AppState
+import gasho.core.testing.SampleSenju
 import gasho.core.testing.SampleWorld
 import gasho.core.testing.SampleWorld.Ids
 import gasho.core.testing.SampleWorld.MAC_STUDIO
@@ -59,3 +60,24 @@ internal fun withOperations(state: AppState, now: Long): AppState {
 
 /** トークンと操作のある見本（オフラインの working server を含む）。 */
 internal fun busyHome(now: Long): AppState = withOperations(withTokens(SampleWorld.appState(now, offline = true), now), now)
+
+/**
+ * [busyHome] に、エージェントの画面の操作（Beta 機能 senju、4rtofl/Gasho.Mobile#61）を足す。#42 が DELL-PC で続けて呼んだ 7 回
+ * （「画面の操作 7 回・DELL-PC」の 1 行にまとまる）と、#3 が止まっている ubuntu-x11 を撮ろうとして断られた 1 回。
+ */
+internal fun screenHome(now: Long): AppState {
+    val home = busyHome(now)
+    fun op(minutesAgo: Long, command: String, summary: String, sessionId: String = Ids.BUSY) =
+        MachineHookEvent(sessionId = sessionId, event = "Gasho:screen.$command", at = now - minutesAgo * MINUTE, summary = summary, machine = MAC_STUDIO)
+    val screen = listOf(
+        op(20, "screenshot", "DELL-PC: 撮る → 済み"),
+        op(19, "click", "DELL-PC: 押す (412, 236) → 済み"),
+        op(18, "type_text", "DELL-PC: 打つ「ログインできません」 → 済み"),
+        op(17, "key", "DELL-PC: キー Enter → 済み"),
+        op(16, "wait", "待つ 2 秒"),
+        op(15, "zoom", "DELL-PC: 寄る (380, 200, 320, 120) → 済み"),
+        op(14, "scroll", "DELL-PC: 回す ↓ 3 → 済み"),
+        op(9, "screenshot", "ubuntu-x11: 撮る → 断られた（止まっている）", Ids.WAITING),
+    )
+    return SampleSenju.world(home.copy(operations = (home.operations + screen).sortedBy { it.at }), now, ask = null)
+}
