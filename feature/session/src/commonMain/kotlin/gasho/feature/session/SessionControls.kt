@@ -76,8 +76,9 @@ import gasho.core.ui.rememberNow
 import kotlinx.coroutines.launch
 
 // Web の `components/session-controls.tsx` の写し（Gasho.Web de26cba）。Gasho から始めたセッションの入力欄の、モデルの横の操作:
-// effort の段階（同じメニューで Ultracode も）と、バックグラウンドで実行中の一覧を出し隠しするボタン。メニューで選んだものは、
-// 次の発言を送るときに（このセッションだけ）切り替える。
+// effort の段階、そのすぐ右のツール（Ultracode と Fast。Beta 機能 prompt-tools が Off のときは、Ultracode は effort のメニューの
+// 中）と、バックグラウンドで実行中の一覧を出し隠しするボタン。メニューで選んだものは、次の発言を送るときに（このセッションだけ）
+// 切り替える。
 
 /** 入力欄の道具のボタンの文字（`text-[13px] font-medium`）。 */
 @Composable
@@ -121,20 +122,23 @@ private fun PendingDot(modifier: Modifier) {
     Box(modifier.size(6.dp).clip(CircleShape).background(GashoTheme.tailwind.amber400))
 }
 
-/** メニューの Ultracode: セッションが使っているかと、次の発言に選んだもの。 */
-class UltracodeChoice(val value: Boolean, val current: Boolean, val onChange: (Boolean) -> Unit)
+/** メニューのスイッチ（Ultracode・Fast）: 次の発言に選んだもの（[value]）と、セッションが使っているか（[current]）。 */
+class ToggleChoice(val value: Boolean, val current: Boolean, val onChange: (Boolean) -> Unit) {
+    /** 選んだものがセッションの今と違う（送るときに切り替える）。 */
+    val pending: Boolean get() = value != current
+}
 
 /**
  * effort の段階（5 つから 1 つ）を選ぶメニュー（`EffortPicker`）。[ultracode] があれば、同じメニューで Ultracode を入れ切りし
  * （メニューは開いたまま）、入れているあいだはボタンにも出す。
  */
 @Composable
-internal fun EffortPicker(value: EffortLevel?, current: EffortLevel?, onChange: (EffortLevel) -> Unit, ultracode: UltracodeChoice?, enabled: Boolean) {
+internal fun EffortPicker(value: EffortLevel?, current: EffortLevel?, onChange: (EffortLevel) -> Unit, ultracode: ToggleChoice?, enabled: Boolean) {
     val tw = GashoTheme.tailwind
     val selected = EFFORTS.firstOrNull { it.id == value }
     val effortPending = value != null && value != current
     val ultraOn = ultracode?.value == true
-    val ultraPending = ultracode != null && ultracode.value != ultracode.current
+    val ultraPending = ultracode?.pending == true
     val pending = effortPending || ultraPending
     var open by remember { mutableStateOf(false) }
     var bounds by remember { mutableStateOf(Rect.Zero) }
@@ -143,7 +147,7 @@ internal fun EffortPicker(value: EffortLevel?, current: EffortLevel?, onChange: 
         ToolButton(open, enabled, label, { open = !open }, Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }) { ink ->
             Icon(Lucide.Gauge, contentDescription = null, size = 16.dp, tint = ink)
             Text(selected?.name ?: "Effort", style = toolText(), color = ink, maxLines = 1)
-            if (ultraOn) Icon(Lucide.Workflow, contentDescription = null, size = 14.dp, tint = tw.violet300)
+            if (ultraOn) Icon(Lucide.Workflow, contentDescription = null, size = 14.dp, tint = ultracodeInk())
             // スマホは道具の行に余裕が無いので、Web と同じく下向きの印を出さない（`hidden sm:block`）。
             if (atLeastSm()) Icon(Lucide.ChevronDown, contentDescription = null, size = 14.dp, tint = ink)
         }
@@ -186,23 +190,98 @@ internal fun EffortPicker(value: EffortLevel?, current: EffortLevel?, onChange: 
             if (ultracode != null) {
                 Box(Modifier.padding(horizontal = 4.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(tw.white.copy(alpha = 0.08f)))
                 // 開いたまま: そのあとに effort を選べる。
-                MenuRow(role = Role.Switch, checked = ultracode.value, onClick = { ultracode.onChange(!ultracode.value) }) {
-                    Icon(Lucide.Workflow, contentDescription = null, size = 16.dp, tint = if (ultracode.value) tw.violet300 else tw.neutral500)
-                    Column(Modifier.weight(1f)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Ultracode", style = GashoTheme.type.sm.medium, color = tw.neutral100)
-                            if (ultracode.current) NowBadge(true)
-                        }
-                        Text(
-                            if (ultraPending) "送るときに切り替えます" else "どの作業も複数のエージェントで進める（このセッションだけ）",
-                            style = menuNote(),
-                            color = tw.neutral500,
-                        )
-                    }
-                    SwitchLook(ultracode.value)
-                }
+                UltracodeRow(ultracode)
             }
         }
+    }
+}
+
+/** Ultracode の色（アイコンは `text-violet-300`、スイッチは `bg-violet-500`）と Fast の色（`text-cyan-300`、`bg-cyan-500`）。 */
+@Composable
+private fun ultracodeInk() = GashoTheme.tailwind.violet300
+
+@Composable
+private fun fastInk() = GashoTheme.tailwind.cyan300
+
+/**
+ * ツールのボタンの読み上げの名前（「ツール：Ultracode・Fast オン（送るときに切り替えます）」）。オンのものが無ければ「ツール」。
+ */
+internal fun toolsLabel(ultracode: ToggleChoice?, fast: ToggleChoice?): String {
+    val on = listOfNotNull("Ultracode".takeIf { ultracode?.value == true }, "Fast".takeIf { fast?.value == true })
+    val pending = ultracode?.pending == true || fast?.pending == true
+    return "ツール${if (on.isEmpty()) "" else "：${on.joinToString("・")} オン"}${if (pending) "（送るときに切り替えます）" else ""}"
+}
+
+/**
+ * Effort の右のツールのボタンとメニュー（`ToolsPicker`、Beta 機能 prompt-tools）。メニューの見出しは「ツール」で、[ultracode] と
+ * [fast] のうち選べるもののスイッチを並べる（押してもメニューは閉じない）。オンのものは、ボタンにも小さなアイコンで出す。
+ */
+@Composable
+internal fun ToolsPicker(ultracode: ToggleChoice?, fast: ToggleChoice?, enabled: Boolean) {
+    val tw = GashoTheme.tailwind
+    val pending = ultracode?.pending == true || fast?.pending == true
+    var open by remember { mutableStateOf(false) }
+    var bounds by remember { mutableStateOf(Rect.Zero) }
+    Box {
+        ToolButton(open, enabled, toolsLabel(ultracode, fast), { open = !open }, Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }) { ink ->
+            Icon(Lucide.SlidersHorizontal, contentDescription = null, size = 16.dp, tint = ink)
+            if (ultracode?.value == true) Icon(Lucide.Workflow, contentDescription = null, size = 14.dp, tint = ultracodeInk())
+            if (fast?.value == true) Icon(Lucide.Zap, contentDescription = null, size = 14.dp, tint = fastInk())
+            if (atLeastSm()) Icon(Lucide.ChevronDown, contentDescription = null, size = 14.dp, tint = ink)
+        }
+        if (pending) PendingDot(Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 6.dp))
+    }
+    if (open) {
+        Popover(
+            anchor = bounds,
+            onDismiss = { open = false },
+            side = PopoverSide.Top,
+            align = PopoverAlign.Start,
+            width = 256.dp,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
+            label = "ツール",
+            closeOnPressStart = true,
+            look = PopoverLook.Panel,
+            gap = 8.dp,
+        ) {
+            Text("ツール", Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 6.dp), style = GashoTheme.type.xs, color = tw.neutral500)
+            if (ultracode != null) UltracodeRow(ultracode)
+            if (fast != null) {
+                ToggleRow(fast, Lucide.Zap, fastInk(), GashoTheme.tailwind.cyan500, "Fast", "出力を速くする（このセッションだけ。使用量のクレジットを使う）")
+            }
+        }
+    }
+}
+
+/** メニューの Ultracode のスイッチ。 */
+@Composable
+private fun UltracodeRow(choice: ToggleChoice) =
+    ToggleRow(choice, Lucide.Workflow, ultracodeInk(), GashoTheme.tailwind.violet500, "Ultracode", "どの作業も複数のエージェントで進める（このセッションだけ）")
+
+/**
+ * メニューのスイッチの行。オンなら [icon] を [ink] で、スイッチを [track] で描き、セッションが使っていれば「いまオン」、選んだものが今と違えば説明の代わりに
+ * 「送るときに切り替えます」。押してもメニューは閉じない。
+ */
+@Composable
+private fun ToggleRow(
+    choice: ToggleChoice,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    ink: Color,
+    track: Color,
+    name: String,
+    description: String,
+) {
+    val tw = GashoTheme.tailwind
+    MenuRow(role = Role.Switch, checked = choice.value, onClick = { choice.onChange(!choice.value) }) {
+        Icon(icon, contentDescription = null, size = 16.dp, tint = if (choice.value) ink else tw.neutral500)
+        Column(Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, style = GashoTheme.type.sm.medium, color = tw.neutral100)
+                if (choice.current) NowBadge(true)
+            }
+            Text(if (choice.pending) "送るときに切り替えます" else description, style = menuNote(), color = tw.neutral500)
+        }
+        SwitchLook(choice.value, track)
     }
 }
 
@@ -241,9 +320,9 @@ internal fun NowBadge(on: Boolean, text: String = if (on) "いまオン" else "�
     }
 }
 
-/** メニューの中に描くスイッチ（`h-5 w-9 rounded-full p-0.5`、入れていれば `bg-violet-500`、つまみは `size-4 bg-white shadow-sm`）。 */
+/** メニューの中に描くスイッチ（`h-5 w-9 rounded-full p-0.5`、入れていれば [track]、つまみは `size-4 bg-white shadow-sm`）。 */
 @Composable
-private fun SwitchLook(on: Boolean) {
+private fun SwitchLook(on: Boolean, track: Color) {
     val tw = GashoTheme.tailwind
     val x by animateDpAsState(if (on) 16.dp else 0.dp)
     Box(
@@ -251,7 +330,7 @@ private fun SwitchLook(on: Boolean) {
             .width(36.dp)
             .height(20.dp)
             .clip(CircleShape)
-            .background(if (on) tw.violet500 else tw.white.copy(alpha = 0.12f))
+            .background(if (on) track else tw.white.copy(alpha = 0.12f))
             .padding(2.dp),
     ) {
         Box(Modifier.offset(x = x).size(16.dp).shadow(1.dp, CircleShape).background(tw.white, CircleShape))

@@ -45,6 +45,8 @@ sealed interface SessionCommand {
         val model: SessionModel? = null,
         val effort: EffortLevel? = null,
         val ultracode: Boolean? = null,
+        /** `features` に `fast` がある gasho-daemon にだけ送る（古いものは知らない項目を拒む）。 */
+        val fast: Boolean? = null,
         val files: List<InputFile>? = null,
         val via: String? = null,
     ) : SessionCommand

@@ -7,7 +7,9 @@ import gasho.core.protocol.MachineHookEvent
 import gasho.core.protocol.NotificationKind
 import gasho.core.protocol.SessionStatus
 import gasho.core.protocol.TokenUsage
+import gasho.core.client.PROMPT_TOOLS
 import gasho.core.state.AppState
+import gasho.core.state.betaEnabled
 import gasho.core.state.MAX_OPERATIONS
 import gasho.core.state.format.MemoryLevel
 import gasho.core.state.format.branchLabel
@@ -84,11 +86,11 @@ data class SessionCard(
     val cost: String?,
 )
 
-/** カードの下の小さな札（モデル・effort・Ultracode・送信待ちの数）。 */
+/** カードの下の小さな札（モデル・effort・Ultracode・Fast・送信待ちの数）。 */
 data class SessionChip(val text: String, val kind: ChipKind = ChipKind.Plain)
 
-/** 札の色: ふつう（灰）、Ultracode（紫）、送信待ち（橙）。 */
-enum class ChipKind { Plain, Ultracode, Pending }
+/** 札の色: ふつう（灰）、Ultracode（紫）、Fast（水色）、送信待ち（橙）。 */
+enum class ChipKind { Plain, Ultracode, Fast, Pending }
 
 /** 通知の絵（Web の `NotificationItem` の `type`）: 終わった（チェック）、確認が要る（!）、そのほか（i）。 */
 enum class NotificationType { Success, Warning, Info }
@@ -145,7 +147,7 @@ fun homeUiState(state: AppState, now: Long, zone: TimeZone): HomeUiState {
         waiting = tile(SessionStatus.Waiting),
         idle = tile(SessionStatus.Idle),
         sent = sentTile(state.operations, state.sent, now, zone),
-        sessions = rows.map { sessionCard(it, now, zone) },
+        sessions = rows.map { sessionCard(it, now, zone, tools = state.betaEnabled(PROMPT_TOOLS)) },
         tokens = tokenTile(rows, now, zone),
         heatmap = tokenHeatmap(state, now),
         operations = operationLines(state.operations, state.machines, now, zone),
@@ -209,7 +211,8 @@ internal fun sentTile(operations: List<MachineHookEvent>, sentAt: List<Long>?, n
     return SentTile(total = trend.sum(), trend = trend, labels = labels, previous = previous)
 }
 
-private fun sessionCard(row: SessionRow, now: Long, zone: TimeZone): SessionCard {
+/** [tools]: Beta 機能 prompt-tools が有効か（Fast の札は、そのときだけ出す）。 */
+private fun sessionCard(row: SessionRow, now: Long, zone: TimeZone, tools: Boolean): SessionCard {
     val (machine, s) = row
     val waiting = machine.connected && s.status == SessionStatus.Waiting
     val tokens = s.tokens?.let(::sumUsage)?.takeIf { it > 0 }
@@ -218,6 +221,7 @@ private fun sessionCard(row: SessionRow, now: Long, zone: TimeZone): SessionCard
         // 知らない段は出さない（Web の `EFFORTS.find(...)?.name`）。
         s.effort?.takeIf { it in EffortLevel.known }?.let { add(SessionChip(effortName(it))) }
         if (s.ultracode == true) add(SessionChip("Ultracode", ChipKind.Ultracode))
+        if (tools && s.fast == true) add(SessionChip("Fast", ChipKind.Fast))
         s.pendingInputs?.takeIf { it > 0 }?.let { add(SessionChip("送信待ち $it", ChipKind.Pending)) }
     }
     return SessionCard(

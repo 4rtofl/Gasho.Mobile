@@ -1,5 +1,6 @@
 package gasho.feature.session
 
+import gasho.core.client.PROMPT_TOOLS
 import gasho.core.protocol.AgentKind
 import gasho.core.protocol.ContextWindow
 import gasho.core.protocol.Hibernation
@@ -13,6 +14,7 @@ import gasho.core.protocol.SessionStatus
 import gasho.core.state.AppState
 import gasho.core.state.SessionKey
 import gasho.core.state.TranscriptState
+import gasho.core.state.betaEnabled
 import gasho.core.state.composer.PendingMessage
 import gasho.core.state.composer.pendingShown
 import gasho.core.state.format.MemoryLevel
@@ -189,7 +191,7 @@ fun sessionUiState(
         footer = sessionFooter(state, m, s, now, zone),
         dismissedOutside = dismissed.dismissedOf(worktree.id),
         canLaunch = m.connected && m.canLaunch == true,
-        composer = composerUi(m, s, transcript, inputs, now, zone),
+        composer = composerUi(m, s, transcript, inputs, now, zone, tools = state.betaEnabled(PROMPT_TOOLS)),
         pending = sent.filter { pendingShown(it, transcript?.entries.orEmpty(), transcript?.start ?: 0, s.pendingInputs ?: 0, now) },
     )
 }

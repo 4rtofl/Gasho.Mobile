@@ -90,8 +90,8 @@ internal fun Session(
     LaunchedEffect(key, session?.status) { if (session != null) composer.pending.sessionWorking(key, session.status == SessionStatus.Busy) }
     // セッションが選んだもので動くようになったら、選んだものを外してセッションに付いていく。
     val c = shown?.composer
-    LaunchedEffect(key, c?.current, c?.effortCurrent, c?.ultracodeCurrent, draft.picks) {
-        if (c != null) composer.followSession(key, c.current, c.effortCurrent, c.ultracodeCurrent)
+    LaunchedEffect(key, c?.current, c?.effortCurrent, c?.ultracodeCurrent, c?.fastCurrent, draft.picks) {
+        if (c != null) composer.followSession(key, c.current, c.effortCurrent, c.ultracodeCurrent, c.fastCurrent)
     }
     // 結果が来なかった発言のうち、送ったとおりに会話に出たものは、セッションに打ち込まれていた。
     val transcript = shown?.transcript

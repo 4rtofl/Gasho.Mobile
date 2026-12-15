@@ -65,6 +65,7 @@ import gasho.core.state.composer.SkillsState
 import gasho.core.state.composer.Switches
 import gasho.core.state.composer.addAttachments
 import gasho.core.state.composer.currentModel
+import gasho.core.state.composer.fastModel
 import gasho.core.state.composer.inputFeatures
 import gasho.core.state.composer.modelOptions
 import gasho.core.state.worktree.canDo
@@ -127,6 +128,18 @@ data class ComposerUi(
     val ultracodeShown: Boolean,
     val ultracode: Boolean,
     val ultracodeCurrent: Boolean,
+    /**
+     * Beta 機能 prompt-tools が有効か。有効なら、Ultracode と Fast を Effort の右のツールのボタンで選ぶ。Off のときは、Ultracode は
+     * Effort のメニューの中にあり、Fast は出さない。
+     */
+    val tools: Boolean = false,
+    /**
+     * Fast を選べるか（[tools] で、working server が `fast` を受け、選んでいるモデルが Fast を使える）。選べるなら、選んでいるもの
+     * （[fast]）とセッションのもの（[fastCurrent]）。
+     */
+    val fastShown: Boolean = false,
+    val fast: Boolean = false,
+    val fastCurrent: Boolean = false,
     val files: Boolean,
     val shell: Boolean,
     val commands: List<SkillInfo>?,
@@ -154,8 +167,16 @@ internal fun hibernationUi(m: MachineInfo, s: SessionInfo): HibernationUi? {
     return HibernationUi(note, failed = s.hibernation == Hibernation.Hibernated && s.resumeError != null, state = "${s.hibernation}\n${s.resumeError}")
 }
 
-/** [s] の入力欄のまわりに出すもの。 */
-fun composerUi(m: MachineInfo, s: SessionInfo, transcript: TranscriptState?, inputs: ComposerInputs, now: Long, zone: TimeZone): ComposerUi {
+/** [s] の入力欄のまわりに出すもの。[tools]: Beta 機能 prompt-tools が有効か（[ComposerUi.tools]）。 */
+fun composerUi(
+    m: MachineInfo,
+    s: SessionInfo,
+    transcript: TranscriptState?,
+    inputs: ComposerInputs,
+    now: Long,
+    zone: TimeZone,
+    tools: Boolean = false,
+): ComposerUi {
     val key = SessionKey(m.id, s.sessionId)
     val draft = inputs.draft ?: ComposerDraft(id = 0)
     val picks = draft.picks
@@ -165,7 +186,11 @@ fun composerUi(m: MachineInfo, s: SessionInfo, transcript: TranscriptState?, inp
     val reported = currentModel(m, s.model)
     val current = if (!canPickFable && reported == SessionModel.Fable.value) KEEP_MODEL else reported
     val ultracode = s.ultracode == true
+    val fast = s.fast == true
     val features = inputFeatures(m, s)
+    val model = picked?.value ?: current ?: SessionModel.Default.value
+    // Fast を受けない gasho-daemon は、`fast` の付いた入力を拒むので、選べないときは送らない。
+    val fastShown = tools && InputFeature.Fast in features && fastModel(m, model, s.model)
     val offersSkills = canDo(m, s, AgentOperation.Skills)
     val canList = m.canListSkills == true
     val skills = inputs.skills
@@ -195,13 +220,14 @@ fun composerUi(m: MachineInfo, s: SessionInfo, transcript: TranscriptState?, inp
         background = if (canDo(m, s, AgentOperation.Background)) s.background.orEmpty() else null,
         backgroundOpen = inputs.backgroundOpen,
         models = if (InputFeature.Model in features) modelOptions(m, current, s.model, canPickFable, picked, now, zone) else emptyList(),
-        model = picked?.value ?: current ?: SessionModel.Default.value,
+        model = model,
         current = current,
         switches = Switches(
             // 選んだもので、セッションと違うものだけ（モデルが分からないあいだは、選んだものすべて）。
             model = picked?.takeIf { it.value != current },
             effort = picks.effort?.takeIf { it != s.effort },
             ultracode = picks.ultracode?.takeIf { it != ultracode },
+            fast = picks.fast?.takeIf { fastShown && it != fast },
         ),
         effortShown = InputFeature.Effort in features,
         effort = picks.effort ?: s.effort,
@@ -209,6 +235,10 @@ fun composerUi(m: MachineInfo, s: SessionInfo, transcript: TranscriptState?, inp
         ultracodeShown = InputFeature.Ultracode in features,
         ultracode = picks.ultracode ?: ultracode,
         ultracodeCurrent = ultracode,
+        tools = tools,
+        fastShown = fastShown,
+        fast = picks.fast ?: fast,
+        fastCurrent = fast,
         files = InputFeature.Files in features,
         shell = canDo(m, s, AgentOperation.Shell),
         commands = if (offersSkills && canList) skills?.list.orEmpty() else if (offersSkills) emptyList() else null,
@@ -357,18 +387,28 @@ internal fun ComposerView(ui: ComposerUi, actions: ComposerActions) {
             history = ui.draft.history,
             flash = flash,
         ) {
+            val ultracode = if (ui.ultracodeShown) {
+                ToggleChoice(ui.ultracode, ui.ultracodeCurrent) { on -> actions.onDraft(key) { d -> d.copy(picks = d.picks.copy(ultracode = on)) } }
+            } else {
+                null
+            }
             if (ui.effortShown) {
                 EffortPicker(
                     value = ui.effort,
                     current = ui.effortCurrent,
                     onChange = { level -> actions.onDraft(key) { d -> d.copy(picks = d.picks.copy(effort = level)) } },
-                    ultracode = if (ui.ultracodeShown) {
-                        UltracodeChoice(ui.ultracode, ui.ultracodeCurrent) { on -> actions.onDraft(key) { d -> d.copy(picks = d.picks.copy(ultracode = on)) } }
-                    } else {
-                        null
-                    },
+                    // prompt-tools が有効なら、Ultracode はツールのボタンに移る。
+                    ultracode = ultracode.takeUnless { ui.tools },
                     enabled = !offline,
                 )
+            }
+            if (ui.tools) {
+                val fast = if (ui.fastShown) {
+                    ToggleChoice(ui.fast, ui.fastCurrent) { on -> actions.onDraft(key) { d -> d.copy(picks = d.picks.copy(fast = on)) } }
+                } else {
+                    null
+                }
+                if (ultracode != null || fast != null) ToolsPicker(ultracode, fast, enabled = !offline)
             }
             if (ui.background != null) BackgroundToggle(ui.background.size, ui.backgroundOpen, actions.onToggleBackground)
         }

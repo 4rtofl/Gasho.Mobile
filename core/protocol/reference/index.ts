@@ -140,6 +140,11 @@ export interface SessionInfo {
   /** Sessions started from Gasho: the effort level and ultracode as Claude Code shows them above the prompt. */
   effort?: EffortLevel;
   ultracode?: boolean;
+  /**
+   * Sessions started from Gasho: whether Claude Code's fast mode (/fast) is on, for this session only (gasho-daemon
+   * starts Claude Code with fastModePerSessionOptIn, so it starts off).
+   */
+  fast?: boolean;
   /** Sessions started from Gasho: the tokens used so far, by the session's replies and its subagents'. */
   tokens?: TokenUsage;
   /** …and per hour over the last 48 hours, oldest first: [start of the hour (ms), use]. Hours without use are left out. */
@@ -621,10 +626,10 @@ export type AgentKind = "claude" | "codex" | "antigravity";
 export type AgentStatus = "available" | "loginRequired" | "unknown";
 
 /**
- * What a session of an agent can do besides talking: switch the model, the effort level and ultracode, carry files, be
+ * What a session of an agent can do besides talking: switch the model, the effort level, ultracode and fast mode, carry files, be
  * forked, list its work in the background, offer skills after "/", and run shell commands after "!".
  */
-export type AgentOperation = "model" | "effort" | "ultracode" | "files" | "fork" | "background" | "skills" | "shell";
+export type AgentOperation = "model" | "effort" | "ultracode" | "fast" | "files" | "fork" | "background" | "skills" | "shell";
 
 /** An agent installed on a working server. */
 export interface AgentInfo {
@@ -719,7 +724,8 @@ export interface MachineInfo {
   claudeSubscriptionType?: string;
   /**
    * What gasho-daemon can switch or carry with an input to a session started from Gasho. Absent for a gasho-daemon
-   * older than 0.6.0, which can switch the model and carry files, but not the effort level or ultracode.
+   * older than 0.6.0, which can switch the model and carry files, but not the effort level or ultracode. One without
+   * "fast" refuses an input with `fast`: it is sent only to one that lists it.
    */
   features?: InputFeature[];
   /** Whether gasho-daemon lists a folder's past conversations and opens one again (session.history, session.resume). */
@@ -1629,7 +1635,7 @@ export type SessionModel = "default" | "opus" | "fable" | "sonnet" | "haiku";
 export type EffortLevel = "low" | "medium" | "high" | "xhigh" | "max";
 
 /** What can be switched with an input, for this session only. */
-export type SwitchField = "model" | "effort" | "ultracode";
+export type SwitchField = "model" | "effort" | "ultracode" | "fast";
 
 /** What gasho-daemon can do with an input besides typing it: switch these, and carry files. */
 export type InputFeature = SwitchField | "files";
@@ -1690,7 +1696,8 @@ export type SessionCommand =
   /** Takes a registered repository (its folder, as MachineInfo.repos names it) off the list. */
   | { type: "repo.unregister"; path: string }
   /**
-   * `model`, `effort`, `ultracode`: switch the session (for this session only) before the text is sent.
+   * `model`, `effort`, `ultracode`, `fast`: switch the session (for this session only) before the text is sent; `fast`
+   * turns Claude Code's fast mode on or off (/fast), only where MachineInfo.features has "fast".
    * `files`: saved on the working server and mentioned at the end of the text (`@path`), so Claude reads them.
    */
   | {
@@ -1700,6 +1707,7 @@ export type SessionCommand =
       model?: SessionModel;
       effort?: EffortLevel;
       ultracode?: boolean;
+      fast?: boolean;
       files?: InputFile[];
       /** Sent by a plugin (its id), for the operations log. */
       via?: string;

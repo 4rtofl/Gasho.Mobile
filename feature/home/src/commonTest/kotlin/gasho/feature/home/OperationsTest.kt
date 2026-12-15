@@ -110,6 +110,7 @@ class OperationsTest {
     @Test
     fun 指示は_札を外した文_文が無ければ送ったファイルの数() {
         assertEquals("テストを足して", text("session.input", "テストを足して [model: opus] [effort: high] [ultracode: on]"))
+        assertEquals("急いで直して", text("session.input", "急いで直して [fast: on]"))
         assertEquals("この画面を見て", text("session.input", "この画面を見て [file: a.png] [via: Notes]"))
         assertEquals("ファイルを 2 件送った", text("session.input", "[file: a.png] [file: b.txt]"))
         assertEquals("指示を送った", text("session.input", "[model: opus]"))

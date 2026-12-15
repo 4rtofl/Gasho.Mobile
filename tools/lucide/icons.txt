@@ -83,6 +83,7 @@ settings
 share
 shield-check
 shield-exclamation-point
+sliders-horizontal
 square
 square-terminal
 tag

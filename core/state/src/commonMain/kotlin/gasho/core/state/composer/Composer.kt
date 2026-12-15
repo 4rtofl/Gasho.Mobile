@@ -58,7 +58,12 @@ data class SendOutcome(val error: String? = null, val warning: String? = null) {
 }
 
 /** 送るときに切り替えるもの（選んだもので、セッションが使っているものと違うものだけ）。 */
-data class Switches(val model: SessionModel? = null, val effort: EffortLevel? = null, val ultracode: Boolean? = null)
+data class Switches(
+    val model: SessionModel? = null,
+    val effort: EffortLevel? = null,
+    val ultracode: Boolean? = null,
+    val fast: Boolean? = null,
+)
 
 /**
  * 入力欄のまわりの状態（下書き・ここから送った発言・スキル）と、送る処理。アプリに 1 つ持つ。送る処理はアプリの scope で動かすので、
@@ -113,6 +118,7 @@ class Composer(private val store: AppStore) {
                 model = switches.model,
                 effort = switches.effort,
                 ultracode = switches.ultracode,
+                fast = switches.fast,
                 files = encoded.ifEmpty { null },
             ),
             INPUT_WAIT,
@@ -138,7 +144,10 @@ class Composer(private val store: AppStore) {
                     picks = when (field) {
                         SwitchField.Model -> if (p.model == switches.model) p.copy(model = null) else p
                         SwitchField.Effort -> if (p.effort == switches.effort) p.copy(effort = null) else p
-                        else -> if (p.ultracode == switches.ultracode) p.copy(ultracode = null) else p
+                        SwitchField.Ultracode -> if (p.ultracode == switches.ultracode) p.copy(ultracode = null) else p
+                        SwitchField.Fast -> if (p.fast == switches.fast) p.copy(fast = null) else p
+                        // 知らないもの（新しい gasho-daemon が足したもの）は、選んだものに無い。
+                        else -> p
                     },
                 )
             }
@@ -176,12 +185,13 @@ class Composer(private val store: AppStore) {
      * セッションが選んだもので動くようになったら、選んだものを外してセッションに付いていく（Web の `Composer` の useEffect）。
      * [current] はセッションのモデル（[currentModel]）。
      */
-    fun followSession(key: SessionKey, current: String?, effort: EffortLevel?, ultracode: Boolean) {
+    fun followSession(key: SessionKey, current: String?, effort: EffortLevel?, ultracode: Boolean, fast: Boolean) {
         val p = drafts.drafts.value[key]?.picks ?: return
         val next = p.copy(
             model = p.model.takeUnless { it != null && it.value == current },
             effort = p.effort.takeUnless { it != null && it == effort },
             ultracode = p.ultracode.takeUnless { it != null && it == ultracode },
+            fast = p.fast.takeUnless { it != null && it == fast },
         )
         if (next != p) drafts.update(key) { it.copy(picks = next) }
     }

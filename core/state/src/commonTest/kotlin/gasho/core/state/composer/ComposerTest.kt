@@ -136,6 +136,75 @@ class ComposerTest {
     }
 
     @Test
+    fun Fast_を選んで送ると_fast_を付け_unapplied_の_Fast_は_Fast_の選択だけを外す() = runTest {
+        val c = composer()
+        c.drafts.update(key) { it.copy(picks = Picks(ultracode = true, fast = true)) }
+        val sent = c.send(key, "急いで", emptyList(), Switches(ultracode = true, fast = true), entries = 0)
+        runCurrent()
+        val input = hub.commands().last().command as SessionCommand.SessionInput
+        assertEquals(true, input.fast)
+        assertEquals(true, input.ultracode)
+        hub.answer(CommandResult(ok = true, unapplied = listOf(SwitchField.Fast), warning = "Fast を切り替えられませんでした。"))
+        runCurrent()
+
+        assertEquals("Fast を切り替えられませんでした。", sent.await().warning)
+        assertEquals(Picks(ultracode = true), c.drafts.of(key).picks)
+    }
+
+    @Test
+    fun unapplied_の_Ultracode_は_Ultracode_の選択だけを外し_知らないものは何も外さない() = runTest {
+        val c = composer()
+        c.drafts.update(key) { it.copy(picks = Picks(ultracode = true, fast = false)) }
+        val sent = c.send(key, "はい", emptyList(), Switches(ultracode = true, fast = false), entries = 0)
+        runCurrent()
+        hub.answer(CommandResult(ok = true, unapplied = listOf(SwitchField.Ultracode, SwitchField("later"))))
+        runCurrent()
+
+        assertTrue(sent.await().ok)
+        assertEquals(Picks(fast = false), c.drafts.of(key).picks)
+    }
+
+    @Test
+    fun Fast_を選ばなければ_fast_は送らない() = runTest {
+        val c = composer()
+        c.send(key, "はい", emptyList(), Switches(), entries = 0)
+        runCurrent()
+        assertNull((hub.commands().last().command as SessionCommand.SessionInput).fast)
+        val json = gasho.core.protocol.GashoJson.encodeToString(
+            SessionCommand.serializer(),
+            SessionCommand.SessionInput(sessionId = "s1", text = "はい", fast = true),
+        )
+        assertTrue(json.contains("\"fast\":true"), json)
+    }
+
+    @Test
+    fun セッションが選んだ_Fast_で動くようになったら_選んだものを外す() = runTest {
+        val c = composer()
+        c.drafts.update(key) { it.copy(picks = Picks(ultracode = true, fast = true)) }
+        c.followSession(key, current = null, effort = null, ultracode = false, fast = true)
+        assertEquals(Picks(ultracode = true), c.drafts.of(key).picks)
+    }
+
+    @Test
+    fun Fast_は名前に_Sonnet_か_Haiku_が入るモデルでは使えず_既定は指すモデルで見る() {
+        val mac = machine("mac").copy(
+            models = listOf(ModelOption(SessionModel.Default, "Sonnet 5.5"), ModelOption(SessionModel.Opus, "Opus 5.5")),
+        )
+        assertTrue(fastModel(mac, "opus", "Opus 5.5"))
+        assertTrue(fastModel(mac, "fable", null))
+        assertEquals(false, fastModel(mac, "sonnet", "Opus 5.5"))
+        assertEquals(false, fastModel(mac, "haiku", null))
+        // 既定: セッション自身の名前、無ければ working server が読んだ名前。
+        assertTrue(fastModel(mac, "default", "Opus 5.5 (default)"))
+        assertEquals(false, fastModel(mac, "default", "Opus 5.5"))
+        assertEquals(false, fastModel(mac, "default", null))
+        assertTrue(fastModel(machine("old"), "default", null))
+        // 選択肢に無いモデル。
+        assertEquals(false, fastModel(mac, KEEP_MODEL, "Claude Sonnet 4.6"))
+        assertTrue(fastModel(mac, KEEP_MODEL, "Opus 4.6"))
+    }
+
+    @Test
     fun 結果が来なかった発言は_送ったあとに記録された同じ形の発言だけを取る() {
         val zone = TimeZone.UTC
         val at = Instant.parse("2026-12-04T03:00:00Z").toEpochMilliseconds()

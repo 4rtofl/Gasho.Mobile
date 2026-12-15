@@ -210,13 +210,14 @@ value class AgentOperation(val value: String) {
         val Model = AgentOperation("model")
         val Effort = AgentOperation("effort")
         val Ultracode = AgentOperation("ultracode")
+        val Fast = AgentOperation("fast")
         val Files = AgentOperation("files")
         val Fork = AgentOperation("fork")
         val Background = AgentOperation("background")
         val Skills = AgentOperation("skills")
         val Shell = AgentOperation("shell")
 
-        val known: List<AgentOperation> = listOf(Model, Effort, Ultracode, Files, Fork, Background, Skills, Shell)
+        val known: List<AgentOperation> = listOf(Model, Effort, Ultracode, Fast, Files, Fork, Background, Skills, Shell)
     }
 }
 
@@ -405,8 +406,9 @@ value class SwitchField(val value: String) {
         val Model = SwitchField("model")
         val Effort = SwitchField("effort")
         val Ultracode = SwitchField("ultracode")
+        val Fast = SwitchField("fast")
 
-        val known: List<SwitchField> = listOf(Model, Effort, Ultracode)
+        val known: List<SwitchField> = listOf(Model, Effort, Ultracode, Fast)
     }
 }
 
@@ -420,9 +422,10 @@ value class InputFeature(val value: String) {
         val Model = InputFeature("model")
         val Effort = InputFeature("effort")
         val Ultracode = InputFeature("ultracode")
+        val Fast = InputFeature("fast")
         val Files = InputFeature("files")
 
-        val known: List<InputFeature> = listOf(Model, Effort, Ultracode, Files)
+        val known: List<InputFeature> = listOf(Model, Effort, Ultracode, Fast, Files)
     }
 }
 

@@ -170,6 +170,7 @@ private fun ChipRow(card: SessionCard) {
             val (background, color) = when (chip.kind) {
                 ChipKind.Plain -> tw.white.copy(alpha = 0.06f) to muted
                 ChipKind.Ultracode -> tw.violet500.copy(alpha = 0.15f) to tw.violet200
+                ChipKind.Fast -> tw.cyan500.copy(alpha = 0.15f) to tw.cyan200
                 ChipKind.Pending -> tw.amber500.copy(alpha = 0.1f) to tw.amber300
             }
             Text(
