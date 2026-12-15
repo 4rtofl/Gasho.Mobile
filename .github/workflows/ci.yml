@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 4rtofl
+#
+# SPDX-License-Identifier: MPL-2.0
+
 name: CI
 
 on:
@@ -45,6 +49,10 @@ jobs:
             echo "::error::feature の下では Color を作らず、GashoTheme.colors を使ってください。"
             exit 1
           fi
+      - name: 全てのファイルに著作権とライセンスの表示があるかを見る
+        # REUSE（https://reuse.software/）。コメントを書けないファイルは REUSE.toml に書く。ルールセットを変えずに済むように、
+        # 必須のチェックのこの job で見る。
+        run: pipx run reuse==6.3.0 lint
       - name: テストと画面のテスト（正しい画像と比べる）
         if: ${{ !inputs.record-screenshots }}
         run: ./gradlew jvmTest -Proborazzi.test.verify=true -Pgasho.android=false --continue

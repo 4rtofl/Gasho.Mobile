@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 // Reference screenshots for Gasho.Mobile: the screen at an iPhone's width in WebKit.
 import { defineConfig, devices } from "@playwright/test";
 

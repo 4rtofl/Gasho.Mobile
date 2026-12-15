@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 // GitHub Actions の Ubuntu の runner には、Maven Central が 429（要求が多すぎる）を返すことがある。CI では、Google が置いている
 // Maven Central の写しを先に見て、無いものだけを Maven Central から取る（docs/decisions.md）。
 pluginManagement {

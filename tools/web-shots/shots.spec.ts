@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 // Reference screenshots of every screen and its main states at an iPhone's width (393×852), for Gasho.Mobile.
 // Each test sets up the sample world (world.ts) on a Gasho server of its own and saves PNGs to SHOTS_DIR.
 import fs from "node:fs";

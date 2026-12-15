@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 // CI では Google が置いている Maven Central の写しを先に見る（../settings.gradle.kts と同じ）。
 dependencyResolutionManagement {
     repositories {

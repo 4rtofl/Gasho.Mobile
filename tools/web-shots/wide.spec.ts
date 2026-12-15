@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 // Reference screenshots at an iPad's width, upright (ipad) and on its side (ipad-land), for Gasho.Mobile: the screens
 // whose form changes at 768px and wider. Each is saved as <name>-<project>.png in SHOTS_DIR.
 import fs from "node:fs";

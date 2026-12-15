@@ -1,0 +1,62 @@
+version = 1
+
+# Files that cannot hold a comment, and files kept as they are read or made (the screenshot tests' images, the lists
+# tools/ reads, the Gradle wrapper's settings).
+[[annotations]]
+path = [
+  "**/*.json",
+  "**/screenshots/*.png",
+  "core/client/src/iosTest/keychain-test.entitlements",
+  "gradle/wrapper/gradle-wrapper.properties",
+  "tools/compare/*.txt",
+  "tools/lucide/icons.txt",
+]
+SPDX-FileCopyrightText = "2026 4rtofl"
+SPDX-License-Identifier = "MPL-2.0"
+
+# What others made, with its own authors and license.
+[[annotations]]
+path = [
+  "core/designsystem/src/commonMain/composeResources/font/gen_interface_jp_*.ttf",
+  "core/designsystem/src/commonMain/composeResources/files/licenses/gen_interface_jp_ofl.txt",
+]
+precedence = "override"
+SPDX-FileCopyrightText = [
+  "2026 The Gen Interface JP Project Authors (https://github.com/yamatoiizuka/gen-interface-jp)",
+  "2016 The Inter Project Authors (https://github.com/rsms/inter)",
+  "2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'",
+]
+SPDX-License-Identifier = "OFL-1.1"
+
+# tools/lucide/generate.py makes Lucide.kt from lucide's icons; the ones lucide took from Feather are under MIT.
+[[annotations]]
+path = [
+  "core/designsystem/src/commonMain/kotlin/gasho/core/designsystem/icon/Lucide.kt",
+  "core/designsystem/src/commonMain/composeResources/files/licenses/lucide_isc.txt",
+]
+precedence = "override"
+SPDX-FileCopyrightText = [
+  "2026 Lucide Icons and Contributors",
+  "2013-present Cole Bemis",
+]
+SPDX-License-Identifier = "ISC AND MIT"
+
+[[annotations]]
+path = "core/designsystem/src/commonMain/composeResources/files/licenses/lobehub_icons_mit.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2023 LobeHub"
+SPDX-License-Identifier = "MIT"
+
+# Made by tools/clap/clap.py from Gasho.Web's clap.mp3: "HandClap1.wav" by Landau00 on Freesound.
+[[annotations]]
+path = "feature/gassho/src/commonMain/composeResources/files/clap.wav"
+precedence = "override"
+SPDX-FileCopyrightText = "Landau00 (https://freesound.org/people/Landau00/sounds/463687/)"
+SPDX-License-Identifier = "CC0-1.0"
+
+# gradlew and gradlew.bat say their own license.
+[[annotations]]
+path = "gradle/wrapper/gradle-wrapper.jar"
+precedence = "override"
+SPDX-FileCopyrightText = "2015 the original authors (Gradle, https://gradle.org)"
+SPDX-License-Identifier = "Apache-2.0"

@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 4rtofl
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
 # 決めたこと
 
 Gasho.Mobile を作るときに決めたことと、その理由。4rtofl/Gasho.Mobile#1 の「決めること」は、Org の合意の前の仮の決定として書く（2026-12-04）。合意で変わったら、ここを直す。

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 package gasho.core.protocol.reference
 
 // protocol の index.ts の、型の宣言だけを読む。index.ts で使っている書き方（interface・type・union・intersection・

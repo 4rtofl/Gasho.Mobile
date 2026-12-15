@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 4rtofl
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
 # 画面
 
 Web の画面（4rtofl/Gasho.Web の `apps/web/src`）と同じものをアプリに作るための、作る順番と、1 回に作る範囲。文言の全文と細かい寸法は Web のコードを正とし、回ごとに Web のファイルを書く。設計は `docs/architecture.md`、理由は `docs/decisions.md`。

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 // Reference screenshots for Gasho.Mobile at an iPad's width (820×1180 and 1180×820, 2×) in WebKit: the screen's
 // form at 768px and wider (Tailwind's md:), with the sidebar always in sight.
 import { defineConfig, devices } from "@playwright/test";

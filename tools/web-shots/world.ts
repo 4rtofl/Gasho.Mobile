@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 // The sample world the reference screenshots of Gasho.Mobile show: two working servers, sessions in every state,
 // conversations with every kind of block, notifications, memory, token use and plan usage.
 import type { DaemonToHub, GitGraph, SessionInfo, TranscriptBlock, TranscriptEntry } from "@gasho/protocol";

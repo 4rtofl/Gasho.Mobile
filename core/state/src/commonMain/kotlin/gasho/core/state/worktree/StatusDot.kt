@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 package gasho.core.state.worktree
 
 // Web の `apps/web/src/components/status-badge.tsx` の `StatusDot` の、状態から見え方を決める所の写し（Gasho.Web 26464e6）。
