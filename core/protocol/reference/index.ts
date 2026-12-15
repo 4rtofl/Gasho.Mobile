@@ -667,6 +667,13 @@ export interface AgentAccount {
   plan?: string;
   /** The working server's default: the sessions started from now on use it. Sessions already running keep theirs. */
   default: boolean;
+  /**
+   * An API connection's (4rtofl/Gasho.Epic#715): what it is called (1 to 64 characters) and the model it runs (1 to 200),
+   * neither with control characters, as it was added on the working server (`gasho-daemon account add-api`, or
+   * account.api.add). Only such an account of Claude Code has it, from a gasho-daemon that knows them: its status is
+   * "available", it has no email nor plan, and it is never the default. Its URL and API key stay on the working server.
+   */
+  api?: { name: string; model: string };
 }
 
 /**
@@ -679,7 +686,7 @@ export interface AccountLogin {
   url: string;
   /** Codex: the code to type on the page of `url`. */
   userCode?: string;
-  /** Claude Code: the code its page shows is to be sent with account.login.code. */
+  /** Claude Code and Antigravity: the code its page shows is to be sent with account.login.code. */
   needsCode: boolean;
   /** When it started (ms since the epoch, the working server's clock); it is given up after 10 minutes. */
   startedAt: number;
@@ -696,8 +703,11 @@ export interface AgentAccounts {
   login?: AccountLogin;
 }
 
-/** The accounts saved on a working server, by agent (one that is not installed is not listed). */
-export type MachineAccounts = { claude?: AgentAccounts; codex?: AgentAccounts };
+/**
+ * The accounts saved on a working server, by agent (one that is not installed is not listed). Antigravity's "home" is
+ * the login of ~/.gemini; it is told by a gasho-daemon that manages them (canManageAntigravityAccounts).
+ */
+export type MachineAccounts = { claude?: AgentAccounts; codex?: AgentAccounts; antigravity?: AgentAccounts };
 
 /** A working server: a machine that runs Claude Code and gasho-daemon. */
 export interface MachineInfo {
@@ -765,6 +775,16 @@ export interface MachineInfo {
    * a usage.get with agent or account for it.
    */
   canReadAccountUsage?: boolean;
+  /**
+   * Whether gasho-daemon also manages Antigravity's accounts (account.login.start, account.login.code,
+   * account.login.cancel, account.logout and account.default.set with agent "antigravity") and tells them
+   * (accounts.antigravity): while the Beta feature unified-accounts is enabled for it. Absent from an older one.
+   */
+  canManageAntigravityAccounts?: boolean;
+  /** …and starts a session of Antigravity with one of them (session.launch, session.fork and session.resume's `account`). */
+  canPickAntigravityAccount?: boolean;
+  /** Whether gasho-daemon adds an API connection from Gasho (account.api.add). Absent from an older one. */
+  canAddApiAccount?: boolean;
   /** Whether Gasho can update this gasho-daemon, and how an update goes (absent from one older than updates from Gasho). */
   update?: DaemonUpdateInfo;
   /**
@@ -1368,6 +1388,12 @@ export type DaemonToHub =
       canPickCodexAccount?: boolean;
       /** Answers usage.get with agent and account (the Beta feature account-usage is enabled). */
       canReadAccountUsage?: boolean;
+      /** Answers account.* with agent "antigravity", and sends accounts.antigravity. */
+      canManageAntigravityAccounts?: boolean;
+      /** Takes session.launch, session.fork and session.resume's `account` for Antigravity. */
+      canPickAntigravityAccount?: boolean;
+      /** Answers account.api.add. */
+      canAddApiAccount?: boolean;
       /** Whether Gasho can update it, and the update under way (sent again at each step). */
       update?: DaemonUpdateInfo;
     }
@@ -1836,7 +1862,15 @@ export type SessionCommand =
    * Those that would stop are the sessions of `MachineInfo.sessions` with the agent "codex" and the status "busy" or
    * "waiting", for a screen to ask first. Answered within 60 seconds.
    */
-  | { type: "account.default.set"; agent: AgentKind; account: string };
+  | { type: "account.default.set"; agent: AgentKind; account: string }
+  /**
+   * Adds an API connection of Claude Code (canAddApiAccount), as `gasho-daemon account add-api` does: `name` (1 to 64
+   * characters) and `model` (1 to 200), neither with control characters; `url` https, or http to this machine, a
+   * private address or Tailscale, without a user name nor password; `contextTokens` the model's context window.
+   * Answered with the id of the account added (`account`). `key` is the API key: the Gasho server keeps it nowhere and
+   * never writes it to a log, an error or another browser; gasho-daemon keeps it as it keeps the other connections' keys.
+   */
+  | { type: "account.api.add"; name: string; url: string; model: string; contextTokens?: number; key: string };
 
 /** What keeps a worktree from being removed without `force` (worktree.remove). */
 export interface WorktreeChanges {
@@ -1889,6 +1923,8 @@ export interface CommandResult {
   stoppedTurns?: number;
   /** account.logout without `force`: not logged out, because these sessions run with the account (their ids). */
   inUse?: string[];
+  /** account.api.add: the id of the API connection added (AgentAccount.id). */
+  account?: string;
 }
 
 /** A skill or custom command that a session's Claude Code takes after "/". */

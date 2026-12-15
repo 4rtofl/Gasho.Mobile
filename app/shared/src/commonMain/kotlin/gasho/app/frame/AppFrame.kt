@@ -47,7 +47,9 @@ import gasho.core.designsystem.component.Text
 import gasho.core.designsystem.isDesktop
 import gasho.core.designsystem.markdown.LocalChatScale
 import gasho.core.designsystem.windowSize
+import gasho.core.client.UNIFIED_ACCOUNTS
 import gasho.core.state.AppState
+import gasho.core.state.betaEnabled
 import gasho.core.state.files.isDirty
 import gasho.core.state.prefs.CHAT_TEXT_DEFAULT
 import gasho.core.state.route.Route
@@ -66,6 +68,7 @@ import gasho.core.state.worktree.renameSession
 import gasho.core.state.worktree.sessionLabel
 import gasho.core.state.worktree.shownStatus
 import gasho.core.state.worktree.unregisterRepo
+import gasho.core.ui.LocalOfficialAntigravityMark
 import gasho.core.ui.LocalTimeZone
 import gasho.core.ui.RemoveSessionDialog
 import gasho.core.ui.SessionHeaderToggle
@@ -231,7 +234,10 @@ internal fun AppFrame(graph: AppGraph, state: AppState, leaveApp: (() -> Unit)? 
         )
     }
     val holdState = rememberUpdatedState { if (held == null) held = shownOrder(state, saved, null) }
-    CompositionLocalProvider(LocalPanelBar provides panelBar) {
+    CompositionLocalProvider(
+        LocalPanelBar provides panelBar,
+        LocalOfficialAntigravityMark provides state.betaEnabled(UNIFIED_ACCOUNTS),
+    ) {
         Row(Modifier.fillMaxSize()) {
             // サイドバーを押したら一覧を止め、外を押したら放す（iPad の Safari では、触った所にマウスが来て、外を触るまで残る）。
             if (desktop) SidebarAside(sidebarCollapsed, onPress = { holdState.value() }, content = sidebar)

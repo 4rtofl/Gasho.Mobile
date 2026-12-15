@@ -11,7 +11,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
-/** working server のアカウント（4rtofl/Gasho.Epic#161、4rtofl/Gasho.Mobile#22、4rtofl/Gasho.Epic#498）を載せたメッセージを読めるか。 */
+/**
+ * working server のアカウント（4rtofl/Gasho.Epic#161、4rtofl/Gasho.Mobile#22、4rtofl/Gasho.Epic#498、4rtofl/Gasho.Epic#777）を
+ * 載せたメッセージを読めるか。
+ */
 class AccountsTest {
     private fun read(json: String): HubToClient = GashoJson.decodeFromString(HubToClient.serializer(), json)
 
@@ -66,6 +69,45 @@ class AccountsTest {
         assertNull(m.accounts(AgentKind.Claude))
         assertNull(m.canPickAccount)
         assertNull(m.canPickCodexAccount)
+        assertNull(m.canManageAntigravityAccounts)
+        assertNull(m.canPickAntigravityAccount)
+        assertNull(m.canAddApiAccount)
+        assertNull(m.accounts(AgentKind.Antigravity))
+    }
+
+    @Test
+    fun Antigravity_のアカウントと_API_接続を載せた_MachineInfo_を読む() {
+        val accounts = """{
+            "claude":{"accounts":[
+                {"id":"home","status":"available","plan":"max","default":true},
+                {"id":"a7c2","status":"available","default":false,"api":{"name":"社内の LLM","model":"qwen3-coder"}}
+            ]},
+            "antigravity":{"accounts":[{"id":"home","status":"available","email":"you@gmail.com","default":true}],
+            "login":{"loginId":"l3","url":"https://accounts.google.com/o/oauth2/auth?x=1","needsCode":true,"startedAt":1700000000002}}
+        }"""
+        val message = read(
+            """{"type":"machine","machine":${machine(
+                ""","accounts":$accounts,"canManageAccounts":true,"canManageAntigravityAccounts":true,
+                    "canPickAntigravityAccount":false,"canAddApiAccount":true""",
+            )}}""",
+        )
+
+        val m = assertIs<HubToClient.Machine>(message).machine
+        assertEquals(true, m.canManageAntigravityAccounts)
+        assertEquals(false, m.canPickAntigravityAccount)
+        assertEquals(true, m.canAddApiAccount)
+
+        val antigravity = m.accounts(AgentKind.Antigravity)!!
+        assertEquals(
+            listOf(AgentAccount(id = "home", status = AgentStatus.Available, email = "you@gmail.com", default = true)),
+            antigravity.accounts,
+        )
+        assertEquals(true, antigravity.login?.needsCode)
+        assertNull(antigravity.login?.userCode)
+
+        val claude = m.accounts(AgentKind.Claude)!!.accounts
+        assertNull(claude.first().api)
+        assertEquals(AgentAccount.Api(name = "社内の LLM", model = "qwen3-coder"), claude.last().api)
     }
 
     @Test
@@ -85,7 +127,7 @@ class AccountsTest {
     @Test
     fun 知らないエージェントは読み飛ばし_知らない状態と項目のアカウントを落とさずに読む() {
         val future = """{
-            "antigravity":{"accounts":[{"id":"home","status":"available","default":true}]},
+            "cursor":{"accounts":[{"id":"home","status":"available","default":true}]},
             "claude":{"accounts":[{"id":"home","status":"expired","default":true,"org":"acme"}],"pending":2}
         }"""
 
@@ -95,7 +137,7 @@ class AccountsTest {
 
         val m = snapshot.machines.single()
         assertEquals(listOf("mac"), snapshot.machines.map { it.name })
-        assertNull(m.accounts?.get(AgentKind("antigravity")))
+        assertNull(m.accounts?.get(AgentKind("cursor")))
         val home = m.accounts(AgentKind.Claude)!!.accounts.single()
         assertEquals(AgentStatus("expired"), home.status)
         assertNull(m.accounts(AgentKind.Claude)!!.login)
@@ -128,6 +170,27 @@ class AccountsTest {
     }
 
     @Test
+    fun API_接続を足した答えの_account_を読む() {
+        val message = read("""{"type":"command.result","requestId":"r4","machine":"m1","result":{"ok":true,"account":"a7c2"}}""")
+
+        assertEquals("a7c2", assertIs<HubToClient.CommandResult>(message).result.account)
+    }
+
+    @Test
+    fun API_接続を足す操作は_contextTokens_を省けて_キーを_toString_に出さない() {
+        val withTokens = SessionCommand.AccountApiAdd(
+            name = "社内の LLM", url = "https://llm.example.com/v1", model = "qwen3-coder", contextTokens = 131072, key = "sk-secret",
+        )
+        val withoutTokens = withTokens.copy(contextTokens = null)
+
+        val json = GashoJson.encodeToString(
+            ClientToHub.serializer(), ClientToHub.Command(requestId = "r1", machine = "m1", command = withoutTokens),
+        )
+        assertEquals(false, "contextTokens" in GashoJson.parseToJsonElement(json).jsonObject.keys, json)
+        assertEquals(false, "sk-secret" in withTokens.toString(), withTokens.toString())
+    }
+
+    @Test
     fun アカウントの操作を_type_で書き_同じ形に読み戻す() {
         val commands = mapOf(
             "account.login.start" to SessionCommand.AccountLoginStart(AgentKind.Codex),
@@ -135,6 +198,9 @@ class AccountsTest {
             "account.login.cancel" to SessionCommand.AccountLoginCancel(loginId = "l1"),
             "account.logout" to SessionCommand.AccountLogout(AgentKind.Claude, account = "k3f9", force = true),
             "account.default.set" to SessionCommand.AccountDefaultSet(AgentKind.Claude, account = "home"),
+            "account.api.add" to SessionCommand.AccountApiAdd(
+                name = "社内の LLM", url = "http://100.64.0.5:8000/v1", model = "qwen3-coder", contextTokens = 131072, key = "sk-1",
+            ),
             "session.launch" to SessionCommand.SessionLaunch(cwd = "/repo", agent = AgentKind.Claude, account = "k3f9"),
             "session.fork" to SessionCommand.SessionFork(sessionId = "s1", account = "k3f9"),
             "session.resume" to SessionCommand.SessionResume(sessionId = "s1", account = "home"),

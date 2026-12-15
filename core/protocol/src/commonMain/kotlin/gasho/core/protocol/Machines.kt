@@ -18,8 +18,9 @@ data class AgentInfo(
 )
 
 /**
- * working server に保存したエージェントのアカウント（`AgentAccount`）。`id` は、エージェントの元のフォルダー（~/.claude・~/.codex）の
- * ものが "home"、ほかは乱数。`plan` は Claude の subscriptionType、Codex の planType。`default` は新しいセッションが使うもの。
+ * working server に保存したエージェントのアカウント（`AgentAccount`）。`id` は、エージェントの元のフォルダー（~/.claude・~/.codex・
+ * ~/.gemini）のものが "home"、ほかは乱数。`plan` は Claude の subscriptionType、Codex の planType。`default` は新しいセッションが
+ * 使うもの。`api` は、Claude Code の API 接続（4rtofl/Gasho.Epic#715）だけが持つ、名前とモデル。
  */
 @Serializable
 data class AgentAccount(
@@ -28,9 +29,17 @@ data class AgentAccount(
     val email: String? = null,
     val plan: String? = null,
     val default: Boolean,
-)
+    val api: Api? = null,
+) {
+    /** API 接続の、見せてよいところ。URL と API キーは working server から出ない。 */
+    @Serializable
+    data class Api(val name: String, val model: String)
+}
 
-/** 進行中の新しいアカウントのログイン（`AccountLogin`）。`userCode` は Codex の device code、`needsCode` は Claude がコードを待つこと。 */
+/**
+ * 進行中の新しいアカウントのログイン（`AccountLogin`）。`userCode` は Codex の device code、`needsCode` は Claude と Antigravity が
+ * コードを待つこと。
+ */
 @Serializable
 data class AccountLogin(
     val loginId: String,
@@ -48,15 +57,20 @@ data class AgentAccounts(
     val login: AccountLogin? = null,
 )
 
-/** working server に保存したアカウントを、エージェントごとに（`MachineAccounts`）。Claude と Codex だけ。 */
+/**
+ * working server に保存したアカウントを、エージェントごとに（`MachineAccounts`）。Antigravity のものは、それを扱う gasho-daemon
+ * （`canManageAntigravityAccounts`）だけが送る（4rtofl/Gasho.Epic#777）。
+ */
 @Serializable
 data class MachineAccounts(
     val claude: AgentAccounts? = null,
     val codex: AgentAccounts? = null,
+    val antigravity: AgentAccounts? = null,
 ) {
     operator fun get(kind: AgentKind): AgentAccounts? = when (kind) {
         AgentKind.Claude -> claude
         AgentKind.Codex -> codex
+        AgentKind.Antigravity -> antigravity
         else -> null
     }
 }
@@ -96,6 +110,12 @@ data class MachineInfo(
     val accounts: MachineAccounts? = null,
     val canPickAccount: Boolean? = null,
     val canPickCodexAccount: Boolean? = null,
+    /** Antigravity の `account.*` に答え、`accounts.antigravity` を送るか（4rtofl/Gasho.Epic#777）。古い gasho-daemon には無い。 */
+    val canManageAntigravityAccounts: Boolean? = null,
+    /** `session.launch`・`session.fork`・`session.resume` の `account` を Antigravity でも受けるか。 */
+    val canPickAntigravityAccount: Boolean? = null,
+    /** `account.api.add` に答えるか。 */
+    val canAddApiAccount: Boolean? = null,
     val update: DaemonUpdateInfo? = null,
     val repos: List<RegisteredRepo>? = null,
     val worktreeNames: Map<String, String>? = null,

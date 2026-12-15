@@ -297,13 +297,13 @@ Web は、窓の幅が 768px 以上（`lib/media.ts` の `DESKTOP`、Tailwind �
 Web（4rtofl/Gasho.Web#62）と同時に作ったので、Web の見本は無い。gasho-daemon の形（4rtofl/Gasho.Daemon#130・#147）と、Web の作業で決めた形に合わせた。
 
 - エージェントは Claude Code・Codex・Antigravity の一覧（`core/state` の `LAUNCH_AGENTS`）で扱い、Codex とそれ以外の 2 択の分岐をやめた。Claude Code のほかのエージェントは、gasho-daemon が起動できると言う（`canLaunch`）ときだけ選べる。
-- 呼び名と、会話や質問のカードでの呼び方は「Antigravity」。印は、公式のロゴを使わない仮の印（角の丸い四角を #9B7BF7 で塗り、白の太い「A」。Web と同じ）。
+- 呼び名と、会話や質問のカードでの呼び方は「Antigravity」。印は、公式のロゴを使わない仮の印（角の丸い四角を #9B7BF7 で塗り、白の太い「A」。Web と同じ）。Beta 機能 unified-accounts が有効なら、Web と同じ公式の多色の印（@lobehub/icons-static-svg 1.107.0 の `antigravity-color.svg`、MIT）にする（4rtofl/Gasho.Epic#777、4rtofl/Gasho.Mobile#50）。ぼかしとマスクで色を混ぜる絵なので、ImageVector では描けず、Chrome で 192px の PNG にしたもの（`core/ui` の `composeResources/drawable/antigravity_color.png`）を出す。
 - ログインの案内は `agy acp --login`。未ログインなら、「＋」のメニューと起動の欄で Antigravity を押せなくし、「<working server> で agy acp --login を実行すると使えます。」を出す。端末の画面にも状態とコマンドを出す。
 - agy が入っていなければ、gasho-daemon は Antigravity を知らせないので、「＋」のメニューと起動の欄には出さない。Antigravity を知る gasho-daemon（1.23.2 以降）なのに知らせないときだけ、端末の画面に「agy が見つかりません」と直し方を出す。古い gasho-daemon では、入っていないのか知らないのか分からないので、何も出さない。
 - Antigravity が持たない操作（フォーク・シェル・バックグラウンド）は、エージェントの `operations` に従って出さない。権限の確認は、gasho-daemon が「今後も許可」を付けないので、「許可」と「拒否」だけになる。
 - 名前の変更は Gasho の側だけで、削除は Gasho の一覧から外すだけ（会話は agy に残り、過去の会話から開き直せる）なので、ダイアログの文をそう変えた。
 - モデルと思考レベルは、Codex と同じく、エージェントごとのモデルの一覧（`AgentInfo.models`・`agentModel`・`agentEffort`・`agentDefaults`）の仕組みがアプリに入るまで選べるようにしない。入力欄では、Claude Code のほかのセッションに Claude Code のモデルの一覧を出さない。Effort は、エージェントが `effort` を持てば Claude Code の値で選んで送り、gasho-daemon がそのエージェントの近い思考レベルに寄せる。設定の既定のモデルと Effort は、Antigravity のセッションには使わない。
-- 画面のテスト: `antigravity_question`・`antigravity_permission`・`antigravity_menu`・`antigravity_rename`・`antigravity_remove`・`antigravity_launch_menu`・`devices_antigravity`。
+- 画面のテスト: `antigravity_question`・`antigravity_permission`・`antigravity_menu`・`antigravity_rename`・`antigravity_remove`・`antigravity_launch_menu`・`antigravity_mark_color`・`devices_antigravity`。
 
 ## どの画面にも共通すること
 

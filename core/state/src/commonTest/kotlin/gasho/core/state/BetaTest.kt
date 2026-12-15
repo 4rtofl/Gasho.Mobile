@@ -6,6 +6,7 @@ package gasho.core.state
 
 import gasho.core.client.BETA_FEATURES
 import gasho.core.client.PROMPT_TOOLS
+import gasho.core.client.UNIFIED_ACCOUNTS
 import gasho.core.protocol.BetaFeature
 import gasho.core.protocol.BetaInfo
 import gasho.core.protocol.BetaMissing
@@ -58,9 +59,9 @@ class BetaTest {
 
     @Test
     fun 申告する_Beta_機能を_features_の形で送る() {
-        assertEquals(listOf(PROMPT_TOOLS), BETA_FEATURES)
+        assertEquals(listOf(PROMPT_TOOLS, UNIFIED_ACCOUNTS), BETA_FEATURES)
         val json = GashoJson.encodeToString(ClientToHub.serializer(), ClientToHub.Features(features = emptyList(), beta = BETA_FEATURES))
-        assertEquals("""{"type":"features","features":[],"beta":["prompt-tools"]}""", json)
+        assertEquals("""{"type":"features","features":[],"beta":["prompt-tools","unified-accounts"]}""", json)
     }
 
     @Test
