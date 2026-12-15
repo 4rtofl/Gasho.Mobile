@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 // プラグインの版をここで 1 回だけ読み込み、各モジュールと build-logic が同じものを使う。
 plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false

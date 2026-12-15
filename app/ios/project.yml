@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 4rtofl
+#
+# SPDX-License-Identifier: MPL-2.0
+
 # Xcode のプロジェクトは、このファイルから XcodeGen で作る（`cd app/ios && xcodegen generate`）。
 # 作ったプロジェクト（Gasho.xcodeproj）は commit しない。
 name: Gasho

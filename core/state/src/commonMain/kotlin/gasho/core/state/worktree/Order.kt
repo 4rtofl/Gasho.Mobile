@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 4rtofl
+//
+// SPDX-License-Identifier: MPL-2.0
+
 package gasho.core.state.worktree
 
 // Web の `apps/web/src/lib/order.ts` の写し（Gasho.Web 6eaa88c）。ドラッグで並べたドロワーの worktree の並びと、ホームのタイルの並び。

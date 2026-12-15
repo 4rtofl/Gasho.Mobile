@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 4rtofl
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
 # 写した元の protocol
 
 `index.ts` は、4rtofl/Gasho.Web の `packages/protocol/src/index.ts` を変えずに写したもの。`core/protocol` の Kotlin の型は、これから手で写した（`docs/decisions.md` の「protocol の型」）。

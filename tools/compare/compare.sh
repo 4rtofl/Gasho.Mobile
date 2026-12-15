@@ -1,4 +1,9 @@
 #!/bin/sh
+
+# SPDX-FileCopyrightText: 2026 4rtofl
+#
+# SPDX-License-Identifier: MPL-2.0
+
 # 回ごとの画面のテストの画像と Web の見本を並べた画像を、.reference/compare/round-<回>/ に作る（commit しない）。
 #   tools/compare/compare.sh <回> <画面のテストの画像のフォルダー>
 # 並べる組は tools/compare/round-<回>.txt に書く。

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 4rtofl
+#
+# SPDX-License-Identifier: MPL-2.0
+
 """ロゴの合掌の拍手の音を、Gasho.Web の `apps/web/src/assets/clap.mp3` から作る。
 
 Web は鳴らすたびに、録音の前の無音を飛ばし、大きさをそろえる（`lib/clap.ts` の `load` と、`lib/gassho.ts` の `soundStart`）。
