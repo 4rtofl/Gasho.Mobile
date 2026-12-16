@@ -20,24 +20,59 @@ main のルールセットは、PR に次のチェックを求めます。すべ
 
 ## 手元で確かめる
 
-PR を出す前に、次を流します。JDK 21 が要ります。Android には Android SDK が、iOS には macOS の Xcode と xcodegen が要ります。
+PR を出す前に、手元で流すのは次の 2 つだけです。どちらもビルドをしない、軽い確かめです。
 
 ```sh
-# デスクトップのテスト
+# 全てのファイルに著作権とライセンスの表示があるか
 pipx run reuse==6.3.0 lint
-./gradlew jvmTest
-
-# Android のテストとビルド
-./gradlew :core:client:testAndroidHostTest :app:android:assembleDebug -Pgasho.android=true
-
-# iOS のテストとビルド
-./gradlew linkDebugTestIosSimulatorArm64 -Pgasho.ios=true -Pgasho.android=false
-./gradlew iosSimulatorArm64Test -Pgasho.ios=true -Pgasho.android=false
-(cd app/ios && xcodegen generate)
-xcodebuild -project app/ios/Gasho.xcodeproj -scheme Gasho -configuration Debug \
-  -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-  CODE_SIGNING_ALLOWED=NO build
+# 機能の画面が色を直に作っていないか（何も出なければよい）
+grep -rnE '\bColor\(|\bColor\.[A-Z]' feature/*/src/*Main
 ```
+
+`./gradlew` のテストとビルド（`jvmTest`・`testAndroidHostTest`・`assembleDebug`・`iosSimulatorArm64Test` など）と `xcodebuild` は手元で流さず、PR の CI（`デスクトップのテスト`・`Android のテストとビルド`・`iOS のテストとビルド`）に任せます。落ちたら、次で読んで直します。テストの結果は、落ちた run の Artifact（`desktop-test-reports`・`android-test-reports`・`ios-test-reports`）にもあります。
+
+```sh
+gh pr checks <PR の番号> -R 4rtofl/Gasho.Mobile
+gh run view <run の ID> -R 4rtofl/Gasho.Mobile --log-failed
+```
+
+試す前にマージされたくないときは、Draft の PR（`gh pr create --draft`）で CI を回します。sub PR の自動マージは Draft を対象にしませんが、CI の `pull_request` は Draft でも走ります。手元でビルドするのは、利用者が頼んだときと、GitHub Actions が使えないときだけです。
+
+## APK を受け取る
+
+Android のデバッグ用の APK が要るとき（実機やエミュレーターに入れて動きを確かめる）は、手元でビルドせず、`.github/workflows/build.yml`（`Build`）に GitHub Actions でビルドさせて受け取ります。push したブランチの `:app:android:assembleDebug` を流し、APK を Artifact `build-android` の一番上に 7 日置きます。iOS のシミュレーター用のアプリは置きません（シミュレーターは macOS でしか動かないため。iOS のビルドは PR の CI が確かめます）。
+
+```sh
+branch=<ブランチ>
+dir=<受け取るフォルダー>
+gh workflow run build.yml -R 4rtofl/Gasho.Mobile --ref "$branch"
+run=$(gh run list -R 4rtofl/Gasho.Mobile --workflow build.yml --branch "$branch" --event workflow_dispatch --limit 1 --json databaseId -q '.[0].databaseId')
+gh run watch "$run" -R 4rtofl/Gasho.Mobile --exit-status
+gh run download "$run" -R 4rtofl/Gasho.Mobile -n build-android -D "$dir"
+ls "$dir"/*.apk
+```
+
+- `gh workflow run` の直後は、run がまだ一覧に出ないことがあります。`run` が空なら、数秒おいて `gh run list` をもう一度流します
+- 入れるときは `adb install -r "$dir"/*.apk` です。デバッグ用の鍵はランナーが run ごとに作るので、前の run の APK を入れた機器では、署名が違って入れ替えられないことがあります。そのときは `adb uninstall io.github.fourrtofl.gasho` で消してから入れます
+- `build.yml` を変えた PR では、`pull_request` でも走ります（必須のチェックではありません）。その PR の run からも、同じように `gh run download` で受け取れます
+
+## 画面のテストの正しい画像を受け取る
+
+画面を変えて、画面のテストの正しい画像を描き直すときも、手元では描かず、CI（`ci.yml`）を `record-screenshots` を付けて流します。この run は `デスクトップのテスト` だけを流し、描いた画像を Artifact `screenshots` に上げます。Artifact の中は、リポジトリの一番上からの道筋（`feature/<機能>/screenshots/*.png` など）になっているので、ワークツリーの一番上で受け取り、変わった画像を commit します。
+
+```sh
+branch=<ブランチ>
+gh workflow run ci.yml -R 4rtofl/Gasho.Mobile --ref "$branch" -f record-screenshots=true
+run=$(gh run list -R 4rtofl/Gasho.Mobile --workflow ci.yml --branch "$branch" --event workflow_dispatch --limit 1 --json databaseId -q '.[0].databaseId')
+gh run watch "$run" -R 4rtofl/Gasho.Mobile --exit-status
+tmp=$(mktemp -d)
+gh run download "$run" -R 4rtofl/Gasho.Mobile -n screenshots -D "$tmp"
+(cd "$tmp" && find . -path '*/screenshots/*.png' -exec cp --parents {} "$OLDPWD" \;)
+git status --short -- '*/screenshots/*.png'
+```
+
+- `gh run download` は、すでにあるファイルを上書きしないので、いったん別のフォルダーに受け取ってから、`screenshots/` の画像だけを写します
+- PR の run で画面のテストが落ちたときも、描いた画像が同じ名前の Artifact `screenshots` に上がります。違いを見るのに使えます
 
 ## 著作権とライセンスの表示
 

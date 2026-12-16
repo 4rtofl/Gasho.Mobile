@@ -1,0 +1,56 @@
+# SPDX-FileCopyrightText: 2026 4rtofl
+#
+# SPDX-License-Identifier: MPL-2.0
+
+# ブランチの Android のデバッグ用の APK（:app:android:assembleDebug）を作り、Artifact build-android に 7 日置く。APK が要る
+# とき（実機やエミュレーターに入れて動きを確かめる）に、多くのセッションが使う手元の機械でビルドせずに受け取るため
+# （4rtofl/Gasho.Epic#860、CONTRIBUTING.md の「APK を受け取る」）:
+#
+#   gh workflow run build.yml -R 4rtofl/Gasho.Mobile --ref <ブランチ>
+#   gh run download <run> -R 4rtofl/Gasho.Mobile -n build-android -D <フォルダー>
+#
+# Artifact には APK だけを、一番上に置く。iOS のシミュレーター用のアプリは置かない。シミュレーターは macOS でしか動かず、
+# 使う所（手元の機械と、画面を撮るコンテナ）はどちらも Linux だから。iOS のビルドは、PR の CI（ci.yml）が確かめる。
+#
+# workflow_dispatch の workflow は既定のブランチに入るまで流せないので、このファイルを変えた PR でも走らせる。必須の
+# チェックではない。
+name: Build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/build.yml
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  build:
+    name: build (android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      # Gradle のキャッシュは、ci.yml の main の run が書いたものを読むだけにする（main 以外では書かない。既定のまま）。
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Android のデバッグ用の APK を作る
+        run: ./gradlew :app:android:assembleDebug -Pgasho.android=true
+      - name: APK を上げる
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-android
+          path: app/android/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
