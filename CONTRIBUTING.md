@@ -15,6 +15,15 @@ main のルールセットは、PR に次のチェックを求めます。すべ
 - `Android のテストとビルド`
 - `iOS のテストとビルド`
 - `デスクトップのテスト`（`reuse lint` も流す。下の「著作権とライセンスの表示」）
+- `epic-approved`（承認の要る Epic の sub PR を、その Epic の PR の承認まで main に入れない。[4rtofl/Gasho.Epic#894](https://github.com/4rtofl/Gasho.Epic/issues/894)）
+
+`epic-approved` は、CI の job ではなく、コミットのステータスです。Gasho.Epic の sub PR の bot（Gasho Triage の App）が、`.github/workflows/sub-pr-auto-merge.yml` から呼ばれて、PR が動くたびに PR の head に付けます。
+
+- 承認の要る Epic（Epic の bot が、その Epic の PR に承認を求めるもの）の sub PR には pending を付け、その Epic の PR が承認されるまで main に入れません
+- ほかの PR（承認の要らない Epic の sub PR、sub PR でない PR）には、すぐ success を付けます
+- fork からの PR には付きません（fork からの PR は受け付けない決まりと同じです）
+
+判定の中身は、[Gasho.Epic の README の「承認の要る Epic の sub PR」](https://github.com/4rtofl/Gasho.Epic/blob/main/README.md#承認の要る-epic-の-sub-prepic-approved)にあります。付いていない PR に付け直すときは、`gh workflow run sub-pr-auto-merge.yml -R 4rtofl/Gasho.Mobile -f pr=<PR の番号>` で、ワークフローを手で動かします。
 
 必須のチェックや、下の「手元で確かめる」のコマンドを変えたときは、このファイルを同じ PR で直します。[Gasho.Epic の CONTRIBUTING.md](https://github.com/4rtofl/Gasho.Epic/blob/main/CONTRIBUTING.md) の必須のチェックの表も、同じ親の Issue の中で直します（[この決まりを変えるとき](https://github.com/4rtofl/Gasho.Epic/blob/main/CONTRIBUTING.md#この決まりを変えるとき)）。
 
