@@ -61,11 +61,17 @@ Gasho.Mobile を作るときに決めたことと、その理由。4rtofl/Gasho.
 
 **理由**: APNs・FCM を使うには gasho-hub の変更が要る。`presence` は、この端末への Web Push を止める合図で、アプリには Web Push の購読が無いので、送っても送らなくても動きは変わらない。Web と同じにしておく。
 
-## 配り方・ruleset・CODEOWNERS・ラベル・Chusai（Mobile#1）
+## 配り方・ruleset・CODEOWNERS・ラベル（Mobile#1）
 
 **決めたこと**: 今はしない。アプリはストア・TestFlight に出さない。
 
 **理由**: Org の合意が要る。
+
+## Chusai（Gasho.Epic#904）
+
+**決めたこと**: 入れる（`.github/workflows/chusai.yml`）。main が進んで衝突した PR に、Chusai が main を取り込む。push の前に流す検証のコマンド（`.github/chusai.json`）は、CI の `デスクトップのテスト` と同じ色の検査・`reuse lint`・`jvmTest`。
+
+**理由**: 衝突を人が手で直していた。Chusai は runner で動くので、手元で流さない `jvmTest` も流せる。
 
 ## プラグイン
 

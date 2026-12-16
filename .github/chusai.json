@@ -1,0 +1,9 @@
+{
+  "install": ["sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends fonts-noto-cjk"],
+  "verify": [
+    "! grep -rnE '\\bColor\\(|\\bColor\\.[A-Z]' feature/*/src/*Main",
+    "pipx run reuse==6.3.0 lint",
+    "JAVA_HOME=\"${JAVA_HOME_21_X64:-$JAVA_HOME}\" ./gradlew jvmTest -Proborazzi.test.verify=true -Pgasho.android=false --continue --no-daemon"
+  ],
+  "lockfile": null
+}
