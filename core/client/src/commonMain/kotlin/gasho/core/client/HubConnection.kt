@@ -4,6 +4,7 @@
 
 package gasho.core.client
 
+import gasho.core.protocol.ClientFeature
 import gasho.core.protocol.ClientToHub
 import gasho.core.protocol.CommandResult
 import gasho.core.protocol.DeviceInfo
@@ -235,8 +236,9 @@ class HubConnection(
         backoff = timing.firstBackoff
         listener.onConnected(true)
         send(ClientToHub.Presence(visible))
-        // 会話を頼む前に（Gasho サーバーは順に受ける）。知っている Beta 機能を言うと、`beta` が届く。
-        send(ClientToHub.Features(features = emptyList(), beta = BETA_FEATURES))
+        // 会話を頼む前に（Gasho サーバーは順に受ける）。`machine.sessions` を言うと、セッションが変わるたびに machine 全体の
+        // 代わりに変わったセッションだけが届く。知っている Beta 機能を言うと、`beta` が届く。
+        send(ClientToHub.Features(features = listOf(ClientFeature.MachineSessions), beta = BETA_FEATURES))
         listener.onOpen()
         for (text in socket.incoming) {
             if (current !== attempt) return

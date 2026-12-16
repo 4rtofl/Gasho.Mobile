@@ -91,6 +91,11 @@ data class MachineInfo(
     val daemonVersion: String? = null,
     val pluginApi: String? = null,
     val sessions: List<SessionInfo>,
+    /**
+     * Gasho サーバーが受けた [sessions] の一覧の数。`machine.sessions` のたびに 1 増える。古い Gasho サーバーは、
+     * `machine.sessions` を送らず、これも無い。
+     */
+    val sessionsSeq: RoundedLong? = null,
     val canLaunch: Boolean? = null,
     val folders: List<String>? = null,
     val folderRepos: List<FolderRepo>? = null,

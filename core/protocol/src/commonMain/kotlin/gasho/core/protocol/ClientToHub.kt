@@ -95,11 +95,16 @@ sealed interface ClientToHub {
     data class Presence(val visible: Boolean) : ClientToHub
 
     /**
-     * どの画面もが受けるもののほかに受けるもの（[features]。`machine.sessions` は送らない）と、知っている Beta 機能の id
-     * （[beta]）。つないだときに言う。[beta] を言うと、Gasho サーバーが `beta` を送る。古い Gasho サーバーは読まない。
+     * どの画面もが受けるもののほかに受けるもの（[features]。`machine.sessions` を言うと、machine 全体の代わりに、変わった
+     * セッションだけが届く）と、知っている Beta 機能の id（[beta]）。つないだときに言う。[beta] を言うと、Gasho サーバーが
+     * `beta` を送る。古い Gasho サーバーは読まない（machine 全体を送り続ける）。
      */
     @Serializable
     data class Features(val features: List<ClientFeature>, val web: String? = null, val beta: List<String>? = null) : ClientToHub
+
+    /** working server を `machine` で送り直してもらう（`machine.sessions` を 1 つ取りこぼした画面が）。 */
+    @Serializable
+    data class MachineGet(val machine: String) : ClientToHub
 
     @Serializable
     data class PushSubscribe(val subscription: PushSubscriptionInfo, val kinds: List<NotificationKind>) : ClientToHub
@@ -141,6 +146,7 @@ sealed interface ClientToHub {
             tagged("ping", Ping.serializer()),
             tagged("presence", Presence.serializer()),
             tagged("features", Features.serializer()),
+            tagged("machine.get", MachineGet.serializer()),
             tagged("push.subscribe", PushSubscribe.serializer()),
             tagged("push.unsubscribe", PushUnsubscribe.serializer()),
             tagged("senju.policy.set", SenjuPolicySet.serializer()),

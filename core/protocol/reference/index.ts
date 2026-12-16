@@ -749,6 +749,11 @@ export interface MachineInfo {
   /** The plugin API gasho-daemon serves (plugin.status). Absent until it says it, while offline, and from one that knows no plugins. */
   pluginApi?: string;
   sessions: SessionInfo[];
+  /**
+   * Counts the lists of `sessions` the Gasho server took: one more with each machine.sessions. Absent from an older Gasho
+   * server, which sends no machine.sessions.
+   */
+  sessionsSeq?: number;
   /** Whether Gasho can start sessions on this machine (gasho-daemon can make their terminals). */
   canLaunch?: boolean;
   /** Folders a session can be started in (already trusted by Claude Code). */
@@ -1788,6 +1793,12 @@ export type HubToClient =
     }
   | { type: "machine"; machine: MachineInfo }
   /**
+   * What changed in a working server's sessions, to a page that said it takes it (features), instead of machine: `ids`
+   * is every session's id in the list's order (those not in it are gone), `sessions` those added or changed. `seq` is
+   * the machine's sessionsSeq after it; a page that finds one missing asks for the machine again (machine.get).
+   */
+  | { type: "machine.sessions"; machine: string; seq: number; ids: string[]; sessions: SessionInfo[] }
+  /**
    * What the Gasho server knows of a working server's plan usage, whenever it changed; absent once the server is removed.
    * `agent` and `account` say whose it is; absent, the default account of Claude Code. Those of other accounts go only to
    * the browsers that asked for one (usage.get with agent or account).
@@ -1920,6 +1931,8 @@ export type ClientToHub =
       /** The ids of the Beta features the page knows (none: []): from then on it is sent beta. */
       beta?: string[];
     }
+  /** Sends the working server again with machine (a page that missed a machine.sessions). */
+  | { type: "machine.get"; machine: string }
   /** Sends Web Push to this browser's subscription, for `kinds` (answered with push); again to change the kinds. */
   | { type: "push.subscribe"; subscription: PushSubscriptionInfo; kinds: NotificationKind[] }
   /** Stops sending Web Push to this subscription (answered with push). */
