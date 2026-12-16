@@ -125,7 +125,7 @@ private fun Ring(percent: Int) {
 }
 
 /**
- * 下の欄（`border-t px-2 tabular-nums`。スマホは `h-9 text-[13px]`、幅の広い形は `h-7 text-[11.5px]`）。Gasho サーバーとの接続と
+ * 下の欄（`px-2 tabular-nums`。上の線は引かず、背景は塗らない。スマホは `h-9 text-[13px]`、幅の広い形は `h-7 text-[11.5px]`）。Gasho サーバーとの接続と
  * メモリ、コンテキスト、プランの使用量の上限を、区切って 1 行に。コンテキストと上限（スマホではメモリも）を押すと、詳しい表示を開く。
  * スマホは数だけを出し、幅の広い形は名前と棒も出して右に寄せる。欄の幅が広いほど、トークンの数・メモリの量・上限が戻るまでも出す
  * （Web の `@4xl`・`@5xl`・`@6xl`）。入らない上限は出さない。
@@ -152,10 +152,7 @@ internal fun SessionFooterView(ui: SessionFooterUi, onReadUsage: (maxAgeMs: Long
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .onGloballyPositioned { bounds = it.boundsInRoot() }
-            .background(colors.background)
-            .drawBehind { drawRect(colors.border, Offset.Zero, Size(size.width, 1.dp.toPx())) }
-            .padding(top = 1.dp),
+            .onGloballyPositioned { bounds = it.boundsInRoot() },
     ) {
         val width = maxWidth
         Row(
