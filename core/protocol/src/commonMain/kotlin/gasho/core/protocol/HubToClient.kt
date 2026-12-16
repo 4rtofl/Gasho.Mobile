@@ -41,6 +41,14 @@ sealed interface HubToClient {
     @Serializable
     data class Machine(val machine: MachineInfo) : HubToClient
 
+    /**
+     * working server のセッションの変わったところ。`features` で `machine.sessions` を言った画面に、[Machine] の代わりに届く。
+     * [ids] は一覧の順の全部のセッションの id（無いものは消えた）、[sessions] は足されたか変わったもの。[seq] は、当てたあとの
+     * `MachineInfo.sessionsSeq`。1 つ飛んだら、画面は machine を頼み直す（`machine.get`）。
+     */
+    @Serializable
+    data class MachineSessions(val machine: String, val seq: RoundedLong, val ids: List<String>, val sessions: List<SessionInfo>) : HubToClient
+
     @Serializable
     data class MachineUsage(
         val machine: String,
@@ -163,6 +171,7 @@ sealed interface HubToClient {
         cases = listOf(
             tagged("snapshot", Snapshot.serializer()),
             tagged("machine", Machine.serializer()),
+            tagged("machine.sessions", MachineSessions.serializer()),
             tagged("machine.usage", MachineUsage.serializer()),
             tagged("machine.memory", MachineMemory.serializer()),
             tagged("token.days", TokenDays.serializer()),

@@ -15,13 +15,19 @@ import gasho.core.protocol.TokenDay
 import gasho.core.protocol.TranscriptBlock
 import gasho.core.protocol.TranscriptEntry
 import gasho.core.protocol.TranscriptRole
+import gasho.core.protocol.SessionStatus
+import gasho.core.protocol.TokenUsage
 import gasho.core.testing.FakeHub.Companion.machine
+import gasho.core.testing.FakeHub.Companion.machineSessions
 import gasho.core.testing.FakeHub.Companion.session
 import gasho.core.testing.FakeHub.Companion.snapshot
 import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /** 届いたメッセージで状態を変える決まり（Web の `lib/store.ts` の `handle()`）。 */
 class ReduceTest {
@@ -87,6 +93,98 @@ class ReduceTest {
 
         assertEquals(listOf("linux", "Mac", "ubuntu"), s.machines.map { it.name })
         assertEquals(listOf("s9"), s.machines.last().sessions.map { it.sessionId })
+    }
+
+    /** seq が 1 の mac（s1・s2・s3）と ubuntu。 */
+    private fun withMac(): AppState = reduce(
+        AppState(),
+        snapshot(
+            machine("mac", "Mac", sessions = listOf(session("s1"), session("s2"), session("s3"))).copy(sessionsSeq = 1),
+            machine("b", "ubuntu").copy(sessionsSeq = 7),
+        ),
+        now,
+    )
+
+    @Test
+    fun seq_が前の_1_つ先の_machine_sessions_は_変わったセッションだけを入れ替える() {
+        val s0 = withMac()
+        val before = s0.machines.first()
+        val tokens = TokenUsage(input = 1, output = 2, cacheWrite = 3, cacheRead = 4)
+        val after = before.copy(sessions = before.sessions.map { if (it.sessionId == "s2") it.copy(tokens = tokens) else it }, sessionsSeq = 2)
+
+        val s1 = reduce(s0, machineSessions(after, "s2"), now)
+
+        assertFalse(s0.missedSessions(machineSessions(after, "s2")))
+        val mac = s1.machines.first()
+        assertEquals(after, mac)
+        assertEquals(2L, mac.sessionsSeq)
+        assertSame(before.sessions[0], mac.sessions[0])
+        assertNotSame(before.sessions[1], mac.sessions[1])
+        assertEquals(tokens, mac.sessions[1].tokens)
+        assertSame(before.sessions[2], mac.sessions[2])
+        // ほかの working server はそのまま。
+        assertSame(s0.machines[1], s1.machines[1])
+    }
+
+    @Test
+    fun machine_sessions_は_ids_の順に並べ_足したセッションを入れ_無いセッションを消す() {
+        val s0 = withMac()
+        val before = s0.machines.first()
+        val s4 = session("s4", status = SessionStatus.Busy)
+        // s2 が消え、s4 が足され、s3 が先頭に来た。
+        val after = before.copy(sessions = listOf(before.sessions[2], s4, before.sessions[0]), sessionsSeq = 2)
+
+        val mac = reduce(s0, machineSessions(after, "s4"), now).machines.first()
+
+        assertEquals(listOf("s3", "s4", "s1"), mac.sessions.map { it.sessionId })
+        assertSame(before.sessions[2], mac.sessions[0])
+        assertSame(before.sessions[0], mac.sessions[2])
+        assertEquals(SessionStatus.Busy, mac.sessions[1].status)
+
+        // 続けてもう 1 つ（seq 3）。全部消えた。
+        val empty = reduce(reduce(s0, machineSessions(after, "s4"), now), machineSessions(after.copy(sessions = emptyList(), sessionsSeq = 3)), now)
+        assertEquals(emptyList(), empty.machines.first().sessions)
+        assertEquals(3L, empty.machines.first().sessionsSeq)
+    }
+
+    @Test
+    fun 当てられない_machine_sessions_は捨て_もう持っているもののほかは取りこぼしとする() {
+        val s0 = withMac()
+        val mac = s0.machines.first()
+        fun check(message: HubToClient.MachineSessions, missed: Boolean) {
+            assertSame(s0, reduce(s0, message, now), "$message を当てた")
+            assertEquals(missed, s0.missedSessions(message), "$message")
+        }
+
+        // seq が飛んだ。
+        check(machineSessions(mac.copy(sessionsSeq = 3)), missed = true)
+        // 知らないセッションの id が、変わったものに入っていない。
+        check(machineSessions(mac.copy(sessions = mac.sessions + session("s9"), sessionsSeq = 2)), missed = true)
+        // 知らない working server。
+        check(machineSessions(machine("x").copy(sessionsSeq = 2)), missed = true)
+        // 頼み直した machine が先に届いて、もう持っている。
+        check(machineSessions(mac.copy(sessionsSeq = 1)), missed = false)
+        check(machineSessions(mac.copy(sessionsSeq = 0)), missed = false)
+        // 古い Gasho サーバーの machine（sessionsSeq が無い）には当てられない。
+        val old = reduce(AppState(), snapshot(machine("mac", sessions = listOf(session("s1")))), now)
+        assertTrue(old.missedSessions(machineSessions(machine("mac", sessions = listOf(session("s1"))).copy(sessionsSeq = 1))))
+    }
+
+    @Test
+    fun machine_全体を受けたら_sessionsSeq_も置き換える() {
+        var s = withMac()
+        s = reduce(s, HubToClient.Machine(machine("mac", "Mac", sessions = listOf(session("s5"))).copy(sessionsSeq = 9)), now)
+        assertEquals(9L, s.machines.first().sessionsSeq)
+        assertEquals(listOf("s5"), s.machines.first().sessions.map { it.sessionId })
+
+        // その次の 1 つ（seq 10）から当たる。
+        val after = s.machines.first().copy(sessions = listOf(session("s5"), session("s6")), sessionsSeq = 10)
+        s = reduce(s, machineSessions(after, "s6"), now)
+        assertEquals(after, s.machines.first())
+
+        // つなぎ直しの snapshot（gasho-hub が起動し直して、数え直した）。
+        s = reduce(s, snapshot(machine("mac", "Mac").copy(sessionsSeq = 0)), now)
+        assertEquals(0L, s.machines.single().sessionsSeq)
     }
 
     @Test

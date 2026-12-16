@@ -234,4 +234,23 @@ class SampleWorldTest {
         assertEquals(listOf("login.tsx", "settings.tsx"), SampleWorld.dir(now, "src").entries.map { it.name })
         assertEquals(5, SampleWorld.graph(now).commits.size)
     }
+
+    @Test
+    fun 変わったセッションだけを受けても_machine_全体を受けたときと同じ状態になる() {
+        val s0 = SampleWorld.appState(now, offline = true).let { s -> s.copy(machines = s.machines.map { it.copy(sessionsSeq = 41) }) }
+        val mac = s0.machines.first { it.id == SampleWorld.MAC_STUDIO }
+        // 作業中のセッションのトークンだけが増えた。
+        val after = mac.copy(
+            sessions = mac.sessions.map { s -> if (s.sessionId == Ids.BUSY) s.copy(tokens = s.tokens?.let { it.copy(output = it.output + 1_000) }) else s },
+            sessionsSeq = 42,
+        )
+        val whole = HubToClient.Machine(after)
+        val diff = FakeHub.machineSessions(after, Ids.BUSY)
+
+        assertEquals(reduce(s0, whole, now), reduce(s0, diff, now))
+        // 1 通は、全部のセッションを載せた machine より、ずっと小さい。
+        val wholeBytes = GashoJson.encodeToString(HubToClient.serializer(), whole).encodeToByteArray().size
+        val diffBytes = GashoJson.encodeToString(HubToClient.serializer(), diff).encodeToByteArray().size
+        assertTrue(diffBytes * 2 < wholeBytes, "machine.sessions $diffBytes B、machine $wholeBytes B")
+    }
 }

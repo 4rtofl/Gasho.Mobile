@@ -96,6 +96,9 @@ class AppStore(
     /** 表示しなくなった会話を、[KEEP_HIDDEN] たってから消すもの。 */
     private val hidden = mutableMapOf<SessionKey, Job>()
 
+    /** `machine.sessions` を取りこぼして頼み直した（`machine.get`）working server。machine か snapshot が届くまで頼み直さない。 */
+    private val askedMachines = mutableSetOf<String>()
+
     internal fun now(): Long = clock.now().toEpochMilliseconds()
 
     /** 置いてある登録を読み、あれば Gasho サーバーに確かめてつなぐ。無ければ登録の画面を出す。 */
@@ -232,6 +235,15 @@ class AppStore(
         override fun onOpen() = askAgain()
 
         override fun onMessage(message: HubToClient) {
+            when (message) {
+                is HubToClient.Snapshot -> askedMachines.clear()
+                is HubToClient.Machine -> askedMachines.remove(message.machine.id)
+                is HubToClient.MachineSessions -> if (state.value.missedSessions(message)) {
+                    askMachine(message.machine)
+                    return
+                }
+                else -> Unit
+            }
             mutableState.update { reduce(it, message, now()) }
         }
 
@@ -250,6 +262,12 @@ class AppStore(
         for ((key, g) in s.graphs) if (g.loading) send(ClientToHub.GitGraphGet(key.machine, key.sessionId, key.repo.ifEmpty { null }))
         for ((key, d) in s.dirs) if (d.loading) send(ClientToHub.DirGet(key.machine, key.sessionId, key.path))
         for ((key, f) in s.files) if (f.loading && key.path.isNotEmpty()) send(ClientToHub.FileGet(key.machine, key.sessionId, key.path))
+    }
+
+    /** `machine.sessions` を取りこぼした working server を、1 回だけ頼み直す（Web の `askAgain()`）。 */
+    private fun askMachine(machine: String) {
+        if (machine in askedMachines) return
+        if (send(ClientToHub.MachineGet(machine))) askedMachines += machine
     }
 
     /** 送る。つながっていなければ送らずに false。 */

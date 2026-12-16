@@ -249,6 +249,18 @@ class FakeHub(val server: GashoServer = GashoServer.parse("http://hub.test:7740"
         fun session(sessionId: String, cwd: String = "/Users/me/work/$sessionId", status: SessionStatus = SessionStatus.Idle): SessionInfo =
             SessionInfo(sessionId = sessionId, cwd = cwd, status = status, rcMode = RcMode.Server, prLinks = emptyList())
 
+        /**
+         * 当てたあとの一覧が [machine] になる `machine.sessions`（`features` で `machine.sessions` を言った画面に、gasho-hub が
+         * machine の代わりに送るもの）。[changed] は足したか変わったセッションの id。[seq] は、当てたあとの `sessionsSeq`。
+         */
+        fun machineSessions(machine: MachineInfo, vararg changed: String, seq: Long = checkNotNull(machine.sessionsSeq)): HubToClient.MachineSessions =
+            HubToClient.MachineSessions(
+                machine = machine.id,
+                seq = seq,
+                ids = machine.sessions.map { it.sessionId },
+                sessions = changed.map { id -> machine.sessions.first { it.sessionId == id } },
+            )
+
         /** 最初に届く `snapshot`。 */
         fun snapshot(vararg machines: MachineInfo, heartbeat: Boolean = true): HubToClient.Snapshot =
             HubToClient.Snapshot(machines = machines.toList(), notifications = emptyList(), events = emptyList(), heartbeat = heartbeat)

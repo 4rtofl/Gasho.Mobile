@@ -6,6 +6,8 @@ package gasho.core.state
 
 import gasho.core.protocol.HubToClient
 import gasho.core.protocol.MachineHookEvent
+import gasho.core.protocol.MachineInfo
+import gasho.core.protocol.SessionInfo
 
 /** 持っておく event の数。 */
 const val MAX_EVENTS = 300
@@ -24,6 +26,30 @@ fun MachineHookEvent.isOperation(): Boolean = event.startsWith("Gasho:")
 
 /** 名前の並べ方。大文字と小文字を区別せずに比べ、それだけが違うなら小文字を先にする（Web の `localeCompare` に近づける）。 */
 val NAME_ORDER: Comparator<String> = compareBy<String> { it.lowercase() }.thenByDescending { it }
+
+/**
+ * [machine] に `machine.sessions` を当てた machine（Web の `lib/store.ts` の `withSessions()`）。`ids` の順に並べ、変わらない
+ * セッションは同じオブジェクトのまま残す。`sessionsSeq` が前の +1 でないか、知らないセッションの id があれば、当てられない（null）。
+ */
+fun withSessions(machine: MachineInfo, message: HubToClient.MachineSessions): MachineInfo? {
+    if (machine.sessionsSeq != message.seq - 1) return null
+    val known = HashMap<String, SessionInfo>(machine.sessions.size + message.sessions.size)
+    for (s in machine.sessions) known[s.sessionId] = s
+    for (s in message.sessions) known[s.sessionId] = s
+    val sessions = message.ids.map { known[it] ?: return null }
+    return machine.copy(sessions = sessions, sessionsSeq = message.seq)
+}
+
+/**
+ * `machine.sessions` を取りこぼしたか（seq が飛んだ、知らない working server・セッションのもの）。そのときは、`AppStore` が
+ * machine を頼み直す（`machine.get`）。もう持っている一覧のもの（頼み直した machine が先に届いた）は、取りこぼしではない。
+ */
+fun AppState.missedSessions(message: HubToClient.MachineSessions): Boolean {
+    val machine = machines.find { it.id == message.machine } ?: return true
+    val seq = machine.sessionsSeq
+    if (seq != null && message.seq <= seq) return false
+    return withSessions(machine, message) == null
+}
 
 /**
  * Gasho サーバーから届いたメッセージで、次の状態を作る（Web の `lib/store.ts` の `handle()`）。副作用は無い。
@@ -58,6 +84,17 @@ fun reduce(state: AppState, message: HubToClient, now: Long): AppState = when (m
     is HubToClient.Machine -> state.forgetStarting(message.machine).copy(
         machines = (state.machines.filter { it.id != message.machine.id } + message.machine).sortedWith(compareBy(NAME_ORDER) { it.name }),
     )
+    // 当てられないもの（もう持っている・取りこぼした）は捨てる。取りこぼしたときは、AppStore が machine を頼み直す。
+    // 名前は変わらないので、並びはそのまま。
+    is HubToClient.MachineSessions -> {
+        val i = state.machines.indexOfFirst { it.id == message.machine }
+        val after = state.machines.getOrNull(i)?.let { withSessions(it, message) }
+        if (after == null) {
+            state
+        } else {
+            state.forgetStarting(after).copy(machines = state.machines.toMutableList().also { it[i] = after })
+        }
+    }
     is HubToClient.MachineMemory -> state.copy(
         memory = message.memory?.let { state.memory + (message.machine to it) } ?: (state.memory - message.machine),
     )

@@ -24,6 +24,24 @@ class ReceivingRulesTest {
         """{"id":"m1","name":"mac","connected":true,"lastSeen":1700000000000,"sessions":$sessions}"""
 
     @Test
+    fun 変わったセッションだけの_machine_sessions_と_machine_の_sessionsSeq_を読み_features_と_machine_get_を書く() {
+        val diff = read("""{"type":"machine.sessions","machine":"m1","seq":42,"ids":["s0","s1"],"sessions":[$session]}""")
+
+        val m = assertIs<HubToClient.MachineSessions>(diff)
+        assertEquals("m1", m.machine)
+        assertEquals(42L, m.seq)
+        assertEquals(listOf("s0", "s1"), m.ids)
+        assertEquals("s1", m.sessions.single().sessionId)
+        val whole = read("""{"type":"machine","machine":${machine().dropLast(1)},"sessionsSeq":41}}""")
+        assertEquals(41L, assertIs<HubToClient.Machine>(whole).machine.sessionsSeq)
+        // 古い Gasho サーバーは sessionsSeq を送らない。
+        assertNull(assertIs<HubToClient.Machine>(read("""{"type":"machine","machine":${machine()}}""")).machine.sessionsSeq)
+
+        assertEquals("""{"type":"features","features":["machine.sessions"]}""", write(ClientToHub.Features(features = listOf(ClientFeature.MachineSessions))))
+        assertEquals("""{"type":"machine.get","machine":"m1"}""", write(ClientToHub.MachineGet("m1")))
+    }
+
+    @Test
     fun 知らない_type_のメッセージを落とさずに読む() {
         val message = read("""{"type":"future.thing","machine":"m1","n":1}""")
 

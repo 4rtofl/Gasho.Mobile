@@ -9,15 +9,18 @@ import gasho.core.client.GashoServer
 import gasho.core.client.MemoryRegistrationStore
 import gasho.core.client.Registration
 import gasho.core.client.SentResult
+import gasho.core.protocol.ClientFeature
 import gasho.core.protocol.ClientToHub
 import gasho.core.protocol.CommandResult
 import gasho.core.protocol.FileStamp
 import gasho.core.protocol.HubToClient
 import gasho.core.protocol.SenjuPolicy
 import gasho.core.protocol.SessionCommand
+import gasho.core.protocol.SessionStatus
 import gasho.core.protocol.WatchedSession
 import gasho.core.testing.FakeHub
 import gasho.core.testing.FakeHub.Companion.machine
+import gasho.core.testing.FakeHub.Companion.machineSessions
 import gasho.core.testing.FakeHub.Companion.session
 import gasho.core.testing.FakeHub.Companion.snapshot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -93,14 +96,81 @@ class AppStoreTest {
         assertEquals("iPhone", store.state.value.me?.name)
         assertTrue(store.state.value.connected)
         // 会話を表示していないことも知らせる（知らせないと、Gasho サーバーは全部の会話の追記を送る）。
+        // 変わったセッションだけを受けると言う（言わないと、セッションが 1 つ変わるたびに machine 全体が届く）。
         // 知っている Beta 機能を言う（言うと、Gasho サーバーが beta を送る）。
-        assertEquals(listOf(ClientToHub.Presence(visible = true), ClientToHub.Features(features = emptyList(), beta = BETA_FEATURES), ClientToHub.TranscriptWatch(emptyList())), hub.sent)
+        assertEquals(listOf(ClientToHub.Presence(visible = true), ClientToHub.Features(features = listOf(ClientFeature.MachineSessions), beta = BETA_FEATURES), ClientToHub.TranscriptWatch(emptyList())), hub.sent)
         assertFalse(store.state.value.synced)
 
         hub.say(snapshot(machine("mac", sessions = listOf(session("s1")))))
         runCurrent()
         assertTrue(store.state.value.synced)
         assertEquals(listOf("mac"), store.state.value.machines.map { it.id })
+    }
+
+    @Test
+    fun machine_sessions_の_seq_が飛ぶと_machine_get_を_1_回だけ送り_答えの_machine_で戻る() = runTest {
+        val first = machine("mac", sessions = listOf(session("s1"), session("s2"))).copy(sessionsSeq = 1)
+        val store = started()
+        hub.say(snapshot(first))
+        runCurrent()
+        fun gets() = hub.sent.filterIsInstance<ClientToHub.MachineGet>()
+
+        // 1 つ先は当てる。
+        val second = first.copy(sessions = listOf(session("s1"), session("s2", status = SessionStatus.Busy)), sessionsSeq = 2)
+        hub.say(machineSessions(second, "s2"))
+        runCurrent()
+        assertEquals(second, store.state.value.machines.single())
+        assertEquals(emptyList(), gets())
+
+        // seq 3 を取りこぼした。4 と 5 は当てずに、頼み直しは 1 回だけ。
+        val fifth = second.copy(sessions = listOf(session("s3")), sessionsSeq = 5)
+        hub.say(machineSessions(second.copy(sessions = listOf(session("s1")), sessionsSeq = 4)))
+        hub.say(machineSessions(fifth, "s3"))
+        runCurrent()
+        assertEquals(listOf(ClientToHub.MachineGet("mac")), gets())
+        assertEquals(second, store.state.value.machines.single())
+
+        // 答えの machine で、正しい一覧に戻る。そのあとに届く、もう入っているもの（seq 5）は捨て、頼み直さない。
+        hub.say(HubToClient.Machine(fifth))
+        hub.say(machineSessions(fifth, "s3"))
+        runCurrent()
+        assertEquals(fifth, store.state.value.machines.single())
+        assertEquals(1, gets().size)
+        val sixth = fifth.copy(sessions = listOf(session("s3"), session("s4")), sessionsSeq = 6)
+        hub.say(machineSessions(sixth, "s4"))
+        runCurrent()
+        assertEquals(sixth, store.state.value.machines.single())
+
+        // machine を受けたあとに、また飛んだら、また頼み直す。
+        hub.say(machineSessions(sixth.copy(sessionsSeq = 8)))
+        runCurrent()
+        assertEquals(2, gets().size)
+    }
+
+    @Test
+    fun つなぎ直しの_snapshot_で_machine_を頼み直したことを忘れる() = runTest {
+        val first = machine("mac", sessions = listOf(session("s1"))).copy(sessionsSeq = 1)
+        val store = started()
+        hub.say(snapshot(first))
+        runCurrent()
+        fun gets() = hub.sent.filterIsInstance<ClientToHub.MachineGet>()
+
+        hub.say(machineSessions(first.copy(sessionsSeq = 3)))
+        runCurrent()
+        assertEquals(1, gets().size)
+
+        // 答えが来ないまま切れた。つなぎ直した先の snapshot の後に、また飛んだら、もう一度頼み直す。
+        hub.drop()
+        runCurrent()
+        wait(1.seconds)
+        hub.say(snapshot(first.copy(sessionsSeq = 10)))
+        runCurrent()
+        assertEquals(10L, store.state.value.machines.single().sessionsSeq)
+        hub.say(machineSessions(first.copy(sessionsSeq = 12)))
+        hub.say(machineSessions(first.copy(sessionsSeq = 13)))
+        runCurrent()
+        assertEquals(listOf(ClientToHub.MachineGet("mac"), ClientToHub.MachineGet("mac")), gets())
+        assertEquals(ClientToHub.MachineGet("mac"), hub.socket!!.received.last())
     }
 
     @Test
@@ -328,7 +398,7 @@ class AppStoreTest {
         assertEquals(
             listOf(
                 ClientToHub.Presence(visible = true),
-                ClientToHub.Features(features = emptyList(), beta = BETA_FEATURES),
+                ClientToHub.Features(features = listOf(ClientFeature.MachineSessions), beta = BETA_FEATURES),
                 ClientToHub.TranscriptWatch(listOf(WatchedSession("mac", "s1"))),
                 ClientToHub.TranscriptGet("mac", "s1", before = null, limit = PAGE_SIZE),
                 ClientToHub.DirGet("mac", "s1", ""),
@@ -376,7 +446,7 @@ class AppStoreTest {
         wait(1.seconds)
         assertEquals(setOf(s1, s2), store.state.value.transcripts.keys)
         assertEquals(
-            listOf(ClientToHub.Presence(visible = true), ClientToHub.Features(features = emptyList(), beta = BETA_FEATURES), watch(s2), ClientToHub.TranscriptGet("mac", "s2", before = null, limit = PAGE_SIZE)),
+            listOf(ClientToHub.Presence(visible = true), ClientToHub.Features(features = listOf(ClientFeature.MachineSessions), beta = BETA_FEATURES), watch(s2), ClientToHub.TranscriptGet("mac", "s2", before = null, limit = PAGE_SIZE)),
             hub.socket!!.received,
         )
         againS2()
