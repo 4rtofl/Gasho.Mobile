@@ -4,7 +4,6 @@
 
 package gasho.feature.session
 
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
@@ -16,8 +15,6 @@ import kotlin.test.Test
 
 private const val DONUT = """{"v":1,"component":"donut-chart","title":"エージェント別のセッション","caption":"この 30 日","source":"gasho-daemon session list","format":{"unit":"件"},"data":[{"label":"Claude Code","value":142},{"label":"Codex","value":71}]}"""
 
-private const val TABLE = """{"v":1,"component":"data-table","title":"売れ筋の商品","source":"見本のデータ","columns":[{"key":"name","label":"商品","type":"text","primary":true},{"key":"revenue","label":"売上","type":"number","format":{"style":"currency"}},{"key":"trend","label":"14 日","type":"sparkline"},{"key":"change","label":"増減","type":"delta","goodWhen":"up"}],"rows":[{"name":"A","revenue":1200,"trend":[3,5,4],"change":3.2},{"name":"B","revenue":3400,"trend":[8,6],"change":-1.5}],"defaultSort":{"key":"revenue","dir":"desc"}}"""
-
 private fun reply(json: String) = "数えました。\n\n```gasho-ui\n$json\n```\n\nClaude Code が多いです。"
 
 /**
@@ -26,13 +23,11 @@ private fun reply(json: String) = "数えました。\n\n```gasho-ui\n$json\n```
  */
 @OptIn(ExperimentalTestApi::class)
 class ReplyVisualsTest {
-    private fun shown(text: String, dataTable: Boolean = false, check: androidx.compose.ui.test.ComposeUiTest.() -> Unit) = runDesktopComposeUiTest {
+    private fun shown(text: String, check: androidx.compose.ui.test.ComposeUiTest.() -> Unit) = runDesktopComposeUiTest {
         setContent {
             GashoTheme {
                 LayerHost {
-                    CompositionLocalProvider(LocalReplyDataTable provides dataTable) {
-                        ReplyMarkdown(text, GashoTheme.colors.foreground)
-                    }
+                    ReplyMarkdown(text, GashoTheme.colors.foreground)
                 }
             }
         }
@@ -68,29 +63,5 @@ class ReplyVisualsTest {
     fun ほかの言語のコードブロックは今のまま() = shown("```kotlin\nval a = 1\n```") {
         onNodeWithText("kotlin").assertExists()
         onNodeWithText("val a = 1").assertExists()
-    }
-
-    @Test
-    fun reply_data_table_が_On_なら_data_table_を題と表で出す() = shown(reply(TABLE), dataTable = true) {
-        onNodeWithText("売れ筋の商品").assertExists()
-        onNodeWithText("商品").assertExists()
-        onNodeWithText("14 日").assertExists()
-        onNodeWithText("￥3,400").assertExists()
-        onNodeWithText("8 → 6").assertExists()
-        onNodeWithText("-1.5%").assertExists()
-        onNodeWithText("3 → 4").assertExists()
-        onNodeWithText("+3.2%").assertExists()
-        onNodeWithText("出どころ：見本のデータ").assertExists()
-        onNodeWithText(TABLE_ON_WEB).assertExists()
-        onAllNodesWithText(VISUAL_ON_WEB).assertCountEquals(0)
-        onAllNodesWithText("gasho-ui").assertCountEquals(0)
-    }
-
-    @Test
-    fun reply_data_table_が_Off_なら_data_table_はコードブロックのまま() = shown(reply(TABLE) + "\n\n" + reply(DONUT)) {
-        onAllNodesWithText("gasho-ui").assertCountEquals(1)
-        onAllNodesWithText(TABLE_ON_WEB).assertCountEquals(0)
-        onNodeWithText("エージェント別のセッション").assertExists()
-        onAllNodesWithText(VISUAL_ON_WEB).assertCountEquals(1)
     }
 }

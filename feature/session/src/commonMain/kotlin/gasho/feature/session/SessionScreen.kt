@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -134,16 +133,14 @@ private fun Shown(ui: SessionUiState.Shown, actions: SessionActions, headerShown
         Box(Modifier.fillMaxWidth().weight(1f)) {
             // セッションが変わったら、スクロールと開いた畳みを捨てる。
             key(ui.machine.id, ui.session.sessionId) {
-                CompositionLocalProvider(LocalReplyDataTable provides ui.dataTable) {
-                    Transcript(
-                        state = ui.transcript,
-                        source = ui.media,
-                        onLoadOlder = actions.onLoadOlder,
-                        onRetry = actions.onRetry,
-                        pending = ui.pending,
-                        footer = { ComposerView(ui.composer, actions.composer) },
-                    )
-                }
+                Transcript(
+                    state = ui.transcript,
+                    source = ui.media,
+                    onLoadOlder = actions.onLoadOlder,
+                    onRetry = actions.onRetry,
+                    pending = ui.pending,
+                    footer = { ComposerView(ui.composer, actions.composer) },
+                )
             }
         }
         SessionFooterView(ui.footer, actions.onReadUsage, visible)

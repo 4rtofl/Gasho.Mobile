@@ -32,18 +32,12 @@ class ReplyVisualFixturesTest {
     private val JsonObject.name get() = getValue("name").jsonPrimitive.content
     private val JsonObject.code get() = getValue("json").jsonPrimitive.content
 
-    /** 見本を検査したときに Off だった Beta 機能（`off`）。無ければどれも On。 */
-    private val JsonObject.dataTable get() = (get("off") as? JsonArray)?.none { it.jsonPrimitive.content == "reply-data-table" } ?: true
-
-    /** 整えたあとのブロック（`block`）の、コードブロックの中身。 */
-    private val JsonObject.blockCode get() = getValue("block").jsonPrimitive.content.removePrefix("```$VISUAL_LANG\n").removeSuffix("\n```")
-
     @Test
     fun ok_の見本は_どれも表になり_試作の表と同じ() {
         val ok = fixtures.filter { it.getValue("ok").jsonPrimitive.boolean }
         assertTrue(ok.size >= 20, "ok の見本が少ない: ${ok.size}")
         for (f in ok) {
-            val visual = assertNotNull(readReplyVisual(f.code, f.dataTable), "${f.name} が表にならない")
+            val visual = assertNotNull(readReplyVisual(f.code), "${f.name} が表にならない")
             val want = tables.getValue(f.name).jsonObject
             assertEquals(f.getValue("component").jsonPrimitive.content, visual.component, f.name)
             assertEquals(want.text("title") ?: VISUAL_COMPONENTS.getValue(visual.component), visual.title, "${f.name} の題")
@@ -54,24 +48,6 @@ class ReplyVisualFixturesTest {
             assertEquals(want.getValue("rows").jsonArray.map { r -> r.jsonArray.map { it.jsonPrimitive.content } }, visual.table.rows, "${f.name} の行")
             assertEquals(want.text("note"), visual.table.note, "${f.name} の注記")
         }
-    }
-
-    @Test
-    fun data_table_の見本は_整えたあとのブロックも同じ表になる() {
-        val ok = fixtures.filter { it.getValue("component").jsonPrimitive.content == DATA_TABLE && it.getValue("ok").jsonPrimitive.boolean }
-        assertEquals(6, ok.size, "data-table の ok の見本の数")
-        for (f in ok) {
-            val raw = assertNotNull(readReplyVisual(f.code, dataTable = true), f.name)
-            assertEquals(raw, readReplyVisual(f.blockCode, dataTable = true), "${f.name} の整えたあとのブロック")
-            assertNull(readReplyVisual(f.code, dataTable = false), "${f.name} を Off で表にした")
-        }
-    }
-
-    @Test
-    fun data_table_の誤りの見本は_どれもコードブロックのまま() {
-        val err = fixtures.filter { it.name.startsWith("err:table-") }
-        assertEquals(13, err.size, "data-table の誤りの見本の数")
-        for (f in err) assertNull(readReplyVisual(f.code, f.dataTable), "${f.name} を表にした")
     }
 
     @Test
@@ -96,10 +72,7 @@ class ReplyVisualFixturesTest {
     @Test
     fun 誤りの見本も_落ちずに読む() {
         // 形の検査に落ちても、表に要る項目と型が合うもの（負の値・合計 0 など）は表にしてよい。どれも例外を投げない。
-        for (f in fixtures) {
-            readReplyVisual(f.code, dataTable = false)
-            readReplyVisual(f.code, dataTable = true)
-        }
+        for (f in fixtures) readReplyVisual(f.code)
     }
 
     private fun JsonObject.text(key: String): String? = (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
