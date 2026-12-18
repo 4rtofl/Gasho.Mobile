@@ -80,7 +80,7 @@ class TranscriptWidthTest {
     fun 幅の広い形では_返答と入力欄がどちらも_768dp_で真ん中に寄る() = assertAligned(1180, left = 206f, right = 974f)
 
     @Test
-    fun 768dp_に近い幅では_返答と入力欄がどちらも左右に_24dp_を取る() = assertAligned(800, left = 24f, right = 776f)
+    fun 幅が_768dp_に近いと_返答と入力欄がどちらも左右に_24dp_を取る() = assertAligned(800, left = 24f, right = 776f)
 
     @Test
     fun 狭い形では_返答と入力欄がどちらも左右に_16dp_を取る() = assertAligned(393, left = 16f, right = 377f)
