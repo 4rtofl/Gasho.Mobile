@@ -51,6 +51,43 @@ class AccountUsageTest {
     }
 
     @Test
+    fun Antigravity_の使用量を_antigravity_で読む() {
+        val message = read(
+            """{"type":"machine.usage","machine":"m1","agent":"antigravity","account":"a1","usage":{"antigravity":{
+                "at":1700000000000,"groups":[
+                  {"name":"Gemini Models","models":["Gemini 4 Neon"],"fiveHour":{"percent":12,"resetsAt":1700000300000},"weekly":{"percent":40}},
+                  {"name":"Claude and GPT models","models":[]}]}}}""",
+        )
+
+        val usage = assertIs<HubToClient.MachineUsage>(message)
+        assertEquals(UsageAgent.Antigravity, usage.agent)
+        assertEquals(
+            AntigravityUsage(
+                at = 1700000000000,
+                groups = listOf(
+                    AntigravityUsageGroup(
+                        name = "Gemini Models",
+                        models = listOf("Gemini 4 Neon"),
+                        fiveHour = PlanUsageWindow(percent = 12.0, resetsAt = 1700000300000),
+                        weekly = PlanUsageWindow(percent = 40.0),
+                    ),
+                    AntigravityUsageGroup(name = "Claude and GPT models", models = emptyList()),
+                ),
+            ),
+            usage.usage?.antigravity,
+        )
+    }
+
+    @Test
+    fun Antigravity_の使用量を読める_MachineInfo_を読む() {
+        val message = read(
+            """{"type":"machine","machine":{"id":"m1","name":"mac","connected":true,"lastSeen":1700000000000,"sessions":[],"canReadAntigravityUsage":true}}""",
+        )
+
+        assertEquals(true, assertIs<HubToClient.Machine>(message).machine.canReadAntigravityUsage)
+    }
+
+    @Test
     fun アカウントを言わない今までの使用量も読む() {
         val message = read(
             """{"type":"machine.usage","machine":"m1","usage":{"usage":{"at":1700000000000,"available":false,"models":[]}}}""",
@@ -61,6 +98,7 @@ class AccountUsageTest {
         assertNull(usage.account)
         assertNull(usage.usage?.usage?.account)
         assertNull(usage.usage?.codex)
+        assertNull(usage.usage?.antigravity)
     }
 
     @Test

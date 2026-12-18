@@ -87,6 +87,23 @@ data class CodexLimits(
     val at: RoundedLong,
 )
 
+/** Antigravity のモデルの 1 つのグループ（`AntigravityUsageGroup`）。グループの中のモデルは、5 時間と週の上限を分け合う。 */
+@Serializable
+data class AntigravityUsageGroup(
+    val name: String,
+    /** agy が呼ぶモデルの名前。 */
+    val models: List<String>,
+    val fiveHour: PlanUsageWindow? = null,
+    val weekly: PlanUsageWindow? = null,
+)
+
+/** `agy usage --json` で読んだ、Antigravity のアカウントの上限（`AntigravityUsage`）。agy が言わないときは `groups` が空。 */
+@Serializable
+data class AntigravityUsage(
+    val at: RoundedLong,
+    val groups: List<AntigravityUsageGroup>,
+)
+
 /** Gasho サーバーが知っている working server のプランの使用量（`MachineUsage`）。 */
 @Serializable
 data class MachineUsage(
@@ -94,6 +111,7 @@ data class MachineUsage(
     val error: String? = null,
     val reading: Boolean? = null,
     val codex: CodexLimits? = null,
+    val antigravity: AntigravityUsage? = null,
 )
 
 /** 返答ごとに Claude Code が記録するトークン（`TokenUsage`）。 */

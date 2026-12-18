@@ -111,6 +111,8 @@ data class MachineInfo(
     val canListSkills: Boolean? = null,
     val canReadUsage: Boolean? = null,
     val canReadAccountUsage: Boolean? = null,
+    /** Antigravity のアカウントの使用量も `usage.get` で読むか（4rtofl/Gasho.Epic#1053）。古い gasho-daemon には無い。 */
+    val canReadAntigravityUsage: Boolean? = null,
     /** `MachineAgents`。キーは [AgentKind] の値。入っていないエージェントは無い。 */
     val agents: Map<String, AgentInfo>? = null,
     val canManageAccounts: Boolean? = null,
