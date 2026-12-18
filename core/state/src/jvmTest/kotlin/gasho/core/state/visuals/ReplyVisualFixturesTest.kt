@@ -59,7 +59,7 @@ class ReplyVisualFixturesTest {
     @Test
     fun data_table_の見本は_整えたあとのブロックも同じ表になる() {
         val ok = fixtures.filter { it.getValue("component").jsonPrimitive.content == DATA_TABLE && it.getValue("ok").jsonPrimitive.boolean }
-        assertEquals(5, ok.size, "data-table の ok の見本の数")
+        assertEquals(6, ok.size, "data-table の ok の見本の数")
         for (f in ok) {
             val raw = assertNotNull(readReplyVisual(f.code, dataTable = true), f.name)
             assertEquals(raw, readReplyVisual(f.blockCode, dataTable = true), "${f.name} の整えたあとのブロック")
