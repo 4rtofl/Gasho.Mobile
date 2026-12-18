@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import gasho.core.designsystem.GashoTheme
 import gasho.core.designsystem.component.Icon
@@ -159,10 +160,11 @@ internal fun Transcript(
     LaunchedEffect(footerHeight) {
         if (atBottom && shown) listState.requestScrollToItem((listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
     }
-    // `px-4 md:px-6`。行は `max-w-3xl`（余白を含めて 768dp）で真ん中に寄せ、入力欄はその余白の内側で 768dp まで広げる。
+    // `px-4 md:px-6`。行と入力欄は、どちらもこの余白の内側で 768dp（`max-w-3xl`）まで広げて真ん中に寄せ、左右の端をそろえる
+    // （4rtofl/Gasho.Epic#1055）。
     val inset = if (isDesktop()) 24.dp else 16.dp
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val side = inset + ((maxWidth - CHAT_MAX_WIDTH) / 2).coerceAtLeast(0.dp)
+        val side = chatSide(maxWidth, inset)
         CompositionLocalProvider(LocalToolResults provides results, LocalMediaSource provides source) {
             LazyColumn(
                 Modifier
@@ -229,6 +231,9 @@ internal fun Transcript(
 
 /** 会話の行と入力欄の幅の上限（Web の `max-w-3xl`）。 */
 private val CHAT_MAX_WIDTH = 768.dp
+
+/** 幅 [width] の中で、会話の行の左右に空ける幅。入力欄と同じく、[inset] の内側で [CHAT_MAX_WIDTH] まで広げて真ん中に寄せる。 */
+internal fun chatSide(width: Dp, inset: Dp): Dp = maxOf(inset, (width - CHAT_MAX_WIDTH) / 2)
 
 /** 組み立てのあいだに読み書きする、最後に出した行の数（状態にすると、書いたときに組み立て直す）。 */
 private class Seen {
