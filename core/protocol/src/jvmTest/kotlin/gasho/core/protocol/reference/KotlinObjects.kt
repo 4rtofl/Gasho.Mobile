@@ -12,6 +12,8 @@ import gasho.core.protocol.MachineAccounts
 import gasho.core.protocol.AskedOption
 import gasho.core.protocol.AskedQuestion
 import gasho.core.protocol.BackgroundTask
+import gasho.core.protocol.AntigravityUsage
+import gasho.core.protocol.AntigravityUsageGroup
 import gasho.core.protocol.BetaConcluded
 import gasho.core.protocol.BetaFeature
 import gasho.core.protocol.BetaInfo
@@ -114,6 +116,8 @@ val KOTLIN_OBJECTS: Map<String, SerialDescriptor> = mapOf(
     "MachineUsage" to MachineUsage.serializer().descriptor,
     "CodexLimitWindow" to CodexLimitWindow.serializer().descriptor,
     "CodexLimits" to CodexLimits.serializer().descriptor,
+    "AntigravityUsage" to AntigravityUsage.serializer().descriptor,
+    "AntigravityUsageGroup" to AntigravityUsageGroup.serializer().descriptor,
     "TokenUsage" to TokenUsage.serializer().descriptor,
     "SentFile" to SentFile.serializer().descriptor,
     "SentFiles" to SentFiles.serializer().descriptor,
