@@ -184,8 +184,9 @@ value class UsageAgent(val value: String) {
     companion object {
         val Claude = UsageAgent("claude")
         val Codex = UsageAgent("codex")
+        val Antigravity = UsageAgent("antigravity")
 
-        val known: List<UsageAgent> = listOf(Claude, Codex)
+        val known: List<UsageAgent> = listOf(Claude, Codex, Antigravity)
     }
 }
 
