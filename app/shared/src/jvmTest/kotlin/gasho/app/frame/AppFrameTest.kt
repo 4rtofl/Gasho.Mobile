@@ -310,9 +310,12 @@ class AppFrameTest {
         assertEquals(SessionCommand.SessionPin(SampleWorld.Ids.IDLE, pinned = false), assertNotNull(sentCommand { it is SessionCommand.SessionPin }).command)
     }
 
-    /** タブの行の [names] のタブを、左から並んだ順にする（名前を出しているタブだけ）。 */
+    /**
+     * タブの行の [names] のタブを、左から並んだ順にする（名前を出しているタブだけ）。スマホの幅では行の外にはみ出たタブの
+     * `boundsInRoot` が 0 になるので、切られない位置（`positionInRoot`）で比べる。
+     */
     private fun ComposeUiTest.tabsInOrder(vararg names: String): List<String> = names.sortedBy { name ->
-        onNode(hasText(name) and hasAnyAncestor(hasContentDescription("この worktree のセッション"))).fetchSemanticsNode().boundsInRoot.left
+        onNode(hasText(name) and hasAnyAncestor(hasContentDescription("この worktree のセッション"))).fetchSemanticsNode().positionInRoot.x
     }
 
     // 4rtofl/Gasho.Mobile#91
