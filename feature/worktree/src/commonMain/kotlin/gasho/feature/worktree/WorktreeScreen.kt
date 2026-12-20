@@ -59,6 +59,8 @@ class WorktreeActions(
     val onAction: (SessionActionRequest) -> Unit,
     /** セッションのタブを固定する（false なら解除する）。できなければ理由を返す。 */
     val onPin: suspend (SessionInfo, pinned: Boolean) -> String? = { _, _ -> null },
+    /** worktree のタブの並びを、この端末に置く（null なら消す）。 */
+    val onTabOrder: (worktree: String, ids: List<String>?) -> Unit = { _, _ -> },
     /** タブの左の過去の会話。 */
     val history: SessionHistoryActions,
     /** 画面の上のお知らせ。 */
@@ -73,12 +75,13 @@ class WorktreeActions(
     val onForget: () -> Unit,
 )
 
+/** [tabOrder]: この端末で並べた、この worktree のタブの順（null なら始めた順）。 */
 @Composable
-fun WorktreeScreen(ui: WorktreeUiState, actions: WorktreeActions, view: (@Composable () -> Unit)? = null) {
+fun WorktreeScreen(ui: WorktreeUiState, actions: WorktreeActions, view: (@Composable () -> Unit)? = null, tabOrder: List<String>? = null) {
     when (ui) {
         is WorktreeUiState.NotFound -> NotFound(ui, actions.onHome)
         is WorktreeUiState.Redirect -> LaunchedEffect(ui.sessionId) { actions.onOpenSession(ui.sessionId, true) }
-        is WorktreeUiState.Shown -> Shown(ui, actions, view)
+        is WorktreeUiState.Shown -> Shown(ui, actions, view, tabOrder)
     }
 }
 
@@ -98,7 +101,7 @@ private fun NotFound(ui: WorktreeUiState.NotFound, onHome: () -> Unit) {
 }
 
 @Composable
-private fun Shown(ui: WorktreeUiState.Shown, actions: WorktreeActions, view: (@Composable () -> Unit)?) {
+private fun Shown(ui: WorktreeUiState.Shown, actions: WorktreeActions, view: (@Composable () -> Unit)?, tabOrder: List<String>?) {
     val worktree = ui.worktree
     val machine = worktree.machine
     val launch = rememberWorktreeLaunch(worktree.id)
@@ -133,6 +136,8 @@ private fun Shown(ui: WorktreeUiState.Shown, actions: WorktreeActions, view: (@C
             onNotice = actions.onNotice,
             pins = ui.pins,
             onPin = actions.onPin,
+            order = tabOrder,
+            onOrder = { ids -> actions.onTabOrder(worktree.id, ids) },
         )
         // プラグインの画面は、タブの下の本文の代わりに出す（`min-h-0 flex-1 overflow-y-auto`）。
         if (view != null) {

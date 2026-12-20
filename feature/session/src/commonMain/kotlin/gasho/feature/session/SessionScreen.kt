@@ -59,6 +59,8 @@ class SessionActions(
     val onAction: (SessionActionRequest) -> Unit,
     /** セッションのタブを固定する（false なら解除する）。できなければ理由を返す。 */
     val onPin: suspend (SessionInfo, pinned: Boolean) -> String? = { _, _ -> null },
+    /** worktree のタブの並びを、この端末に置く（null なら消す）。 */
+    val onTabOrder: (worktree: String, ids: List<String>?) -> Unit = { _, _ -> },
     /** タブの左の過去の会話。 */
     val history: SessionHistoryActions,
     /** 画面の上のお知らせ。 */
@@ -76,6 +78,7 @@ class SessionActions(
  * セッションの画面（Web の `views/session.tsx` の `SessionView`）。上から「Gasho の外で…」の帯、タブの行、ヘッダー
  * （[headerShown] のときだけ）、会話、下の欄。[visible]: アプリが見えているか（見えているあいだだけ、使用量を頼む）。
  * [headerToggle] は、タブの行の右端に出す、ヘッダーを出し入れするボタン（幅の広い形。スマホでは上のバーにある）。
+ * [tabOrder]: この端末で並べた、このセッションの worktree のタブの順（null なら始めた順）。
  */
 @Composable
 fun SessionScreen(
@@ -84,15 +87,23 @@ fun SessionScreen(
     headerShown: Boolean,
     visible: Boolean = true,
     headerToggle: (@Composable () -> Unit)? = null,
+    tabOrder: List<String>? = null,
 ) {
     when (ui) {
         is SessionUiState.NotShown -> SessionNotShown(ui, actions.onHome)
-        is SessionUiState.Shown -> Shown(ui, actions, headerShown, visible, headerToggle)
+        is SessionUiState.Shown -> Shown(ui, actions, headerShown, visible, headerToggle, tabOrder)
     }
 }
 
 @Composable
-private fun Shown(ui: SessionUiState.Shown, actions: SessionActions, headerShown: Boolean, visible: Boolean, headerToggle: (@Composable () -> Unit)?) {
+private fun Shown(
+    ui: SessionUiState.Shown,
+    actions: SessionActions,
+    headerShown: Boolean,
+    visible: Boolean,
+    headerToggle: (@Composable () -> Unit)?,
+    tabOrder: List<String>?,
+) {
     val worktree = ui.worktree
     val launch = rememberWorktreeLaunch(worktree.id)
     Column(Modifier.fillMaxSize()) {
@@ -128,6 +139,8 @@ private fun Shown(ui: SessionUiState.Shown, actions: SessionActions, headerShown
             onNotice = actions.onNotice,
             pins = ui.pins,
             onPin = actions.onPin,
+            order = tabOrder,
+            onOrder = { ids -> actions.onTabOrder(worktree.id, ids) },
             trailing = headerToggle,
         )
         if (headerShown) SessionHeaderView(ui.header, actions.onHome, actions.onOpenPanel)

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
@@ -44,6 +45,7 @@ import gasho.core.protocol.HubToClient
 import gasho.core.protocol.MachineInfo
 import gasho.core.protocol.ReleaseChannel
 import gasho.core.protocol.SessionCommand
+import gasho.core.protocol.SessionInfo
 import gasho.core.protocol.WorktreeChanges
 import gasho.core.state.AppStore
 import gasho.core.state.route.Route
@@ -258,8 +260,11 @@ class AppFrameTest {
     private fun ComposeUiTest.sentCommand(match: (SessionCommand) -> Boolean): ClientToHub.Command? =
         runOnUiThread { hub.commands().lastOrNull { match(it.command) } }
 
-    /** 見本の一覧を、タブの固定（Beta 機能）を有効にし、Mac Studio が固定を受け、[pinned] のセッションを固定した形で送り直す。 */
-    private fun ComposeUiTest.sayPins(vararg pinned: String) {
+    /**
+     * 見本の一覧を、タブの固定（Beta 機能）を有効にし、Mac Studio が固定を受け、[pinned] のセッションを固定した形で送り直す。
+     * [extra] は、Mac Studio に足すセッション。
+     */
+    private fun ComposeUiTest.sayPins(vararg pinned: String, extra: List<SessionInfo> = emptyList()) {
         val feature = BetaFeature(
             id = SESSION_TAB_PIN,
             name = "セッションのタブの固定",
@@ -275,7 +280,7 @@ class AppFrameTest {
         )
         val snapshot = SampleWorld.snapshot(NOW, offline = true)
         val machines = snapshot.machines.map { m ->
-            if (m.id != SampleWorld.MAC_STUDIO) m else m.copy(canPinSessions = true, sessions = m.sessions.map { it.copy(pinned = (it.sessionId in pinned).takeIf { p -> p }) })
+            if (m.id != SampleWorld.MAC_STUDIO) m else m.copy(canPinSessions = true, sessions = (m.sessions + extra).map { it.copy(pinned = (it.sessionId in pinned).takeIf { p -> p }) })
         }
         runOnUiThread { hub.say(snapshot.copy(machines = machines, beta = BetaInfo(ReleaseChannel.Beta, listOf(feature), emptyList()))) }
         waitForIdle()
@@ -303,6 +308,46 @@ class AppFrameTest {
         onNodeWithText("固定を解除").performClick()
         waitForIdle()
         assertEquals(SessionCommand.SessionPin(SampleWorld.Ids.IDLE, pinned = false), assertNotNull(sentCommand { it is SessionCommand.SessionPin }).command)
+    }
+
+    /** タブの行の [names] のタブを、左から並んだ順にする（名前を出しているタブだけ）。 */
+    private fun ComposeUiTest.tabsInOrder(vararg names: String): List<String> = names.sortedBy { name ->
+        onNode(hasText(name) and hasAnyAncestor(hasContentDescription("この worktree のセッション"))).fetchSemanticsNode().boundsInRoot.left
+    }
+
+    // 4rtofl/Gasho.Mobile#91
+    @Test
+    fun 固定を解除したタブは固定していないタブの先頭に並び_固定を断られたら並びを戻す() = withSession(SampleWorld.Ids.IDLE) {
+        // 同じ worktree に、先に始めたセッションを 2 つ足す。始めた順は「#38 先に始めた」「#38 次に始めた」「#38 一覧の並べ順」。
+        val idle = SampleWorld.snapshot(NOW, offline = true).machines.first { it.id == SampleWorld.MAC_STUDIO }.sessions.first { it.sessionId == SampleWorld.Ids.IDLE }
+        val started = assertNotNull(idle.startedAt)
+        val extra = listOf(
+            idle.copy(sessionId = "38000000-0000-4000-8000-000000000001", name = "#38 先に始めた", startedAt = started - 2 * 3_600_000L),
+            idle.copy(sessionId = "38000000-0000-4000-8000-000000000002", name = "#38 次に始めた", startedAt = started - 3_600_000L),
+        )
+        sayPins(SampleWorld.Ids.IDLE, extra = extra)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(isSelected() and hasContentDescription("#38 一覧の並べ順")).fetchSemanticsNodes().isNotEmpty() }
+        onNode(isSelected() and hasContentDescription("#38 一覧の並べ順")).performTouchInput { longClick() }
+        waitForIdle()
+        onNodeWithText("固定を解除").performClick()
+        waitForIdle()
+        val unpin = assertNotNull(sentCommand { it is SessionCommand.SessionPin })
+        runOnUiThread { hub.answer(CommandResult(ok = true), unpin) }
+        sayPins(extra = extra)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(isSelected() and hasText("#38 一覧の並べ順")).fetchSemanticsNodes().isNotEmpty() }
+        val unpinned = listOf("#38 一覧の並べ順", "#38 先に始めた", "#38 次に始めた")
+        assertEquals(unpinned, tabsInOrder("#38 次に始めた", "#38 先に始めた", "#38 一覧の並べ順"))
+
+        // 固定を送ると、答えを待たずに先頭へ動き、断られたら元の並びに戻る。
+        onNode(hasText("#38 次に始めた") and hasAnyAncestor(hasContentDescription("この worktree のセッション"))).performScrollTo().performTouchInput { longClick() }
+        waitForIdle()
+        onNodeWithText("タブを固定").performClick()
+        waitForIdle()
+        assertEquals(listOf("#38 次に始めた", "#38 一覧の並べ順", "#38 先に始めた"), tabsInOrder(*unpinned.toTypedArray()))
+        val pin = waitSent(after = unpin) { it is SessionCommand.SessionPin }
+        runOnUiThread { hub.answer(CommandResult(ok = false, error = "このセッションは一覧にありません。"), pin) }
+        waitUntil(timeoutMillis = 5_000) { tabsInOrder(*unpinned.toTypedArray()) == unpinned }
+        assertTrue(shows("「#38 次に始めた」：このセッションは一覧にありません。"))
     }
 
     @Test

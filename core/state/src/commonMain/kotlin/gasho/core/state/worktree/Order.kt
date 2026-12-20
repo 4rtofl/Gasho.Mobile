@@ -4,9 +4,10 @@
 
 package gasho.core.state.worktree
 
-// Web の `apps/web/src/lib/order.ts` の写し（Gasho.Web 6eaa88c）。ドラッグで並べたドロワーの worktree の並びと、ホームのタイルの並び。
+// Web の `apps/web/src/lib/order.ts` の写し（Gasho.Web 6eaa88c。[arrangeTabs] は 4e567f7）。ドラッグで並べたドロワーの worktree の並び、
+// ホームのタイルの並びと、タブを固定したときに並べたセッションのタブの並び。
 // Web はブラウザーの localStorage に置き、アプリは同じキーで端末の設定に置く（`gasho.core.state.prefs`）。保存した並びが無ければ、
-// worktree は最後に使った順、タイルは既定の順にする。
+// worktree は最後に使った順、タイルは既定の順、タブは始めた順にする。
 
 /** ドロワーの worktree をドラッグで並べた並びを保存するキー（Web の `App.tsx` の `WORKTREE_ORDER_KEY`）。中身は worktree の id の JSON の配列。 */
 const val WORKTREE_ORDER_KEY = "gasho.worktreeOrder"
@@ -29,6 +30,17 @@ fun arrangeSessions(ids: List<String>, saved: List<String>?): List<String> {
     val shown = ids.toHashSet()
     val placed = saved.toHashSet()
     return ids.filter { it !in placed } + saved.filter { it in shown }.distinct()
+}
+
+/**
+ * 保存した並びにした worktree のタブ（Web の `arrangeTabs`）。保存した並びに無いタブ（そのあとに始めた、またはフォークしたセッション）は、
+ * 渡した順（始めた順）で後ろ（「＋」の前）に置く。今無い id は出さない。
+ */
+fun arrangeTabs(ids: List<String>, saved: List<String>?): List<String> {
+    if (saved == null) return ids.toList()
+    val shown = ids.toHashSet()
+    val placed = saved.toHashSet()
+    return saved.filter { it in shown }.distinct() + ids.filter { it !in placed }
 }
 
 /**
