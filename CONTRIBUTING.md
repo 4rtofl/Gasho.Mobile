@@ -47,6 +47,18 @@ gh run view <run の ID> -R 4rtofl/Gasho.Mobile --log-failed
 
 試す前にマージされたくないときは、Draft の PR（`gh pr create --draft`）で CI を回します。sub PR の自動マージは Draft を対象にしませんが、CI の `pull_request` は Draft でも走ります。手元でビルドするのは、利用者が頼んだときと、GitHub Actions が使えないときだけです。
 
+## CI の iOS のジョブ
+
+`iOS のテストとビルド`（macOS）は、共通のテストを iOS のシミュレーターで流し（どの run でも）、iOS のアプリをシミュレーター向けにビルドします（署名しない）。アプリのビルド（step の「Xcode のプロジェクトを作る」と「iOS のアプリをシミュレーター向けにビルドする（署名しない）」）は、main への push と手で動かす run ではいつも流し、PR では、アプリのビルドが落ちうるファイルを変えたときだけ流します。流さないときも、job は success で終わります。
+
+- アプリのビルドが要るファイルは、`tools/ci/ios_app_build.py` の `APP_PATHS` にあります。`app/ios/`、`app/shared/` のうちアプリが読み込む部分（`build.gradle.kts`・`commonMain`・`iosMain` など。画面のテストの画像・`jvmMain`・`androidMain` は入れない）、どこかの `*.gradle.kts`、`build-logic/`・`gradle/`・`gradle.properties`・`gradlew`、`.github/workflows/ci.yml` と、この判定のスクリプトです
+- ほかのモジュールの Kotlin のコードは、テストの実行ファイルを作るときに iOS 向けにコンパイルしてリンクするので、アプリのビルドを流さない PR でも確かめます
+- 判定の結果と、当たったファイルは、step の「iOS のアプリをシミュレーター向けにビルドするかを決める」のログに出ます。判定の試験（`tools/ci/ios_app_build_test.py`）は、`デスクトップのテスト` で流します
+
+## CI のキャッシュ
+
+キャッシュ（Gradle・`~/.konan`・Robolectric）は、main への push の run だけが残します。PR と手で動かす run は、main のキャッシュを読むだけです。main への push の run の最後に、job の `古いキャッシュを片付ける`（必須のチェックではありません）が、その run が読みも作りもしなかった、同じ前置きの古いキャッシュを消します（`tools/ci/stale_caches.py`。試験は `tools/ci/stale_caches_test.py` で、`デスクトップのテスト` で流します）。残っているキャッシュは `gh api repos/4rtofl/Gasho.Mobile/actions/caches` で見られます。
+
 ## APK を受け取る
 
 Android のデバッグ用の APK が要るとき（実機やエミュレーターに入れて動きを確かめる）は、手元でビルドせず、`.github/workflows/build.yml`（`Build`）に GitHub Actions でビルドさせて受け取ります。push したブランチの `:app:android:assembleDebug` を流し、APK を Artifact `build-android` の一番上に 7 日置きます。iOS のシミュレーター用のアプリは置きません（シミュレーターは macOS でしか動かないため。iOS のビルドは PR の CI が確かめます）。

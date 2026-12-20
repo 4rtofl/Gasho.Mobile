@@ -145,3 +145,9 @@ Gasho.Mobile を作るときに決めたことと、その理由。4rtofl/Gasho.
 **決めたこと**: CI では、Google が置いている Maven Central の写し（`maven-central.storage-download.googleapis.com/maven2/`）を Maven Central より先に見る。写しに無いものだけを Maven Central から取る。手元では Maven Central から直に取る。部品を取れなかったときは、間を空けて 6 回まで取り直す（`gradle.properties`）。
 
 **理由**: GitHub Actions の Ubuntu の runner に、Maven Central が 429（要求が多すぎる）を返し、新しく足した部品（`ktor-client-mock`）を 2 回続けて取れなかった。CI のキャッシュに無い部品を足すたびに起きる。写しの中身は Maven Central と同じ。
+
+## CI の iOS のアプリのビルドとキャッシュ（4rtofl/Gasho.Epic#1165）
+
+**決めたこと**: CI の `iOS のテストとビルド` で、iOS のアプリのシミュレーター向けのビルド（XcodeGen と `xcodebuild`）は、main への push と手で動かす run と、アプリのビルドが落ちうるファイル（`app/ios`、`app/shared` のアプリが読み込む部分、`*.gradle.kts` と Gradle の設定、`ci.yml`）を変えた PR だけで流す。判定は `tools/ci/ios_app_build.py` に置き、試験を `デスクトップのテスト` で流す。共通のテストは、どの run でも iOS のシミュレーターで流す。キャッシュは main への push の run だけが残し、その run の最後に、run が読みも作りもしなかった同じ前置きの古いキャッシュを消す（`tools/ci/stale_caches.py`）。
+
+**理由**: Gasho の組織は macOS のランナーを同時に動かせる数が少なく、Gasho のリポジトリで取り合う。アプリのビルドは 1 回に約 4 分かかり、macOS の枠をふさぐ。Kotlin のコードの間違いは、テストの実行ファイルを作るときに全てのモジュールの iosMain をコンパイルしてリンクするので見つかる。テストで見つからないのは、Swift のコード・Xcode のプロジェクト・Swift から見える framework の API と、framework が static なので Xcode が最後にリンクするときに要る部品の設定だけ。判定から漏れた変更は、main への push の run で見つかる。キャッシュは鍵が変わるたびに別に残り、リポジトリの上限（10 GB）に達して、新しいものが押し出されていた。
