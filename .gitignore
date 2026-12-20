@@ -21,3 +21,4 @@ DerivedData/
 
 # Kotlin/Native
 *.klib.tmp
+__pycache__/

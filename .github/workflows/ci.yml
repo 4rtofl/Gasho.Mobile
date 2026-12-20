@@ -38,6 +38,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # キャッシュは main への push の run だけが残す。PR は main のキャッシュを読むだけにする。
+          cache-read-only: ${{ github.event_name != 'push' }}
       - name: 日本語の字体を入れる
         # 等幅の字体に無い日本語の字は、端末の日本語の字体で描かれる。ランナーには日本語の字体が無く、太い字で描かれるので、
         # 端末と同じく日本語の字体を入れる（docs/decisions.md の「画面のテストの画像」）。
@@ -49,6 +52,9 @@ jobs:
             echo "::error::feature の下では Color を作らず、GashoTheme.colors を使ってください。"
             exit 1
           fi
+      - name: CI のスクリプトの試験を流す
+        # iOS のアプリをビルドするかの判定と、古いキャッシュの選び方（tools/ci）。
+        run: python3 -m unittest discover -s tools/ci -p '*_test.py'
       - name: 全てのファイルに著作権とライセンスの表示があるかを見る
         # REUSE（https://reuse.software/）。コメントを書けないファイルは REUSE.toml に書く。ルールセットを変えずに済むように、
         # 必須のチェックのこの job で見る。
@@ -89,13 +95,24 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - name: Robolectric が取る Android の部品をキャッシュする
-        uses: actions/cache@v6
+        with:
+          # キャッシュは main への push の run だけが残す。PR は main のキャッシュを読むだけにする。
+          cache-read-only: ${{ github.event_name != 'push' }}
+      - name: Robolectric が取る Android の部品をキャッシュから読む
+        id: robolectric
+        uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Android の host test を流し、アプリをビルドする
         run: ./gradlew :core:client:testAndroidHostTest :app:android:assembleDebug -Pgasho.android=true --continue
+      - name: Robolectric が取る Android の部品をキャッシュに残す
+        # main への push の run だけが残す。
+        if: ${{ github.event_name == 'push' && steps.robolectric.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric.outputs.cache-primary-key }}
       - name: テストの結果を上げる
         if: failure()
         uses: actions/upload-artifact@v7
@@ -112,13 +129,35 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          # PR の run は、main に入れたときのコミット（refs/pull/<番号>/merge）を取る。1 つ目の親（main）と比べて、
+          # PR で変えたファイルを見る。
+          fetch-depth: 2
+      - name: iOS のアプリをシミュレーター向けにビルドするかを決める
+        # main への push と手で動かす run では、いつもビルドする。PR では、アプリのビルドが落ちうるファイル（app/ios・
+        # app/shared・Gradle の設定など）を変えたときだけビルドする。共通のテストは、どの PR でも流す（tools/ci/ios_app_build.py）。
+        id: app
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          changed=
+          if [ "$EVENT" = pull_request ]; then
+            changed=$(git diff --name-only HEAD^1 HEAD)
+          fi
+          build=$(printf '%s\n' "$changed" | python3 tools/ci/ios_app_build.py "$EVENT")
+          echo "build=$build" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - name: Kotlin/Native の道具をキャッシュする
-        uses: actions/cache@v6
+        with:
+          # キャッシュは main への push の run だけが残す。PR は main のキャッシュを読むだけにする。
+          cache-read-only: ${{ github.event_name != 'push' }}
+      - name: Kotlin/Native の道具をキャッシュから読む
+        id: konan
+        uses: actions/cache/restore@v6
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
@@ -130,14 +169,23 @@ jobs:
       - name: 共通のテストを iOS のシミュレーターで流す
         run: ./gradlew iosSimulatorArm64Test -Pgasho.ios=true -Pgasho.android=false --continue
       - name: Xcode のプロジェクトを作る
+        if: ${{ steps.app.outputs.build == 'true' }}
         run: |
           brew install xcodegen
           cd app/ios && xcodegen generate
       - name: iOS のアプリをシミュレーター向けにビルドする（署名しない）
+        if: ${{ steps.app.outputs.build == 'true' }}
         run: |
           xcodebuild -project app/ios/Gasho.xcodeproj -scheme Gasho -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build
+      - name: Kotlin/Native の道具をキャッシュに残す
+        # main への push の run だけが残す。アプリのビルドで取った道具も入れるので、ビルドのあとに残す。
+        if: ${{ github.event_name == 'push' && steps.konan.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.konan
+          key: ${{ steps.konan.outputs.cache-primary-key }}
       - name: テストの結果を上げる
         if: failure()
         uses: actions/upload-artifact@v7
@@ -145,3 +193,33 @@ jobs:
           name: ios-test-reports
           path: '**/build/reports/tests/'
           if-no-files-found: ignore
+
+  cache-cleanup:
+    name: 古いキャッシュを片付ける
+    # main への push の run だけ。どの job も、終わるとき（setup-gradle の post の手順）にキャッシュを残すので、全部の job が
+    # 終わってから、この run が読みも作りもしなかった、同じ前置きの古いキャッシュを消す（tools/ci/stale_caches.py）。
+    # 古いキャッシュが残ると、リポジトリの上限（10 GB）で新しいキャッシュが押し出される。
+    if: ${{ !cancelled() && github.event_name == 'push' }}
+    needs: [desktop, android, ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: 同じ前置きの古いキャッシュを消す
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # job だけを流し直したときも、最初の試行から数える（流し直さなかった job が読んだキャッシュを残す）。
+          since=$(gh api "repos/$REPO/actions/runs/$RUN_ID" -q .created_at)
+          gh api --paginate "repos/$REPO/actions/caches?ref=refs/heads/main&per_page=100" \
+            | python3 tools/ci/stale_caches.py --since "$since" --ref refs/heads/main > "$RUNNER_TEMP/stale.txt"
+          while read -r id; do
+            gh api -X DELETE "repos/$REPO/actions/caches/$id" --silent \
+              || echo "::warning::キャッシュ $id を消せなかった（もう消えたかもしれない）。"
+          done < "$RUNNER_TEMP/stale.txt"
