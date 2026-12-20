@@ -77,6 +77,9 @@ class NeedsAppBuildTest(unittest.TestCase):
             "gradlew",
             "build-logic/build.gradle.kts",
             "build-logic/src/main/kotlin/gasho/buildlogic/GashoPlatforms.kt",
+            # この判定と、iOS の job の手順。
+            ".github/workflows/ci.yml",
+            "tools/ci/ios_app_build.py",
         ]
         for path in paths:
             with self.subTest(path=path):

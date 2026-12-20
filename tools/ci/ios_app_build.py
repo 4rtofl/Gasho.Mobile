@@ -35,7 +35,8 @@ APP_PATHS = [
     "gradle/*",
     "gradle.properties",
     "gradlew",
-    # 一時：省く側を PR の CI で見るため、ci.yml とこのスクリプトを外す（戻す）。
+    ".github/workflows/ci.yml",
+    "tools/ci/ios_app_build.py",
 ]
 
 # 変えたファイルで決める event。ほかの event（main への push・手で動かす run）では、いつもビルドする。
