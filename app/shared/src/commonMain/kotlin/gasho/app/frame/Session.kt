@@ -130,6 +130,7 @@ internal fun Session(
         headerShown = headerShown,
         visible = visible,
         headerToggle = headerToggle,
+        tabOrder = rememberTabOrder(graph, worktree),
         actions = SessionActions(
             onHome = { navigator.go(Route.Home) },
             onOpenSession = { id -> navigator.go(Route.Session(machine, id)) },
@@ -142,6 +143,7 @@ internal fun Session(
             onRemove = { s -> removeSession(store, navigator, machine, s.sessionId) },
             onAction = onAction,
             onPin = { s, pinned -> pinSession(store, machine, s.sessionId, pinned) },
+            onTabOrder = graph.sessionTabs::setOrder,
             history = historyActions(store, navigator, machine, shown?.worktree),
             onNotice = { graph.notice.value = it },
             onDismissOutside = graph.outsideDismissed::dismiss,

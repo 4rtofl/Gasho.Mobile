@@ -27,6 +27,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,9 +68,12 @@ import gasho.core.state.worktree.SessionActionRequest
 import gasho.core.state.worktree.WorktreeSessions
 import gasho.core.state.worktree.agentName
 import gasho.core.state.worktree.agentProblem
+import gasho.core.state.worktree.arrangeTabs
 import gasho.core.state.worktree.canDo
 import gasho.core.state.worktree.choosesAgent
 import gasho.core.state.worktree.offeredAgents
+import gasho.core.state.worktree.putBack
+import gasho.core.state.worktree.rememberSessions
 import gasho.core.state.worktree.sessionActionsUnavailable
 import gasho.core.state.worktree.sessionAgent
 import gasho.core.state.worktree.sessionDot
@@ -85,7 +89,7 @@ data class LaunchButton(val canLaunch: Boolean, val launching: Boolean)
 
 /**
  * worktree のセッションのタブの行（`flex items-center border-b` の中の `nav`）。左から、過去の会話のボタン、Gasho が出す
- * セッションのタブ（始まった順）、「＋」、起動できなかった理由。[current] のタブに下線を引き、最初に見える所まで動かす。
+ * セッションのタブ（始まった順か、[order] の順）、「＋」、起動できなかった理由。[current] のタブに下線を引き、最初に見える所まで動かす。
  *
  * タブを長押しすると、セッションのメニュー（名前の変更・フォーク・削除）を出し、選んだものを [onAction] に渡す（ダイアログは
  * アプリの枠が出す: タブが描き直されても、フォークで画面が変わっても残す）。タブの「×」は、作業を止めるか送信待ちを捨てる
@@ -95,6 +99,8 @@ data class LaunchButton(val canLaunch: Boolean, val launching: Boolean)
  * [trailing] は、タブを横に動かしても見えたままにする行の右端のもの（幅の広い形の、ヘッダーを出し入れするボタン。`mr-2`）。
  * [pins]: Beta 機能 session-tab-pin が有効か。有効なら、長押しのメニューで固定と解除をし（[onPin]。できなければ理由を返す）、
  * 固定したタブを左端にまとめて、状態の点とエージェントの印だけを出し、×を出さない（Chrome のタブの固定と同じ）。
+ * [order]: この端末で並べたタブの順（Web の `useSavedOrder`。null なら始めた順）。固定したタブは固定したタブの後ろに、解除したタブは
+ * 固定していないタブの先頭に置き、その順を [onOrder] で置く（Web はドラッグでも並べるが、アプリは固定と解除のときだけ並べる）。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -115,20 +121,44 @@ fun SessionTabs(
     modifier: Modifier = Modifier,
     pins: Boolean = false,
     onPin: suspend (SessionInfo, pinned: Boolean) -> String? = { _, _ -> null },
+    order: List<String>? = null,
+    onOrder: (List<String>?) -> Unit = {},
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = GashoTheme.colors
     val machine = worktree.machine
     val scope = rememberCoroutineScope()
+    val byId = worktree.sessions.associateBy { it.sessionId }
+    val isPinned = { id: String -> pins && byId[id]?.pinned == true }
+    val started = worktree.sessions.map { it.sessionId }
+    val arranged = arrangeTabs(started, order)
+    // [ids] を、固定したタブと固定していないタブの 2 つの列に分けたもの（Web の `lists`）。
+    val lists = { ids: List<String> -> ids.partition(isPinned).toList() }
+    // 答えを待つあいだに、ほかのタブの固定や解除で並びが変わることがある。断られたタブは、最後に描いた並びで、そのタブの列の中で
+    // 戻す。始めた順と同じに見えるなら、並びを置かない（Web の `commit`）。
+    val putBackTab by rememberUpdatedState { id: String, before: List<String> ->
+        val ids = lists(arranged).flatMap { if (id in it) putBack(it, id, before) else it }
+        onOrder(if (ids == lists(started).flatten()) null else rememberSessions(ids, order))
+    }
     val pin = if (!pins) {
         null
     } else {
         { s: SessionInfo, pinned: Boolean ->
-            scope.launch { onPin(s, pinned)?.let { onNotice("「${sessionLabel(s)}」：$it") } }
+            // 固定したら固定したタブの後ろ、解除したら固定していないタブの先頭（Web の `pin`）。gasho-daemon が答えより先に一覧を送るので
+            // 先に置く。断られたら、そのタブだけを前の場所に戻す。
+            val shown = lists(arranged).flatten()
+            val (p, o) = arranged.filter { it != s.sessionId }.partition(isPinned)
+            onOrder(rememberSessions(p + s.sessionId + o, order))
+            scope.launch {
+                onPin(s, pinned)?.let {
+                    putBackTab(s.sessionId, shown)
+                    onNotice("「${sessionLabel(s)}」：$it")
+                }
+            }
             Unit
         }
     }
-    val (pinned, others) = worktree.sessions.partition { pins && it.pinned == true }
+    val (pinned, others) = arranged.mapNotNull(byId::get).partition { isPinned(it.sessionId) }
     // `px-2 md:px-4`
     val inset = if (isDesktop()) 16.dp else 8.dp
     Row(

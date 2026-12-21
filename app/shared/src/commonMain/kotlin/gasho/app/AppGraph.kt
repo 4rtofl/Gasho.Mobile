@@ -19,6 +19,7 @@ import gasho.core.state.prefs.HomeTilePrefs
 import gasho.core.state.prefs.OutsideDismissedPrefs
 import gasho.core.state.prefs.PanelPrefs
 import gasho.core.state.prefs.SessionHeaderPrefs
+import gasho.core.state.prefs.SessionTabPrefs
 import gasho.core.state.prefs.SettingsSectionPrefs
 import gasho.core.state.prefs.WorktreeListPrefs
 import gasho.core.state.route.Navigator
@@ -47,6 +48,9 @@ class AppGraph(
 
     /** ホームのタイルの並び。 */
     val homeTiles = HomeTilePrefs(prefs)
+
+    /** worktree ごとのセッションのタブの並び。 */
+    val sessionTabs = SessionTabPrefs(prefs)
 
     /** 会話の文字の大きさ。 */
     val chatText = ChatTextPrefs(prefs)

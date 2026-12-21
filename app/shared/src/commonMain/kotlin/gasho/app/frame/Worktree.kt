@@ -16,11 +16,13 @@ import gasho.core.state.worktree.LaunchInitial
 import gasho.core.state.worktree.SessionActionRequest
 import gasho.core.state.worktree.endOutsideSessions
 import gasho.core.state.worktree.pinSession
+import gasho.core.state.worktree.readSavedOrder
 import gasho.core.state.worktree.removeSession
 import gasho.feature.worktree.WorktreeActions
 import gasho.feature.worktree.WorktreeScreen
 import gasho.feature.worktree.WorktreeUiState
 import gasho.feature.worktree.worktreeUiState
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * worktree の画面（Web の `views/worktree.tsx` の `WorktreeView`）。セッションが入ったら、その画面を履歴に残さずにセッションを開く。
@@ -58,6 +60,7 @@ internal fun Worktree(
             onRemove = { s -> removeSession(store, navigator, machine, s.sessionId) },
             onAction = onAction,
             onPin = { s, pinned -> pinSession(store, machine, s.sessionId, pinned) },
+            onTabOrder = graph.sessionTabs::setOrder,
             history = historyActions(store, navigator, machine, (ui as? WorktreeUiState.Shown)?.worktree),
             onNotice = { graph.notice.value = it },
             onDismissOutside = graph.outsideDismissed::dismiss,
@@ -69,5 +72,13 @@ internal fun Worktree(
             },
         ),
         view = view?.let { v -> { PluginView(graph, state, v.plugin, onOpenWeb = { openWeb(route) }) } },
+        tabOrder = rememberTabOrder(graph, (ui as? WorktreeUiState.Shown)?.worktree?.id),
     )
+}
+
+/** [worktree] のタブを、この端末で並べた順（Web の `useSavedOrder(TAB_ORDER_KEY + worktree.id)`）。並べていないか worktree が無ければ null。 */
+@Composable
+internal fun rememberTabOrder(graph: AppGraph, worktree: String?): List<String>? {
+    val saved by remember(worktree) { worktree?.let(graph.sessionTabs::watch) ?: MutableStateFlow<String?>(null) }.collectAsState()
+    return readSavedOrder(saved)
 }

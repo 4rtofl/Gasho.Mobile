@@ -39,6 +39,7 @@ import gasho.core.state.AppState
 import gasho.core.state.SessionKey
 import gasho.core.state.TranscriptState
 import gasho.core.state.route.Route
+import gasho.core.state.worktree.worktreeId
 import gasho.core.testing.SampleWorld
 import gasho.core.testing.SampleWorld.Ids
 import gasho.core.testing.Screen
@@ -254,6 +255,24 @@ class SessionScreenshotTest {
             onNode(hasContentDescription("ヘッダーを表示")).performClick()
             waitForIdle()
         }
+
+    /**
+     * 作業中のセッションのタブの固定を解除した形（4rtofl/Gasho.Mobile#91）。#51 を固定したまま、#42 の固定を解除すると、#42 は始めた
+     * 順では後ろでも、固定していないタブの先頭（固定した #51 のすぐ右）に並ぶ。描く画面は渡した状態から変わらないので、解除したときに
+     * アプリが端末の設定に置く並びを先に置く。Web の見本は無い。
+     */
+    @Test
+    fun 固定を解除したタブ() {
+        val busy = SampleWorld.snapshot(WEB_NOW).machines.first { it.id == MAC }.sessions.first { it.sessionId == Ids.BUSY }
+        shot(
+            "session_tabs_unpinned",
+            Ids.BUSY,
+            WEB_NOW + 37 * SECOND,
+            from = 81,
+            change = { pinned(beside(beside(it, Ids.IDLE, Ids.BUSY), Ids.QUESTION, Ids.BUSY), Ids.QUESTION) },
+            prepare = { it.sessionTabs.setOrder(worktreeId(MAC, busy), listOf(Ids.QUESTION, Ids.BUSY, Ids.IDLE)) },
+        )
+    }
 
     /** Web の見本は無い。 */
     @Test
