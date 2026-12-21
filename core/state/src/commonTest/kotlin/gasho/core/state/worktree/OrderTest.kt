@@ -49,6 +49,15 @@ class OrderTest {
         assertEquals(listOf("new2", "new1", "s1", "s2", "s3"), arrangeSessions(byLastUse, listOf("s1", "gone", "s2", "s3")))
     }
 
+    // 4rtofl/Gasho.Epic#801: 固定を断られたタブを、待つあいだにほかのタブを固定した並びの中で戻す。
+    @Test
+    fun 戻したタブは前に後ろにあったタブの前に置き_ほかはそのあとに動いた順のまま() {
+        assertEquals(listOf("b", "a", "c", "d"), putBack(listOf("c", "b", "a", "d"), "c", listOf("a", "b", "c", "d")))
+        // 後ろにあったタブが無ければ、その次のタブの前。1 つも無ければ最後。
+        assertEquals(listOf("a", "b", "d", "e"), putBack(listOf("b", "a", "d", "e"), "b", listOf("a", "b", "c", "d", "e")))
+        assertEquals(listOf("a", "b"), putBack(listOf("b", "a"), "b", listOf("a", "b", "c")))
+    }
+
     @Test
     fun 並びを保存するとき_今出していない保存したものは出しているものの後ろに残す() {
         assertEquals(listOf("b", "a"), rememberSessions(listOf("b", "a"), null))

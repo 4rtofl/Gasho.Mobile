@@ -353,6 +353,42 @@ class AppFrameTest {
         assertTrue(shows("「#38 次に始めた」：このセッションは一覧にありません。"))
     }
 
+    // 4rtofl/Gasho.Epic#801
+    @Test
+    fun 固定を断られたタブだけを戻し_答えを待つあいだに解除したタブは固定していないタブの先頭に残す() = withSession(SampleWorld.Ids.IDLE) {
+        // 始めた順は「#38 先に始めた」「#38 次に始めた」「#38 一覧の並べ順」で、「#38 一覧の並べ順」を固定してある。
+        val idle = SampleWorld.snapshot(NOW, offline = true).machines.first { it.id == SampleWorld.MAC_STUDIO }.sessions.first { it.sessionId == SampleWorld.Ids.IDLE }
+        val started = assertNotNull(idle.startedAt)
+        val extra = listOf(
+            idle.copy(sessionId = "38000000-0000-4000-8000-000000000001", name = "#38 先に始めた", startedAt = started - 2 * 3_600_000L),
+            idle.copy(sessionId = "38000000-0000-4000-8000-000000000002", name = "#38 次に始めた", startedAt = started - 3_600_000L),
+        )
+        sayPins(SampleWorld.Ids.IDLE, extra = extra)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(isSelected() and hasContentDescription("#38 一覧の並べ順")).fetchSemanticsNodes().isNotEmpty() }
+
+        // 「#38 次に始めた」の固定の答えを待つあいだに、「#38 一覧の並べ順」の固定を解除する。
+        onNode(hasText("#38 次に始めた") and hasAnyAncestor(hasContentDescription("この worktree のセッション"))).performScrollTo().performTouchInput { longClick() }
+        waitForIdle()
+        onNodeWithText("タブを固定").performClick()
+        waitForIdle()
+        val refused = waitSent { it is SessionCommand.SessionPin }
+        onNode(isSelected() and hasContentDescription("#38 一覧の並べ順")).performTouchInput { longClick() }
+        waitForIdle()
+        onNodeWithText("固定を解除").performClick()
+        waitForIdle()
+        val unpin = waitSent(after = refused) { it is SessionCommand.SessionPin }
+        runOnUiThread { hub.answer(CommandResult(ok = true), unpin) }
+        sayPins(extra = extra)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(isSelected() and hasText("#38 一覧の並べ順")).fetchSemanticsNodes().isNotEmpty() }
+        val names = arrayOf("#38 一覧の並べ順", "#38 先に始めた", "#38 次に始めた")
+        assertEquals(listOf("#38 一覧の並べ順", "#38 次に始めた", "#38 先に始めた"), tabsInOrder(*names))
+
+        runOnUiThread { hub.answer(CommandResult(ok = false, error = "このセッションは一覧にありません。"), refused) }
+        waitUntil(timeoutMillis = 5_000) { shows("「#38 次に始めた」：このセッションは一覧にありません。") }
+        waitForIdle()
+        assertEquals(names.toList(), tabsInOrder(*names))
+    }
+
     @Test
     fun セッションの名前は_前後の空白を除いて送り_知らせがあれば閉じずに出す() = withSession(SampleWorld.Ids.IDLE) {
         openTabMenu("#38 一覧の並べ順")

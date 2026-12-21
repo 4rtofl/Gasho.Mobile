@@ -27,6 +27,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +72,7 @@ import gasho.core.state.worktree.arrangeTabs
 import gasho.core.state.worktree.canDo
 import gasho.core.state.worktree.choosesAgent
 import gasho.core.state.worktree.offeredAgents
+import gasho.core.state.worktree.putBack
 import gasho.core.state.worktree.rememberSessions
 import gasho.core.state.worktree.sessionActionsUnavailable
 import gasho.core.state.worktree.sessionAgent
@@ -128,18 +130,28 @@ fun SessionTabs(
     val scope = rememberCoroutineScope()
     val byId = worktree.sessions.associateBy { it.sessionId }
     val isPinned = { id: String -> pins && byId[id]?.pinned == true }
-    val arranged = arrangeTabs(worktree.sessions.map { it.sessionId }, order)
+    val started = worktree.sessions.map { it.sessionId }
+    val arranged = arrangeTabs(started, order)
+    // [ids] を、固定したタブと固定していないタブの 2 つの列に分けたもの（Web の `lists`）。
+    val lists = { ids: List<String> -> ids.partition(isPinned).toList() }
+    // 答えを待つあいだに、ほかのタブの固定や解除で並びが変わることがある。断られたタブは、最後に描いた並びで、そのタブの列の中で
+    // 戻す。始めた順と同じに見えるなら、並びを置かない（Web の `commit`）。
+    val putBackTab by rememberUpdatedState { id: String, before: List<String> ->
+        val ids = lists(arranged).flatMap { if (id in it) putBack(it, id, before) else it }
+        onOrder(if (ids == lists(started).flatten()) null else rememberSessions(ids, order))
+    }
     val pin = if (!pins) {
         null
     } else {
         { s: SessionInfo, pinned: Boolean ->
             // 固定したら固定したタブの後ろ、解除したら固定していないタブの先頭（Web の `pin`）。gasho-daemon が答えより先に一覧を送るので
-            // 先に置き、断られたら前の並びに戻す。
+            // 先に置く。断られたら、そのタブだけを前の場所に戻す。
+            val shown = lists(arranged).flatten()
             val (p, o) = arranged.filter { it != s.sessionId }.partition(isPinned)
             onOrder(rememberSessions(p + s.sessionId + o, order))
             scope.launch {
                 onPin(s, pinned)?.let {
-                    onOrder(order)
+                    putBackTab(s.sessionId, shown)
                     onNotice("「${sessionLabel(s)}」：$it")
                 }
             }

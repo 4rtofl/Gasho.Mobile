@@ -44,6 +44,17 @@ fun arrangeTabs(ids: List<String>, saved: List<String>?): List<String> {
 }
 
 /**
+ * [id] を [before] の場所に戻した [ids]（Web の `putBack`）: [before] で [id] の後ろにあったもののうち、[ids] にある最初のものの前に置く。
+ * 1 つも無ければ最後。ほかは、[before] のあとにどう動いても [ids] の順のまま。
+ */
+fun putBack(ids: List<String>, id: String, before: List<String>): List<String> {
+    val followed = before.drop(before.indexOf(id) + 1).toHashSet()
+    val rest = ids.filter { it != id }
+    val at = rest.indexOfFirst { it in followed }
+    return if (at < 0) rest + id else rest.take(at) + id + rest.drop(at)
+}
+
+/**
  * 出している id を [ids] の順に並べたあとに保存する並び: その順のあとに、保存した並びのうち今出していないものを、合わせて
  * [MAX_SAVED] まで。出しているものは全部残す（落とすと、次に [arrangeSessions] で先頭に来るため）。
  */
