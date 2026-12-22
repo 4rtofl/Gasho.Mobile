@@ -462,8 +462,27 @@ export interface SentFiles {
   attach?: boolean;
 }
 
+/**
+ * A checked G2RUSL text that a reply places by its ticket (4rtofl/Gasho.Epic#1460): the reply has the line
+ * `[g2:<ticket>]`, alone on it and outside fenced code, where the screen draws the card (or shows its words).
+ */
+export interface ReplyCard {
+  /** The 6 letters and digits of the ticket ("6tqf2d"), without its brackets. */
+  ticket: string;
+  /** The whole G2RUSL text (32 KB at most), as the session's agent gave it to g2_check. */
+  source: string;
+  /** What the card shows with its first values, in words: 4000 characters at most, a longer one cut with "… (+N chars)". */
+  words: string;
+}
+
 export type TranscriptBlock =
-  | { type: "text"; text: string }
+  /**
+   * `cards`: the G2RUSL texts of the tickets the text places, each once, in the order placed (4 at most). Only tickets
+   * of texts that g2_check passed in the same session; the line of any other ticket has no card and is shown as it is.
+   * `text` is as the agent wrote it, its tickets' lines too. A page has 4 MB of cards at most: the oldest are left out.
+   * Absent without any, and from an older gasho-daemon.
+   */
+  | { type: "text"; text: string; cards?: ReplyCard[] }
   /**
    * `sent`: the call sent files to the person (SendUserFile), which the screen shows instead of the call's fold (an
    * older screen shows the fold, as for any call; an older gasho-daemon does not say). The images and videos among them
