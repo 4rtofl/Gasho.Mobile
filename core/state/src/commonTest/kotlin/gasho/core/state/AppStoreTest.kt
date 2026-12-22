@@ -9,15 +9,18 @@ import gasho.core.client.GashoServer
 import gasho.core.client.MemoryRegistrationStore
 import gasho.core.client.Registration
 import gasho.core.client.SentResult
+import gasho.core.protocol.AgentKind
 import gasho.core.protocol.ClientFeature
 import gasho.core.protocol.ClientToHub
 import gasho.core.protocol.CommandResult
 import gasho.core.protocol.FileStamp
+import gasho.core.protocol.GashoJson
 import gasho.core.protocol.HubToClient
 import gasho.core.protocol.SenjuPolicy
 import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.SessionStatus
 import gasho.core.protocol.WatchedSession
+import gasho.core.state.worktree.launchSession
 import gasho.core.testing.FakeHub
 import gasho.core.testing.FakeHub.Companion.machine
 import gasho.core.testing.FakeHub.Companion.machineSessions
@@ -30,6 +33,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -476,6 +481,23 @@ class AppStoreTest {
         hub.say(HubToClient.Machine(machine("mac", sessions = listOf(session("s1"), session("new")))))
         runCurrent()
         assertFalse(store.state.value.isStarting("mac", "new", START + currentTime))
+    }
+
+    /** G2RUSL は Gasho Canary（パソコン）だけが頼む。アプリは動く部品を描かないので、頼む項目を載せない（4rtofl/Gasho.Epic#1460）。 */
+    @Test
+    fun アプリから始めるセッションには_G2RUSL_を頼む項目を載せない() = runTest {
+        val store = synced()
+
+        val result = async { launchSession(store, "mac", "/Users/me/work", AgentKind.Codex, name = "調査", trust = true) }
+        runCurrent()
+        val sent = hub.commands().single()
+        val json = GashoJson.encodeToJsonElement(ClientToHub.serializer(), sent).jsonObject
+        assertEquals(setOf("type", "requestId", "machine", "cwd", "name", "trust", "agent"), json.keys)
+        assertEquals("session.launch", json.getValue("type").jsonPrimitive.content)
+
+        hub.answer(CommandResult(ok = true, sessionId = "new"))
+        runCurrent()
+        assertTrue(result.await().ok)
     }
 
     @Test
