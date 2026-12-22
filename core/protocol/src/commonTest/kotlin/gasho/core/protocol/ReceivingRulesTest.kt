@@ -75,7 +75,7 @@ class ReceivingRulesTest {
     fun 返答の札に付いた_G2RUSL_の文を読み_付いていない返答と分ける() {
         val message = read(
             """{"type":"transcript.append","machine":"m1","sessionId":"s1","entries":[{"uuid":"u1","role":"assistant","blocks":[
-                {"type":"text","text":"[g2:6tqf2d]","cards":[{"ticket":"6tqf2d","source":"<Card/>","words":"題\\n文","later":1}]},
+                {"type":"text","text":"[g2:6tqf2d]","cards":[{"ticket":"6tqf2d","source":"<Card/>","words":"題\n文","later":1}]},
                 {"type":"text","text":"はい"}
             ]}]}""",
         )
