@@ -69,6 +69,7 @@ import gasho.core.protocol.ScreenGrant
 import gasho.core.protocol.ScreenSession
 import gasho.core.protocol.SenjuInfo
 import gasho.core.protocol.SenjuScreen
+import gasho.core.protocol.ReplyCard
 import gasho.core.protocol.SentFile
 import gasho.core.protocol.SentFiles
 import gasho.core.protocol.ServerInfo
@@ -119,6 +120,7 @@ val KOTLIN_OBJECTS: Map<String, SerialDescriptor> = mapOf(
     "AntigravityUsage" to AntigravityUsage.serializer().descriptor,
     "AntigravityUsageGroup" to AntigravityUsageGroup.serializer().descriptor,
     "TokenUsage" to TokenUsage.serializer().descriptor,
+    "ReplyCard" to ReplyCard.serializer().descriptor,
     "SentFile" to SentFile.serializer().descriptor,
     "SentFiles" to SentFiles.serializer().descriptor,
     "TranscriptEntry" to TranscriptEntry.serializer().descriptor,

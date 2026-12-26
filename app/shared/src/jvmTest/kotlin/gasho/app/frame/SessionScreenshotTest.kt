@@ -34,7 +34,11 @@ import gasho.core.protocol.CommandResult
 import gasho.core.protocol.EffortLevel
 import gasho.core.protocol.SessionCommand
 import gasho.core.protocol.ReleaseChannel
+import gasho.core.protocol.ReplyCard
 import gasho.core.protocol.SessionInfo
+import gasho.core.protocol.TranscriptBlock
+import gasho.core.protocol.TranscriptEntry
+import gasho.core.protocol.TranscriptRole
 import gasho.core.state.AppState
 import gasho.core.state.SessionKey
 import gasho.core.state.TranscriptState
@@ -333,6 +337,17 @@ class SessionScreenshotTest {
     @Test
     fun Gasho_サーバーとの接続が切れた() = shot("session_reconnecting", Ids.BUSY, WEB_NOW_2 + 8 * SECOND, now = WEB_NOW_2, connected = false)
 
+    /**
+     * Web の見本は無い。G2RUSL の札の場所に出す、描いた姿の文（4rtofl/Gasho.Epic#1460）。下に返答の図を並べて、枠がそろうことを見る。
+     */
+    @Test
+    fun G2RUSL_の札の文と返答の図() = shot(
+        "session_reply_card",
+        Ids.EMPTY,
+        WEB_NOW + 63 * SECOND,
+        change = { withTranscript(it, Ids.EMPTY, TranscriptState(entries = listOf(CARD_REPLY), total = 1)) },
+    )
+
     /** Web の見本は無い。Gasho から始めていないセッションのページ。 */
     @Test
     fun Gasho_の外のセッション() = shot("session_not_shown", Ids.OUTSIDE, WEB_NOW)
@@ -501,3 +516,23 @@ private fun ComposeUiTest.scrollFromTop(times: Int) {
     val height = list.fetchSemanticsNode().size.height
     list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, height * 0.8f * times) }
 }
+
+/** 札の文は、gasho-daemon の crate `g2rusl` の見本（`fixtures/good/choose`）の形。 */
+private val CARD_REPLY = TranscriptEntry(
+    uuid = "card-reply",
+    role = TranscriptRole.Assistant,
+    blocks = listOf(
+        TranscriptBlock.Text(
+            "案は 2 つあります。急ぐなら A です。\n\n[g2:6tqf2d]\n\nいまのセッションの内訳です。\n\n```gasho-ui\n" +
+                """{"v":1,"component":"donut-chart","title":"エージェント別のセッション","source":"gasho-daemon session list","format":{"unit":"件"},"data":[{"label":"Claude Code","value":142},{"label":"Codex","value":71}]}""" +
+                "\n```",
+            cards = listOf(
+                ReplyCard(
+                    ticket = "6tqf2d",
+                    source = "<Card title=\"どの案で進めますか\"></Card>",
+                    words = "どの案で進めますか\n案（返事に書いてください）\n  ・A 今の形のまま出す：今日中。見出しの「＋」は次の Issue に回す\n  ・B 見出しをそろえてから出す：1〜2 日",
+                ),
+            ),
+        ),
+    ),
+)
