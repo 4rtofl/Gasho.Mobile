@@ -128,8 +128,8 @@ class PlanUsageTest {
         assertEquals("リセット済み", resetLabel(now - 1, now, tokyo))
         assertEquals("リセット済み", resetLabel(now, now, tokyo))
         // 下の欄の短い書き方: 5 時間の上限は残り、ほかは今日なら時刻、あとなら日付。
-        assertEquals("1:05 後", shortReset(LimitKind.FiveHour, now + 65 * 60_000, now, tokyo))
-        assertEquals("0:00 後", shortReset(LimitKind.FiveHour, now - 1, now, tokyo))
+        assertEquals("1h05m 後", shortReset(LimitKind.FiveHour, now + 65 * 60_000, now, tokyo))
+        assertEquals("0h00m 後", shortReset(LimitKind.FiveHour, now - 1, now, tokyo))
         assertEquals("17:00 まで", shortReset(LimitKind.SevenDay, at("2026-11-15T08:00:00Z"), now, tokyo))
         assertEquals("11/21 まで", shortReset(LimitKind.Model, at("2026-11-21T13:59:59.707Z"), now, tokyo))
     }
