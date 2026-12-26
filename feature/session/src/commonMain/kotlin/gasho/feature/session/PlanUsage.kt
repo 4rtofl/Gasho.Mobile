@@ -139,11 +139,11 @@ fun shortLabel(row: LimitRow, phone: Boolean): String = when (row.kind) {
     LimitKind.Model -> if (phone) row.model.orEmpty() else "${row.model.orEmpty()} 週"
 }
 
-/** 下の欄の、上限が戻るまで: 5 時間の上限は残りの時間（「1:05 後」）、ほかは時刻（今日なら「17:00 まで」、あとなら「11/18 まで」）。 */
+/** 下の欄の、上限が戻るまで: 5 時間の上限は残りの時間（「1h05m 後」）、ほかは時刻（今日なら「17:00 まで」、あとなら「11/18 まで」）。 */
 fun shortReset(kind: LimitKind, resetsAt: Long, now: Long, zone: TimeZone): String {
     if (kind == LimitKind.FiveHour) {
         val minutes = jsRound((resetsAt - now) / 60_000.0).toLong().coerceAtLeast(0)
-        return "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')} 後"
+        return "${minutes / 60}h${(minutes % 60).toString().padStart(2, '0')}m 後"
     }
     val d = Instant.fromEpochMilliseconds(toMinute(resetsAt)).toLocalDateTime(zone)
     if (d.date == Instant.fromEpochMilliseconds(now).toLocalDateTime(zone).date) return "${d.hour}:${d.minute.toString().padStart(2, '0')} まで"
