@@ -64,3 +64,10 @@ path = "gradle/wrapper/gradle-wrapper.jar"
 precedence = "override"
 SPDX-FileCopyrightText = "2015 the original authors (Gradle, https://gradle.org)"
 SPDX-License-Identifier = "Apache-2.0"
+
+# The logo of the READMEs: Twemoji's 🙏, changed.
+[[annotations]]
+path = "assets/readme/logo.svg"
+precedence = "override"
+SPDX-FileCopyrightText = "2019 Twitter, Inc and other contributors"
+SPDX-License-Identifier = "CC-BY-4.0"
