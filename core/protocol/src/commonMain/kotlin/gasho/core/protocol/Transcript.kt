@@ -24,11 +24,26 @@ data class SentFiles(
     val attach: Boolean? = null,
 )
 
+/**
+ * 返答に札（`[g2:<ticket>]` だけの行）で置かれた G2RUSL（`ReplyCard`、4rtofl/Gasho.Epic#1460）。アプリは動く部品を描かないので、
+ * 使うのは [words]（描いた姿の文）だけで、[source]（G2RUSL の文）は読まない。
+ */
+@Serializable
+data class ReplyCard(
+    val ticket: String,
+    val source: String,
+    val words: String,
+)
+
 /** 発言の中の 1 つの塊（`TranscriptBlock`）。知らない `type` は [Unknown] で受ける。 */
 @Serializable(with = TranscriptBlock.Serializer::class)
 sealed interface TranscriptBlock {
     @Serializable
-    data class Text(val text: String) : TranscriptBlock
+    data class Text(
+        val text: String,
+        /** [text] に札のある G2RUSL。札が無いときと、古い gasho-daemon では null。 */
+        val cards: List<ReplyCard>? = null,
+    ) : TranscriptBlock
 
     @Serializable
     data class ToolUse(

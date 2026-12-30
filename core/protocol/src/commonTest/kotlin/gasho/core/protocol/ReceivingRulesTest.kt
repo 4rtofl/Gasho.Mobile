@@ -72,6 +72,20 @@ class ReceivingRulesTest {
     }
 
     @Test
+    fun 返答の札に付いた_G2RUSL_の文を読み_付いていない返答と分ける() {
+        val message = read(
+            """{"type":"transcript.append","machine":"m1","sessionId":"s1","entries":[{"uuid":"u1","role":"assistant","blocks":[
+                {"type":"text","text":"[g2:6tqf2d]","cards":[{"ticket":"6tqf2d","source":"<Card/>","words":"題\n文","later":1}]},
+                {"type":"text","text":"はい"}
+            ]}]}""",
+        )
+
+        val blocks = assertIs<HubToClient.TranscriptAppend>(message).entries.single().blocks
+        assertEquals(TranscriptBlock.Text("[g2:6tqf2d]", cards = listOf(ReplyCard(ticket = "6tqf2d", source = "<Card/>", words = "題\n文"))), blocks[0])
+        assertNull(assertIs<TranscriptBlock.Text>(blocks[1]).cards)
+    }
+
+    @Test
     fun 知らない文字列の値をそのまま持つ() {
         val message = read("""{"type":"machine","machine":${machine("""[{"sessionId":"s1","cwd":"/repo","status":"sleeping","rcMode":"cloud","prLinks":[]}]""")}}""")
 
