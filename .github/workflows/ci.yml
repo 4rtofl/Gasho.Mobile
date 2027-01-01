@@ -27,23 +27,65 @@ env:
   GRADLE_OPTS: -Dorg.gradle.daemon=false
 
 jobs:
+  # PR で変えたファイルが、製品のビルドと試験に使わないもの（文書など）だけのとき、下の 3 つの job の重い手順（Gradle と
+  # Xcode）を省く（4rtofl/Gasho.Epic#2221、CONTRIBUTING.md の「重い手順を省く PR」）。一覧と判定は tools/ci/skip_heavy.py。
+  # - 3 つの job は必須のチェックなので、job ごと飛ばさず、手順だけを省く。飛ばすと、判定が落ちたときも成功と数えられる。
+  #   そのため、3 つの job の if に `!cancelled()` を付け、この job が落ちても流す
+  # - 出力 skip が 'true' のときだけ省く。判定が落ちたとき、main への push と手で流したとき（この job を飛ばす）は、
+  #   空なので、すべて流す
+  # - base が main でない PR（積んだ PR）でも、この job を飛ばして、すべて流す。下の PR との差だけで省くと、あとで base が
+  #   main に変わったとき（CI は流れ直さない）に、下の PR のコードを含むのに、省いた成功のチェックが残るため
+  # 手順を足すときは、if に `needs.changes.outputs.skip != 'true'` を付ける（tools/ci/skip_heavy_test.py が確かめる）。
+  changes:
+    name: 重い手順を省くかを決める
+    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.judge.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # PR のマージのコミットと、その 1 つめの親（main の側）を比べる。
+          fetch-depth: 2
+      - name: 変えたファイルから決める
+        # main の側の判定を使う。判定を書き換えた PR が、自分の判定で省かれないようにするため。
+        id: judge
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          script=tools/ci/skip_heavy.py
+          if ! git cat-file -e "HEAD^1:$script"; then
+            echo "main に $script が無いので、すべての手順を流す。"
+            exit 0
+          fi
+          git show "HEAD^1:$script" > "$RUNNER_TEMP/skip_heavy.py"
+          skip=$(python3 -I "$RUNNER_TEMP/skip_heavy.py" "$HEAD_SHA")
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
   desktop:
     name: デスクトップのテスト
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - if: ${{ needs.changes.outputs.skip != 'true' }}
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v6
+      - if: ${{ needs.changes.outputs.skip != 'true' }}
+        uses: gradle/actions/setup-gradle@v6
         with:
           # キャッシュは main への push の run だけが残す。PR は main のキャッシュを読むだけにする。
           cache-read-only: ${{ github.event_name != 'push' }}
       - name: 日本語の字体を入れる
         # 等幅の字体に無い日本語の字は、端末の日本語の字体で描かれる。ランナーには日本語の字体が無く、太い字で描かれるので、
         # 端末と同じく日本語の字体を入れる（docs/decisions.md の「画面のテストの画像」）。
+        if: ${{ needs.changes.outputs.skip != 'true' }}
         run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends fonts-noto-cjk
       - name: 機能の画面が色を直に作っていないかを見る
         run: |
@@ -53,17 +95,17 @@ jobs:
             exit 1
           fi
       - name: CI のスクリプトの試験を流す
-        # iOS のアプリをビルドするかの判定と、古いキャッシュの選び方（tools/ci）。
+        # 重い手順を省くかの判定と、iOS のアプリをビルドするかの判定、古いキャッシュの選び方（tools/ci）。
         run: python3 -m unittest discover -s tools/ci -p '*_test.py'
       - name: 全てのファイルに著作権とライセンスの表示があるかを見る
         # REUSE（https://reuse.software/）。コメントを書けないファイルは REUSE.toml に書く。ルールセットを変えずに済むように、
         # 必須のチェックのこの job で見る。
         run: pipx run reuse==6.3.0 lint
       - name: テストと画面のテスト（正しい画像と比べる）
-        if: ${{ !inputs.record-screenshots }}
+        if: ${{ !inputs.record-screenshots && needs.changes.outputs.skip != 'true' }}
         run: ./gradlew jvmTest -Proborazzi.test.verify=true -Pgasho.android=false --continue
       - name: 画面のテストの正しい画像を描く
-        if: ${{ inputs.record-screenshots }}
+        if: ${{ inputs.record-screenshots && needs.changes.outputs.skip != 'true' }}
         run: ./gradlew recordRoborazziJvm -Pgasho.android=false
       - name: 描いた画像を上げる
         if: ${{ failure() || inputs.record-screenshots }}
@@ -84,27 +126,33 @@ jobs:
 
   android:
     name: Android のテストとビルド
+    needs: changes
     # 画像を描き直す run はデスクトップのジョブだけで足りるので流さない（Android・iOS は push と PR の run で見る）。
-    if: ${{ !inputs.record-screenshots }}
+    if: ${{ !cancelled() && !inputs.record-screenshots }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - if: ${{ needs.changes.outputs.skip != 'true' }}
+        uses: actions/checkout@v7
+      - if: ${{ needs.changes.outputs.skip != 'true' }}
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v6
+      - if: ${{ needs.changes.outputs.skip != 'true' }}
+        uses: gradle/actions/setup-gradle@v6
         with:
           # キャッシュは main への push の run だけが残す。PR は main のキャッシュを読むだけにする。
           cache-read-only: ${{ github.event_name != 'push' }}
       - name: Robolectric が取る Android の部品をキャッシュから読む
+        if: ${{ needs.changes.outputs.skip != 'true' }}
         id: robolectric
         uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Android の host test を流し、アプリをビルドする
+        if: ${{ needs.changes.outputs.skip != 'true' }}
         run: ./gradlew :core:client:testAndroidHostTest :app:android:assembleDebug -Pgasho.android=true --continue
       - name: Robolectric が取る Android の部品をキャッシュに残す
         # main への push の run だけが残す。
@@ -123,19 +171,23 @@ jobs:
 
   ios:
     name: iOS のテストとビルド
+    needs: changes
     # 画像を描き直す run はデスクトップのジョブだけで足りるので流さない（Android・iOS は push と PR の run で見る）。
-    if: ${{ !inputs.record-screenshots }}
-    runs-on: macos-26
+    if: ${{ !cancelled() && !inputs.record-screenshots }}
+    # 省くときは、macOS のランナーの空きを待たない。
+    runs-on: ${{ needs.changes.outputs.skip == 'true' && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - if: ${{ needs.changes.outputs.skip != 'true' }}
+        uses: actions/checkout@v7
         with:
           # PR の run は、main に入れたときのコミット（refs/pull/<番号>/merge）を取る。1 つ目の親（main）と比べて、
           # PR で変えたファイルを見る。
           fetch-depth: 2
       - name: iOS のアプリをシミュレーター向けにビルドするかを決める
         # main への push と手で動かす run では、いつもビルドする。PR では、アプリのビルドが落ちうるファイル（app/ios・
-        # app/shared・Gradle の設定など）を変えたときだけビルドする。共通のテストは、どの PR でも流す（tools/ci/ios_app_build.py）。
+        # app/shared・Gradle の設定など）を変えたときだけビルドする。共通のテストは、重い手順を省かない PR ではいつも流す（tools/ci/ios_app_build.py）。
+        if: ${{ needs.changes.outputs.skip != 'true' }}
         id: app
         env:
           EVENT: ${{ github.event_name }}
@@ -147,15 +199,18 @@ jobs:
           fi
           build=$(printf '%s\n' "$changed" | python3 tools/ci/ios_app_build.py "$EVENT")
           echo "build=$build" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-java@v6
+      - if: ${{ needs.changes.outputs.skip != 'true' }}
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v6
+      - if: ${{ needs.changes.outputs.skip != 'true' }}
+        uses: gradle/actions/setup-gradle@v6
         with:
           # キャッシュは main への push の run だけが残す。PR は main のキャッシュを読むだけにする。
           cache-read-only: ${{ github.event_name != 'push' }}
       - name: Kotlin/Native の道具をキャッシュから読む
+        if: ${{ needs.changes.outputs.skip != 'true' }}
         id: konan
         uses: actions/cache/restore@v6
         with:
@@ -165,8 +220,10 @@ jobs:
       # テストの実行ファイルを先に全部作ってから、シミュレーターで流す。同じ Gradle の実行で並べると、3 コアの機械で
       # Kotlin/Native のリンクとテストが重なり、本物の WebSocket を開くテスト（RealEngineTest）が時間切れになる。
       - name: iOS のテストの実行ファイルを作る
+        if: ${{ needs.changes.outputs.skip != 'true' }}
         run: ./gradlew linkDebugTestIosSimulatorArm64 -Pgasho.ios=true -Pgasho.android=false
       - name: 共通のテストを iOS のシミュレーターで流す
+        if: ${{ needs.changes.outputs.skip != 'true' }}
         run: ./gradlew iosSimulatorArm64Test -Pgasho.ios=true -Pgasho.android=false --continue
       - name: Xcode のプロジェクトを作る
         if: ${{ steps.app.outputs.build == 'true' }}

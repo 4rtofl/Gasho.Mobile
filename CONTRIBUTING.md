@@ -47,9 +47,28 @@ gh run view <run の ID> -R 4rtofl/Gasho.Mobile --log-failed
 
 試す前にマージされたくないときは、Draft の PR（`gh pr create --draft`）で CI を回します。sub PR の自動マージは Draft を対象にしませんが、CI の `pull_request` は Draft でも走ります。手元でビルドするのは、利用者が頼んだときと、GitHub Actions が使えないときだけです。
 
+## 重い手順を省く PR
+
+PR で変えたファイルが、すべて次の一覧に入るとき、CI は重い手順（Gradle と Xcode のビルドと試験、その準備）を省きます。必須のチェック `Android のテストとビルド`・`iOS のテストとビルド`・`デスクトップのテスト` は、同じ名前で付き、すぐ成功します。macOS のランナーは使いません（[4rtofl/Gasho.Epic#2221](https://github.com/4rtofl/Gasho.Epic/issues/2221)）。
+
+- 一番上のフォルダーの `*.md`、`docs/`、`assets/readme/`
+- `LICENSES/`、`REUSE.toml`
+- `.github/ISSUE_TEMPLATE/`、`.github/chusai.json`、`.github/workflows/chusai.yml`、`.github/workflows/sub-pr-auto-merge.yml`
+
+次のときは、すべて流します。
+
+- 一覧に無いファイルを 1 つでも変えた・足した・消したとき。名前を変えたファイルは、前と後の両方の名前を見ます
+- 変えたファイルを決められないとき、判定の job（`重い手順を省くかを決める`。必須のチェックではありません）が落ちたとき
+- base が main でない PR（ほかの PR に積んだもの）。base があとで main に変わっても CI は流れ直さないので、下の PR との差だけでは省きません
+- main への push と、手で動かす run
+
+省いたときも、`デスクトップのテスト` は、`reuse lint`、画面の色の確かめ、`tools/ci/` の試験を流します。
+
+一覧と判定は `tools/ci/skip_heavy.py` にあり、PR では main の側にあるものを使います。一覧を変えた PR はすべて流れ、変えた一覧は main に入ってから効きます。一覧に足すのは、製品のビルドにも、省く試験にも使われないと、コードを読んで確かめたものだけです。`tools/` と、PR で走る workflow（`ci.yml`・`build.yml`）は足しません。`ci.yml` の必須のチェックの job に重い手順を足すときは、`if` に `needs.changes.outputs.skip != 'true'` を付けます。付け忘れると、判定の試験（`tools/ci/skip_heavy_test.py`。`デスクトップのテスト` で流します）が落ちます。
+
 ## CI の iOS のジョブ
 
-`iOS のテストとビルド`（macOS）は、共通のテストを iOS のシミュレーターで流し（どの run でも）、iOS のアプリをシミュレーター向けにビルドします（署名しない）。アプリのビルド（step の「Xcode のプロジェクトを作る」と「iOS のアプリをシミュレーター向けにビルドする（署名しない）」）は、main への push と手で動かす run ではいつも流し、PR では、アプリのビルドが落ちうるファイルを変えたときだけ流します。流さないときも、job は success で終わります。
+`iOS のテストとビルド`（macOS）は、共通のテストを iOS のシミュレーターで流し（上の「重い手順を省く PR」のほかは、どの run でも）、iOS のアプリをシミュレーター向けにビルドします（署名しない）。アプリのビルド（step の「Xcode のプロジェクトを作る」と「iOS のアプリをシミュレーター向けにビルドする（署名しない）」）は、main への push と手で動かす run ではいつも流し、PR では、アプリのビルドが落ちうるファイルを変えたときだけ流します。流さないときも、job は success で終わります。
 
 - アプリのビルドが要るファイルは、`tools/ci/ios_app_build.py` の `APP_PATHS` にあります。`app/ios/`、`app/shared/` のうちアプリが読み込む部分（`build.gradle.kts`・`commonMain`・`iosMain` など。画面のテストの画像・`jvmMain`・`androidMain` は入れない）、どこかの `*.gradle.kts`、`build-logic/`・`gradle/`・`gradle.properties`・`gradlew`、`.github/workflows/ci.yml` と、この判定のスクリプトです
 - ほかのモジュールの Kotlin のコードは、テストの実行ファイルを作るときに iOS 向けにコンパイルしてリンクするので、アプリのビルドを流さない PR でも確かめます
