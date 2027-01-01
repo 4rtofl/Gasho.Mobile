@@ -134,11 +134,12 @@ def label(step: dict[str, str]) -> str:
 class Scene:
     """ci.yml の 1 回の run。どの job のどの手順が流れるかを、`if` の式から求める。"""
 
-    def __init__(self, workflow: Workflow, event: str, *, judge: str, skip: str = "", record: bool = False) -> None:
+    def __init__(self, workflow: Workflow, event: str, *, judge: str, skip: str = "", record: bool = False, base: str = "") -> None:
         self.workflow = workflow
         self.judge = judge  # 判定の job の結果（success・failure・skipped）
         self.values = {
             "github.event_name": event,
+            "github.base_ref": base,  # PR の run だけにある
             "inputs.record-screenshots": record,
             "needs.changes.outputs.skip": skip,
         }
@@ -227,6 +228,18 @@ class WorkflowTest(unittest.TestCase):
         # 飛ばされた必須のチェックは成功と数えられるので、job ごと飛ばされないことも見る。
         self.assert_full(Scene(self.workflow, "pull_request", judge="failure"))
         self.assert_full(Scene(self.workflow, "pull_request", judge="success"))
+
+    def test_base_が_main_の_PR_でだけ判定する(self) -> None:
+        # 積んだ PR は、下の PR との差だけで「省く」になる。あとで base が main に変わっても CI は流れ直さず、下の PR の
+        # コードを含むのに、省いた成功のチェックが残るので、判定せずにすべて流す。
+        condition = self.workflow.jobs["changes"]["if"]
+        scene = Scene(self.workflow, "pull_request", judge="success", skip="true", base="main")
+        self.assertTrue(scene.condition(condition, success=True))
+        for base in ["feat/1-below", "main-2", "epic/main"]:
+            with self.subTest(base=base):
+                scene = Scene(self.workflow, "pull_request", judge="skipped", base=base)
+                self.assertFalse(scene.condition(condition, success=True))
+                self.assert_full(scene)
 
     def test_main_への_push_と手で流したときはすべて流れる(self) -> None:
         for event in ["push", "workflow_dispatch"]:
