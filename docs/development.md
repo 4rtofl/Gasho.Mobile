@@ -27,3 +27,5 @@ cd app/ios && xcodegen generate       # iOS のアプリの Xcode のプロジ�
 画面のテストの正しい画像は、GitHub Actions の CI を `record-screenshots` を付けて流し、上がった artifact から取る（[architecture.md の「手元と CI」](architecture.md#手元と-ci)）。
 
 PR の確かめでは、テストとビルドを手元で流さず、PR の CI に任せる。APK も GitHub Actions に作らせて受け取る（CONTRIBUTING.md の[「手元で確かめる」](../CONTRIBUTING.md#手元で確かめる)と[「APK を受け取る」](../CONTRIBUTING.md#apk-を受け取る)）。
+
+<!-- CI の確かめ（マージしない）。 -->
