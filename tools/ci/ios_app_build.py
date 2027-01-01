@@ -9,7 +9,7 @@ main への push と手で動かす run では、いつもビルドする。PR �
 
     git diff --name-only HEAD^1 HEAD | python3 tools/ci/ios_app_build.py pull_request
 
-共通のテスト（`iosSimulatorArm64Test`）は、どの PR でも流す。テストの実行ファイルを作るとき、すべてのモジュールの
+共通のテスト（`iosSimulatorArm64Test`）は、重い手順を省く PR（skip_heavy.py）のほかでは、いつも流す。テストの実行ファイルを作るとき、すべてのモジュールの
 iosMain をコンパイルしてリンクするので、Kotlin のコードの間違いはそこで見つかる。テストで見つからないのは、次の 3 つ。
 
 - Swift のコードと Xcode のプロジェクト（app/ios）
